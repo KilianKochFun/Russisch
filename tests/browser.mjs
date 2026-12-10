@@ -101,13 +101,16 @@ try {
   pruefe(nLekt > 0, `Lektionen offen: ${nLekt}`);
   await bild('2-ueberblick');
 
-  console.log('Lektion');
+  console.log('Lektion (mit Pedal A, auch im Tipp-Modus)');
   await seite.click('[data-a=lekt]');
+  await seite.waitForSelector('[data-a=weiter]');
   for (let i = 0; i < 10; i++) {
     const t = await seite.textContent('[data-a=weiter]');
     if (t.includes('Quiz')) break;
-    await seite.click('[data-a=weiter]');
+    await seite.keyboard.press('a');
+    await seite.waitForTimeout(80);
   }
+  pruefe((await seite.textContent('[data-a=weiter]')).includes('Quiz'), 'Lektion lässt sich mit A durchblättern');
   await bild('3-lektion');
   await seite.click('[data-a=weiter]');   // Quiz starten
 
@@ -167,7 +170,7 @@ try {
   pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch (${prot.length})`);
 
   console.log('Gespräche');
-  await seite.click('[data-a=zurueck]');                 // Zusammenfassung → Überblick
+  await seite.keyboard.press('c');                       // Zusammenfassung → Überblick (Pedal C)
   await seite.waitForSelector('[data-a=gespraeche]');
   await seite.click('[data-a=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche")');

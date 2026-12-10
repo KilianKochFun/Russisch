@@ -15,7 +15,7 @@ import { spiele, stopp } from './audio.js';
 import { einstellung } from './daten.js';
 
 let tastenHandler = null;
-addEventListener('keydown', ev => { if (tastenHandler) tastenHandler(ev); });
+addEventListener('keydown', ev => { if (tastenHandler && !ev.defaultPrevented) tastenHandler(ev); });
 export function tastenAus() { tastenHandler = null; }
 
 const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
@@ -45,6 +45,8 @@ export function zeigeKarte(ziel, opt) {
     : `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
   const ton = audioText(item, lang);
   const sprich = () => ton && spiele(ton, SPRACHEN[lang].audio);
+  const taste = k => `<span class="taste">${e(ein.pedal[k].toUpperCase())}</span>`;
+  const tasteVon = ev => (ev.key.length === 1 ? ev.key.toLowerCase() : ev.key);
   let beantwortet = false;
 
   const loesungHtml = () => `
@@ -107,10 +109,12 @@ export function zeigeKarte(ziel, opt) {
       if (!richtig) danach.innerHTML = loesungHtml();
       const knoepfe = feld.querySelector('#knoepfe');
       knoepfe.className = 'reihe';
+      // Nach der Antwort gehen auch hier die Pedale: A Weiter, B Doch richtig
+      // (bei falsch) bzw. Anhören, C Info.
       knoepfe.innerHTML = `
-        ${richtig ? '<button data-a="info">Info</button>' : '<button data-a="doch" title="Tippfehler o. Ä.: doch als richtig zählen">Doch richtig</button>'}
-        ${ton ? '<button data-a="hoeren" title="Anhören">🔊</button>' : ''}
-        <button class="haupt" data-a="los">Weiter ↵</button>`;
+        ${richtig ? `<button data-a="info">Info ${taste('falsch')}</button>` : `<button data-a="doch" title="Tippfehler o. Ä.: doch als richtig zählen">Doch richtig ${taste('anhoeren')}</button>`}
+        ${ton ? `<button data-a="hoeren" title="Anhören">🔊${richtig ? ' ' + taste('anhoeren') : ''}</button>` : ''}
+        <button class="haupt" data-a="los">Weiter ↵ ${taste('richtig')}</button>`;
       verdrahte();
     };
 
@@ -132,14 +136,18 @@ export function zeigeKarte(ziel, opt) {
     verdrahte();
 
     tastenHandler = ev => {
-      if (ev.key === 'Enter') { ev.preventDefault(); abschicken(); }
+      if (ev.key === 'Enter') { ev.preventDefault(); abschicken(); return; }
+      if (!beantwortet) return;                       // vorher wird getippt
+      const k = tasteVon(ev), p = ein.pedal;
+      if (k === p.richtig) { ev.preventDefault(); opt.onWeiter(); }
+      else if (k === p.anhoeren) { ev.preventDefault(); (feld.querySelector('[data-a=doch]') || feld.querySelector('[data-a=hoeren]'))?.click(); }
+      else if (k === p.falsch) { ev.preventDefault(); feld.querySelector('[data-a=info]')?.click(); }
     };
   }
 
   // ── Pedal ─────────────────────────────────────────────────────────────────
   function pedalmodus() {
     const p = ein.pedal;
-    const taste = k => `<span class="taste">${e(p[k].toUpperCase())}</span>`;
     feld.innerHTML = `
       <div class="knoepfe"><button class="haupt" data-a="auf">Aufdecken ${taste('richtig')}</button></div>`;
     let aufgedeckt = false;

@@ -47,9 +47,9 @@ export function starteLektionen(ziel, ctx, quelle = null) {
         <div class="antwort"><div class="info" style="border:0;margin:0;padding:0">${infoHtml(item, ctx.items)}</div></div>
       </div>
       <div class="knoepfe">
-        <button data-a="zurueck" ${i === 0 ? 'disabled' : ''}>← Zurück</button>
-        ${ton ? '<button data-a="hoeren">🔊 Anhören</button>' : ''}
-        <button class="haupt" data-a="weiter">${i === paket.length - 1 ? 'Quiz starten →' : 'Weiter →'}</button>
+        <button data-a="zurueck" ${i === 0 ? 'disabled' : ''}>← Zurück ${tasteHtml('falsch')}</button>
+        ${ton ? `<button data-a="hoeren">🔊 Anhören ${tasteHtml('anhoeren')}</button>` : ''}
+        <button class="haupt" data-a="weiter">${i === paket.length - 1 ? 'Quiz starten →' : 'Weiter →'} ${tasteHtml('richtig')}</button>
       </div>`;
     if (ton && einstellung().audioAuto) spiele(ton, SPRACHEN[ctx.lang].audio);
     ziel.querySelectorAll('[data-a]').forEach(k => k.onclick = () => ({
@@ -58,13 +58,15 @@ export function starteLektionen(ziel, ctx, quelle = null) {
       weiter: () => { if (i < paket.length - 1) { i++; vorstellen(); } else quiz(); },
       hoeren: () => spiele(ton, SPRACHEN[ctx.lang].audio),
     })[k.dataset.a]());
-    const p = einstellung().modus === 'pedal' ? einstellung().pedal : {};
+    // In der Lektion gehen die Pedale immer (auch im Tipp-Modus — hier wird nichts getippt).
+    const p = einstellung().pedal;
+    const weiterKnopf = ziel.querySelector('[data-a=weiter]');
     setzeTasten(ev => {
-      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-      if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); ziel.querySelector('[data-a=weiter]').click(); }
+      const k = tasteVon(ev);
+      if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); weiterKnopf.click(); }
       else if ((k === 'ArrowLeft' || k === p.falsch) && i > 0) { ev.preventDefault(); i--; vorstellen(); }
       else if (k === p.anhoeren && ton) { ev.preventDefault(); spiele(ton, SPRACHEN[ctx.lang].audio); }
-    });
+    }, weiterKnopf);
   };
 
   const quiz = () => {
@@ -143,9 +145,21 @@ export function starteUeben(ziel, ctx, items, name) {
 
 // ── Gemeinsame Fragen-Schleife ───────────────────────────────────────────────
 
-let tastenExtra = null;
-addEventListener('keydown', ev => { if (tastenExtra) tastenExtra(ev); });
-function setzeTasten(f) { tastenExtra = f; }
+// Pedale/Tasten gelten nur, solange der Bildschirm, für den sie gesetzt wurden,
+// noch zu sehen ist (`fuer`). Vorher löste z. B. Enter im Überblick noch
+// „Weiter“ einer verlassenen Lektion aus.
+let tastenExtra = null, tastenFuer = null;
+// Ein Tastendruck löst nur EINE Aktion aus: Hat die Karte ihn schon verarbeitet
+// (preventDefault), nicht noch einmal — sonst startete das letzte A im Quiz
+// gleich die nächste Runde auf der Zusammenfassung.
+addEventListener('keydown', ev => {
+  if (!tastenExtra || ev.defaultPrevented) return;
+  if (tastenFuer && !tastenFuer.isConnected) { tastenExtra = null; return; }
+  tastenExtra(ev);
+});
+function setzeTasten(f, fuer = null) { tastenExtra = f; tastenFuer = fuer; }
+const tasteVon = ev => (ev.key.length === 1 ? ev.key.toLowerCase() : ev.key);
+const tasteHtml = k => `<span class="taste">${e(einstellung().pedal[k].toUpperCase())}</span>`;
 
 function fragenSchleife(ziel, ctx, sitzung, opt) {
   setzeTasten(null);
@@ -200,10 +214,17 @@ function zusammenfassung(ziel, ctx, titel, liste, { unterzeile = '', nochmal, no
     ${schlecht.length ? `<h2>Mit Fehlern (${schlecht.length})</h2><div class="kacheln">${schlecht.map(kachel).join('')}</div>` : ''}
     ${gut.length ? `<h2>Richtig (${gut.length})</h2><div class="kacheln">${gut.map(kachel).join('')}</div>` : ''}
     <div class="knoepfe" style="margin-top:22px">
-      <button data-a="zurueck">← Überblick</button>
-      ${nochmal ? `<button class="haupt" data-a="nochmal">${e(nochmal)}</button>` : ''}
+      <button data-a="zurueck">← Überblick ${tasteHtml(nochmal ? 'falsch' : 'richtig')}</button>
+      ${nochmal ? `<button class="haupt" data-a="nochmal">${e(nochmal)} ${tasteHtml('richtig')}</button>` : ''}
     </div>`;
   ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
   const n = ziel.querySelector('[data-a=nochmal]');
   if (n) n.onclick = nochmalAktion;
+  // Pedale: A = nächste Runde (gibt es keine, zum Überblick), C = Überblick.
+  const p = einstellung().pedal;
+  setzeTasten(ev => {
+    const k = tasteVon(ev);
+    if (k === p.richtig || k === 'Enter') { ev.preventDefault(); (n ? nochmalAktion : ctx.zurueck)(); }
+    else if (k === p.falsch || k === 'Escape') { ev.preventDefault(); ctx.zurueck(); }
+  }, ziel.querySelector('[data-a=zurueck]'));
 }
