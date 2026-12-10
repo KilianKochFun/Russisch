@@ -93,9 +93,13 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   Eintrag mit unserer Lesung; dazu die eigenen Gesprächssätze. Keine
   HanDeDict-/Tatoeba-Sätze (Festland). Übersetzungen fehlen dort — später
   ggf. von Hand mit Kilian.
-- Ton: Zeichen und Ein-Zeichen-Wörter spielen die CNS-Silbenaufnahme ihrer
-  Lesung (`ton/silben/`, `data.ton`); mehrsilbige Wörter und Sätze die
-  zh-TW-Aufnahmen aus `scripts/audio_zh.js`, sonst die Gerätestimme.
+- Ton: alles Google zh-TW (`scripts/audio_zh.js`, Bucket `audio`). Einzelzeichen
+  und Ein-Zeichen-Wörter über ihr **Bopomofo** (Google spricht damit genau die
+  gelernte Lesung, auch bei Mehrdeutigen wie 麼 ㄇㄚˊ — per Tonhöhenmessung
+  geprüft), mehrsilbige Wörter und Sätze als Zeichen. `audioText()` in
+  js/info.js und `texte()` in audio_zh.js müssen dazu passen. Fehlt eine
+  Aufnahme: Gerätestimme, sonst Hinweis. (CNS-Silbenaufnahmen wurden verworfen:
+  zu gedehnt, Kilian 10.12.2026.)
 - Stand 10.12.2026: Level 1–5 hochgeladen. Ab Level 6 fehlen noch Namen für
   16 Bausteine (das Skript bricht ab und listet sie).
 

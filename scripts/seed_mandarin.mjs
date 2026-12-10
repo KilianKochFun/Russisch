@@ -14,8 +14,8 @@
 //   wk-levels.js, wk-radicals-11-60.txt  WaniKani-Namen (privat, © Tofugu)
 //   moe/dict_concised_<Version>.xlsx  教育部《國語辭典簡編本》 (Taiwan, CC BY-ND 3.0 TW):
 //               Beispielsätze (unverändert, nur ganze Sätze, Eintrag mit unserer Lesung)
-//   cns/ton/    CNS11643 Silbenaufnahmen (Voice.zip → female.zip): Ton für Zeichen
-//               und Ein-Zeichen-Wörter in genau der gelernten Lesung
+//   (Ton: Google zh-TW über scripts/audio_zh.js, Einzelzeichen über ihr Bopomofo;
+//    die CNS-Silbenaufnahmen klangen Kilian zu gedehnt und wurden verworfen)
 //
 // Regeln (mit Kilian festgelegt, Dezember 2026):
 // - Bausteine = Taiwan-Norm (CNS). Varianten derselben Form sind EIN Baustein.
@@ -180,21 +180,6 @@ function moeBeispiele(wort, zhuyin) {
   }
   return [...new Set(saetze)].sort((a, b) => [...a].length - [...b].length).slice(0, 3);
 }
-// Zhuyin einer Silbe → Aufnahme (CNS, Frauenstimme). Tabelle aus der Beschreibung.
-const silbenDatei = new Map();
-for (const z of lies('cns/ton/全字庫音檔說明文件.txt').split(/\r?\n/)) {
-  const [zy, py] = z.split('\t');
-  if (zy && py && /^[a-zv]+[1-5]?$/.test(py.trim())) silbenDatei.set(zy.trim(), py.trim());
-}
-function tonDatei(zhuyin) {
-  const zy = zyNorm(zhuyin);
-  if (!zy || zy.includes(' ')) return null;              // nur einzelne Silben
-  const py = silbenDatei.get(zy);
-  if (!py) return null;
-  const mp3 = path.join(CP, 'cns', 'ton', `F_${py}.mp3`), wav = path.join(CP, 'cns', 'ton', `F_${py}.wav`);
-  return fs.existsSync(mp3) ? { quelle: mp3, name: `F_${py}.mp3` } : fs.existsSync(wav) ? { quelle: wav, name: `F_${py}.mp3`, wandeln: true } : null;
-}
-
 // Eigene Beispielsätze (data/mandarin/beispiele.json), wo Wörterbuch und
 // Gespräche keinen haben. Zhuyin: längste TOCFL-Wörter zuerst, sonst die
 // Lesung des Zeichens.
@@ -415,8 +400,6 @@ for (const id of new Set([...komp.values()].flat())) {
 const rows = [];
 const fehlerListe = [];
 const bilderNoetig = new Set();
-const toeneNoetig = new Map();   // Name → Quelle
-const tonFuer = zy => { const t = tonDatei(zy); if (!t) return null; toeneNoetig.set(t.name, t); return `ton/silben/${t.name}`; };
 let mitBeispiel = 0; const zaehlTyp = {};
 for (const lv of level) {
   lv.bausteine.forEach((b, position) => {
@@ -434,7 +417,7 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
-      ton: tonFuer(les.zhuyin), beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c),
+      beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c),
     } });
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
@@ -442,7 +425,7 @@ for (const lv of level) {
     const bed = bedeutung(w.w, null);
     rows.push({ language: 'chinese-tw', item_type: 'word', level: lv.L, position, data: {
       zeichen: w.w, zhuyin: w.zy, pinyin: w.py, ...bed, tocfl: w.band,
-      ton: [...w.w].length === 1 ? tonFuer(w.zy) : null, beispiele: moeBeispiele(w.w, w.zy), eigene_beispiele: eigeneFuer(w.w),
+      beispiele: moeBeispiele(w.w, w.zy), eigene_beispiele: eigeneFuer(w.w),
     } });
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
@@ -458,7 +441,7 @@ for (const lv of level) {
   console.log(`Level ${String(lv.L).padStart(2)}: ${lv.bausteine.length} Bausteine, ${lv.zeichen.length} Zeichen ${lv.zeichen.map(x => x.c).join('')}, ${lv.woerter.length} Wörter · lesbar ${jetzt}/${saetze.length} Sätze`);
   lesbar = jetzt;
 }
-console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · ${toeneNoetig.size} Silbenaufnahmen · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
+console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
 if (fehlerListe.length) { console.error(fehlerListe.join('\n')); process.exit(1); }
 if (args.includes('--beispiele')) {
   const gesehen = new Set();
@@ -479,16 +462,6 @@ for (const id of bilderNoetig) {
   const aus = path.join(ziel, `${id}.png`);
   if (fs.existsSync(aus)) continue;
   execFileSync('magick', [path.join(CP, 'cns', 'bilder', `${id}.png`), '-fuzz', '20%', '-transparent', 'white', '-resize', '96x96', '-strip', aus]);
-}
-
-// ── Silbenaufnahmen nach ton/silben/ (WAV → MP3) ─────────────────────────────
-const tonZiel = path.join(WURZEL, 'ton', 'silben');
-fs.mkdirSync(tonZiel, { recursive: true });
-for (const t of toeneNoetig.values()) {
-  const aus = path.join(tonZiel, t.name);
-  if (fs.existsSync(aus)) continue;
-  if (t.wandeln) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', t.quelle, '-ac', '1', '-b:a', '64k', aus]);
-  else fs.copyFileSync(t.quelle, aus);
 }
 
 // ── Hochladen ────────────────────────────────────────────────────────────────

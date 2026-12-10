@@ -33,16 +33,6 @@ export function stopp() {
   if ('speechSynthesis' in globalThis) speechSynthesis.cancel();
 }
 
-async function spieleDatei(url, bisEnde, meiner) {
-  const a = new Audio(url);
-  aktuell = a;
-  const ende = new Promise(r => { a.addEventListener('ended', r, { once: true }); a.addEventListener('pause', r, { once: true }); a.addEventListener('error', r, { once: true }); });
-  try { await a.play(); } catch { return false; }
-  if (meiner !== auftrag) return false;
-  if (bisEnde) await ende;
-  return true;
-}
-
 // ── Ersatz: Stimme des Geräts ────────────────────────────────────────────────
 // getVoices() ist beim ersten Aufruf oft noch leer; dann kurz auf
 // „voiceschanged“ warten.
@@ -83,25 +73,23 @@ export const hatGeraeteStimme = async sprache => 'speechSynthesis' in globalThis
 
 // Gibt true zurück, sobald die Aufnahme läuft (bisEnde: sobald sie zu Ende
 // ist), false, wenn es keine gibt oder sie nicht abspielt.
-// `ton` ist ein Text oder { datei, text }: datei = eigene Aufnahme im Repo
-// (CNS-Silbe, genau die gelernte Lesung), text = Ersatz, falls sie nicht lädt.
+// `ton` ist ein Text oder { schluessel, text }: schluessel = wonach die Aufnahme
+// heißt (bei Einzelzeichen das Bopomofo der gelernten Lesung, z. B. „ㄇㄚˊ“ für
+// 麼 — Google spricht so genau diese Lesung), text = was die Gerätestimme im
+// Notfall vorliest.
 export async function spiele(ton, sprache, { bisEnde = false } = {}) {
   if (!ton || !sprache) return false;
   stopp();
   const meiner = auftrag;
-  if (typeof ton === 'object') {
-    if (ton.datei && await spieleDatei(ton.datei, bisEnde, meiner)) return true;
-    if (meiner !== auftrag) return false;
-    ton = ton.text;
-    if (!ton) return false;
-  }
-  const text = ton;
+  const text = typeof ton === 'object' ? (ton.schluessel || ton.text) : ton;
+  if (!text) return false;
+  const ersatz = String((typeof ton === 'object' ? ton.text : ton) || text).trim();
   const p = pfad(sprache, text.trim());
-  if (fehlt.has(p)) return sprichMitGeraet(text.trim(), sprache, bisEnde, meiner);
+  if (fehlt.has(p)) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner);
   let blob;
   try { blob = await lade(p); } catch { blob = null; }
   if (meiner !== auftrag) return false;
-  if (!blob) return sprichMitGeraet(text.trim(), sprache, bisEnde, meiner);
+  if (!blob) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner);
   const url = URL.createObjectURL(blob);
   const a = new Audio(url);
   aktuell = a;

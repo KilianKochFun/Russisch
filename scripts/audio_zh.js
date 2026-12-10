@@ -47,7 +47,10 @@ async function texte() {
     if (!r.ok) throw new Error(`vocab_items: ${r.status} ${await r.text()}`);
     const zeilen = await r.json();
     for (const { item_type, data } of zeilen) {
-      const t = item_type === 'zhuyin' ? data.beispiel?.zh : item_type === 'satz' ? data.zh : data.zeichen;
+      // Einzelzeichen: Bopomofo der gelernten Lesung (Google spricht dann genau
+      // diese; muss zu audioText() in js/info.js passen), sonst die Zeichen.
+      const einzeln = (item_type === 'character' || item_type === 'word') && [...(data.zeichen || '')].length === 1 && data.zhuyin;
+      const t = item_type === 'zhuyin' ? data.beispiel?.zh : item_type === 'satz' ? data.zh : einzeln ? data.zhuyin : data.zeichen;
       if (t) alle.add(t.trim());
       // Beispielsätze (Wörterbuch des Bildungsministeriums und eigene) sprechen auch
       for (const s of data.beispiele || []) alle.add(String(s).trim());

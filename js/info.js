@@ -75,7 +75,11 @@ export function infoHtml(item, alle = []) {
 // Text, den die Aufnahme sprechen soll (Mandarin: Zeichen, Wörter, Sätze).
 export function audioText(item, lang) {
   if (!SPRACHEN[lang].audio) return null;
-  if (item.typ === 'character' || item.typ === 'word') return item.d.ton ? { datei: item.d.ton, text: item.d.zeichen } : item.d.zeichen;
+  // Einzelzeichen über ihr Bopomofo (genau die gelernte Lesung, auch bei 麼, 便, 參 …),
+  // mehrsilbige Wörter als Zeichen (die Lesung ergibt sich aus dem Zusammenhang).
+  if (item.typ === 'character' || item.typ === 'word') {
+    return [...item.d.zeichen].length === 1 && item.d.zhuyin ? { schluessel: item.d.zhuyin.trim(), text: item.d.zeichen } : item.d.zeichen;
+  }
   if (item.typ === 'satz') return item.d.zh;
   return null;
 }
