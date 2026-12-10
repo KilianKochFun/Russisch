@@ -1,0 +1,93 @@
+{
+  "_hinweis": "Gespräche nach Bereichen (Mandarin, Taiwan). Pinyin mit Tonzahlen, Silben durch Leerzeichen getrennt, 5 = Neutralton. Bei 不 und 一 steht der gesprochene Ton (bu2 yong4, yi2 ci4), sonst der Wörterbuchton. Zhuyin erzeugt scripts/seed_gespraeche.mjs daraus. rolle: du = was du sagst, sonst Name der anderen Person.",
+  "bereiche": [
+    {
+      "nr": 1,
+      "titel": "Grundlagen",
+      "situation": "Grüßen, danken, entschuldigen und sagen, dass man nicht versteht.",
+      "zeilen": [
+        { "rolle": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!" },
+        { "rolle": "du", "zh": "謝謝！", "py": "xie4 xie5", "de": "Danke!" },
+        { "rolle": "du", "zh": "不客氣。", "py": "bu2 ke4 qi5", "de": "Gern geschehen." },
+        { "rolle": "du", "zh": "不會！", "py": "bu2 hui4", "de": "Keine Ursache! (in Taiwan die übliche Antwort auf Danke)" },
+        { "rolle": "du", "zh": "不好意思。", "py": "bu4 hao3 yi4 si5", "de": "Entschuldigung. (beim Ansprechen, Vorbeigehen, kleinen Fehlern)" },
+        { "rolle": "du", "zh": "對不起。", "py": "dui4 bu5 qi3", "de": "Es tut mir leid." },
+        { "rolle": "du", "zh": "沒關係。", "py": "mei2 guan1 xi5", "de": "Macht nichts." },
+        { "rolle": "du", "zh": "我聽不懂。", "py": "wo3 ting1 bu4 dong3", "de": "Ich verstehe (das Gesagte) nicht." },
+        { "rolle": "du", "zh": "請再說一次。", "py": "qing3 zai4 shuo1 yi2 ci4", "de": "Bitte sag es noch einmal." },
+        { "rolle": "du", "zh": "可以說慢一點嗎？", "py": "ke3 yi3 shuo1 man4 yi4 dian3 ma5", "de": "Kannst du etwas langsamer sprechen?" },
+        { "rolle": "du", "zh": "這個中文怎麼說？", "py": "zhe4 ge5 zhong1 wen2 zen3 me5 shuo1", "de": "Wie sagt man das auf Chinesisch?" },
+        { "rolle": "du", "zh": "我不知道。", "py": "wo3 bu4 zhi1 dao4", "de": "Ich weiß es nicht." },
+        { "rolle": "du", "zh": "對。", "py": "dui4", "de": "Genau. / Richtig." },
+        { "rolle": "du", "zh": "好啊。", "py": "hao3 a5", "de": "Okay, gern." },
+        { "rolle": "du", "zh": "拜拜！", "py": "bai1 bai1", "de": "Tschüss!" }
+      ]
+    },
+    {
+      "nr": 2,
+      "titel": "Convenience Store",
+      "situation": "An der Kasse im 7-Eleven mit einem Bento und einer Flasche Wasser.",
+      "zeilen": [
+        { "rolle": "Verkäufer", "zh": "歡迎光臨！", "py": "huan1 ying2 guang1 lin2", "de": "Willkommen!", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "便當要加熱嗎？", "py": "bian4 dang1 yao4 jia1 re4 ma5", "de": "Soll das Bento warm gemacht werden?", "dialog": true },
+        { "rolle": "du", "zh": "要，謝謝。", "py": "yao4 xie4 xie5", "de": "Ja, danke.", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "要袋子嗎？", "py": "yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?", "dialog": true },
+        { "rolle": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke. (nicht nötig)", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "有載具嗎？", "py": "you3 zai4 ju4 ma5", "de": "Haben Sie einen Barcode für die E-Rechnung?", "dialog": true },
+        { "rolle": "du", "zh": "沒有。", "py": "mei2 you3", "de": "Nein, habe ich nicht.", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "一共一百二十塊。", "py": "yi2 gong4 yi4 bai3 er4 shi2 kuai4", "de": "Zusammen 120 Dollar.", "dialog": true },
+        { "rolle": "du", "zh": "可以用悠遊卡嗎？", "py": "ke3 yi3 yong4 you1 you2 ka3 ma5", "de": "Kann ich mit EasyCard zahlen?", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "可以，請嗶卡。", "py": "ke3 yi3 qing3 bi1 ka3", "de": "Ja, bitte die Karte dranhalten.", "dialog": true },
+        { "rolle": "Verkäufer", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!", "dialog": true },
+        { "rolle": "du", "zh": "這個多少錢？", "py": "zhe4 ge5 duo1 shao3 qian2", "de": "Was kostet das?" },
+        { "rolle": "du", "zh": "我要這個。", "py": "wo3 yao4 zhe4 ge5", "de": "Ich hätte gern das hier." },
+        { "rolle": "du", "zh": "可以刷卡嗎？", "py": "ke3 yi3 shua1 ka3 ma5", "de": "Kann ich mit Karte zahlen?" },
+        { "rolle": "du", "zh": "廁所在哪裡？", "py": "ce4 suo3 zai4 na3 li3", "de": "Wo ist die Toilette?" }
+      ]
+    },
+    {
+      "nr": 3,
+      "titel": "Essen bestellen",
+      "situation": "Im Restaurant oder am Nachtmarktstand, zu zweit.",
+      "zeilen": [
+        { "rolle": "Bedienung", "zh": "幾位？", "py": "ji3 wei4", "de": "Wie viele Personen?", "dialog": true },
+        { "rolle": "du", "zh": "兩位。", "py": "liang3 wei4", "de": "Zwei.", "dialog": true },
+        { "rolle": "Bedienung", "zh": "內用還是外帶？", "py": "nei4 yong4 hai2 shi4 wai4 dai4", "de": "Hier essen oder mitnehmen?", "dialog": true },
+        { "rolle": "du", "zh": "內用。", "py": "nei4 yong4", "de": "Hier essen.", "dialog": true },
+        { "rolle": "du", "zh": "有英文菜單嗎？", "py": "you3 ying1 wen2 cai4 dan1 ma5", "de": "Gibt es eine englische Speisekarte?", "dialog": true },
+        { "rolle": "Bedienung", "zh": "要點什麼？", "py": "yao4 dian3 shen2 me5", "de": "Was möchten Sie bestellen?", "dialog": true },
+        { "rolle": "du", "zh": "我要一碗牛肉麵。", "py": "wo3 yao4 yi4 wan3 niu2 rou4 mian4", "de": "Ich hätte gern eine Schüssel Rindfleischnudelsuppe.", "dialog": true },
+        { "rolle": "du", "zh": "這個辣嗎？", "py": "zhe4 ge5 la4 ma5", "de": "Ist das scharf?", "dialog": true },
+        { "rolle": "Bedienung", "zh": "有一點辣。", "py": "you3 yi4 dian3 la4", "de": "Ein bisschen scharf.", "dialog": true },
+        { "rolle": "du", "zh": "不要辣，謝謝。", "py": "bu2 yao4 la4 xie4 xie5", "de": "Bitte nicht scharf, danke.", "dialog": true },
+        { "rolle": "Bedienung", "zh": "還要別的嗎？", "py": "hai2 yao4 bie2 de5 ma5", "de": "Sonst noch etwas?", "dialog": true },
+        { "rolle": "du", "zh": "這樣就好。", "py": "zhe4 yang4 jiu4 hao3", "de": "Das ist alles.", "dialog": true },
+        { "rolle": "du", "zh": "好吃！", "py": "hao3 chi1", "de": "Lecker!" },
+        { "rolle": "du", "zh": "有素食嗎？", "py": "you3 su4 shi2 ma5", "de": "Gibt es etwas Vegetarisches?" },
+        { "rolle": "du", "zh": "我要結帳。", "py": "wo3 yao4 jie2 zhang4", "de": "Ich möchte bezahlen." }
+      ]
+    },
+    {
+      "nr": 4,
+      "titel": "Sich vorstellen",
+      "situation": "Beim Essen mit Freunden eines Freundes lernst du Yijun kennen.",
+      "zeilen": [
+        { "rolle": "Yijun", "zh": "你好！我是怡君。", "py": "ni3 hao3 wo3 shi4 yi2 jun1", "de": "Hallo! Ich bin Yijun.", "dialog": true },
+        { "rolle": "du", "zh": "你好！我叫 Kilian。", "py": "ni3 hao3 wo3 jiao4 Kilian", "de": "Hallo! Ich heiße Kilian.", "dialog": true },
+        { "rolle": "Yijun", "zh": "你是哪國人？", "py": "ni3 shi4 na3 guo2 ren2", "de": "Woher kommst du?", "dialog": true },
+        { "rolle": "du", "zh": "我是德國人。", "py": "wo3 shi4 de2 guo2 ren2", "de": "Ich bin Deutscher.", "dialog": true },
+        { "rolle": "Yijun", "zh": "你做什麼工作？", "py": "ni3 zuo4 shen2 me5 gong1 zuo4", "de": "Was machst du beruflich?", "dialog": true },
+        { "rolle": "du", "zh": "我是博士生，我念數學。", "py": "wo3 shi4 bo2 shi4 sheng1 wo3 nian4 shu4 xue2", "de": "Ich bin Doktorand, ich studiere Mathematik.", "dialog": true },
+        { "rolle": "Yijun", "zh": "哇，好厲害！", "py": "wa1 hao3 li4 hai4", "de": "Wow, beeindruckend!", "dialog": true },
+        { "rolle": "du", "zh": "沒有啦。", "py": "mei2 you3 la5", "de": "Ach was. (bescheidene Antwort auf Lob)", "dialog": true },
+        { "rolle": "Yijun", "zh": "你的中文很好！", "py": "ni3 de5 zhong1 wen2 hen3 hao3", "de": "Dein Chinesisch ist gut!", "dialog": true },
+        { "rolle": "du", "zh": "沒有啦，我還在學。", "py": "mei2 you3 la5 wo3 hai2 zai4 xue2", "de": "Ach was, ich lerne noch.", "dialog": true },
+        { "rolle": "du", "zh": "我也會說一點日文。", "py": "wo3 ye3 hui4 shuo1 yi4 dian3 ri4 wen2", "de": "Ich spreche auch ein bisschen Japanisch.", "dialog": true },
+        { "rolle": "Yijun", "zh": "你在台灣待多久？", "py": "ni3 zai4 tai2 wan1 dai1 duo1 jiu3", "de": "Wie lange bleibst du in Taiwan?", "dialog": true },
+        { "rolle": "du", "zh": "兩個禮拜。", "py": "liang3 ge5 li3 bai4", "de": "Zwei Wochen.", "dialog": true },
+        { "rolle": "Yijun", "zh": "很高興認識你！", "py": "hen3 gao1 xing4 ren4 shi5 ni3", "de": "Freut mich, dich kennenzulernen!", "dialog": true },
+        { "rolle": "du", "zh": "我也是！", "py": "wo3 ye3 shi4", "de": "Mich auch!", "dialog": true }
+      ]
+    }
+  ]
+}

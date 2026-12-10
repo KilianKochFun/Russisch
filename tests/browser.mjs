@@ -1,0 +1,238 @@
+// Rundgang durch die echte App im Browser — mit eigenem Testnutzer, nie mit
+// echtem Lernstand. Läuft NICHT bei `npm test` mit (braucht Netz und Browser).
+//
+//   set -a && . ./.env && set +a && node tests/browser.mjs [--sichtbar]
+//
+// Einmalig vorher: npx playwright-core install chromium-headless-shell
+//
+// Der Testnutzer (test-harness@example.invalid) bekommt pro Lauf ein frisches
+// Zufallspasswort über die Admin-Schnittstelle; es steht nirgends in einer
+// Datei. Seine Zeilen werden vor und nach dem Lauf gelöscht, und die
+// Bestenliste blendet ihn ohnehin aus.
+
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const SUPA = 'https://qqvmovinqupunbsexiev.supabase.co';
+const KEY = process.env.SUPABASE_SECRET_KEY;
+const MAIL = 'test-harness@example.invalid';
+const WURZEL = path.resolve(new URL('..', import.meta.url).pathname);
+const BILDER = process.env.TEST_BILDER || path.join(WURZEL, 'tests', 'bilder');
+const sichtbar = process.argv.includes('--sichtbar');
+if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (vorher .env laden)'); process.exit(1); }
+
+const admin = (p, body, method = 'POST') => fetch(SUPA + p, {
+  method, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+  body: body ? JSON.stringify(body) : undefined,
+}).then(async r => ({ status: r.status, daten: await r.json().catch(() => null) }));
+
+async function testNutzer() {
+  const { daten } = await admin('/auth/v1/admin/users?per_page=200', null, 'GET');
+  let u = (daten?.users || []).find(x => x.email === MAIL);
+  const passwort = 'T-' + crypto.randomBytes(18).toString('base64url');
+  if (!u) {
+    const a = await admin('/auth/v1/admin/users', { email: MAIL, password: passwort, email_confirm: true });
+    if (a.status !== 200) throw new Error('Testnutzer: ' + JSON.stringify(a.daten));
+    u = a.daten;
+  } else {
+    const a = await admin(`/auth/v1/admin/users/${u.id}`, { password: passwort, email_confirm: true }, 'PUT');
+    if (a.status !== 200) throw new Error('Passwort: ' + JSON.stringify(a.daten));
+  }
+  return { id: u.id, passwort };
+}
+
+const rest = (p, opt = {}) => fetch(`${SUPA}/rest/v1/${p}`, {
+  ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) },
+});
+async function raeumeAuf(uid) {
+  for (const t of ['lernstand', 'lernlevel', 'antworten', 'settings', 'profiles']) await rest(`${t}?user_id=eq.${uid}`, { method: 'DELETE' });
+}
+
+function server() {
+  const typen = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+  return new Promise(res => {
+    const s = http.createServer((req, rep) => {
+      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      if (p.endsWith('/')) p += 'index.html';
+      const datei = path.join(WURZEL, p);
+      if (!datei.startsWith(WURZEL) || !fs.existsSync(datei) || path.basename(datei).startsWith('.env')) { rep.writeHead(404); return rep.end(); }
+      rep.writeHead(200, { 'Content-Type': typen[path.extname(datei)] || 'application/octet-stream' });
+      fs.createReadStream(datei).pipe(rep);
+    });
+    s.listen(0, '127.0.0.1', () => res(s));
+  });
+}
+
+const fehler = [];
+const pruefe = (bed, text) => { if (!bed) { fehler.push(text); console.log('  ✗ ' + text); } else console.log('  ✓ ' + text); };
+
+const nutzer = await testNutzer();
+await raeumeAuf(nutzer.id);
+const srv = await server();
+const browser = await chromium.launch({ headless: !sichtbar });
+const seite = await browser.newPage({ viewport: { width: 900, height: 1100 } });
+const konsole = [];
+seite.on('console', m => { if (m.type() === 'error') konsole.push(m.text()); });
+seite.on('pageerror', e => konsole.push('pageerror: ' + e.message));
+seite.on('requestfailed', r => konsole.push('request failed: ' + r.url() + ' ' + r.failure()?.errorText));
+seite.on('response', r => { if (r.status() >= 400) konsole.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
+fs.mkdirSync(BILDER, { recursive: true });
+const bild = name => seite.screenshot({ path: path.join(BILDER, name + '.png'), fullPage: true });
+
+try {
+  await seite.goto(`http://127.0.0.1:${srv.address().port}/`);
+  console.log('Anmelden');
+  await seite.fill('input[type=email]', MAIL);
+  await seite.fill('input[type=password]', nutzer.passwort);
+  await seite.click('form button');
+  await seite.waitForSelector('text=Sprachen');
+  await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
+  const startText = await seite.textContent('#sprachen');
+  pruefe(/Level 1 · 0 Wiederholungen · \d+ Lektionen/.test(startText), 'Sprachwahl zeigt Level, Wiederholungen, Lektionen');
+  await bild('1-sprachen');
+
+  console.log('Überblick Mandarin');
+  await seite.click('.sprache >> nth=0');
+  await seite.waitForSelector('h1:has-text("Level 1")');
+  const nLekt = Number(await seite.textContent('[data-a=lekt] b'));
+  pruefe(nLekt > 0, `Lektionen offen: ${nLekt}`);
+  await bild('2-ueberblick');
+
+  console.log('Lektion');
+  await seite.click('[data-a=lekt]');
+  for (let i = 0; i < 10; i++) {
+    const t = await seite.textContent('[data-a=weiter]');
+    if (t.includes('Quiz')) break;
+    await seite.click('[data-a=weiter]');
+  }
+  await bild('3-lektion');
+  await seite.click('[data-a=weiter]');   // Quiz starten
+
+  console.log('Quiz: erste Karte falsch tippen, „doch richtig“, dann Pedal');
+  await seite.waitForSelector('#eingabe');
+  await seite.fill('#eingabe', 'qqq');
+  await seite.keyboard.press('Enter');
+  await seite.waitForSelector('.antwort.falsch');
+  pruefe(await seite.isVisible('.loesung'), 'falsche Antwort zeigt die Lösung');
+  await bild('4-falsch');
+  await seite.click('[data-a=doch]');
+  pruefe(await seite.isVisible('.antwort.richtig'), '„Doch richtig“ färbt grün');
+  await seite.keyboard.press('Enter');
+  await seite.click('[data-a=modus]');
+  await seite.waitForSelector('[data-a=auf]');
+  pruefe(true, 'Umschalten auf Pedal');
+  for (let i = 0; i < 40; i++) {
+    if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;
+    await seite.keyboard.press('a');
+    await seite.waitForTimeout(120);
+  }
+  pruefe(await seite.isVisible('h1:has-text("neue Items gelernt")'), 'Quiz endet mit Zusammenfassung');
+  await bild('5-quiz-ende');
+  await seite.waitForTimeout(2500);   // Warteschlange abschicken lassen
+
+  let zeilen = await (await rest(`lernstand?user_id=eq.${nutzer.id}&select=item_key,srs,available_at`)).json();
+  pruefe(zeilen.length === 5 && zeilen.every(z => z.srs === 1 && z.available_at), `5 Items gespeichert auf Stufe 1 (${zeilen.length})`);
+
+  console.log('Wiederholung');
+  await rest(`lernstand?user_id=eq.${nutzer.id}`, { method: 'PATCH', body: JSON.stringify({ available_at: new Date(Date.now() - 3600e3).toISOString() }) });
+  await seite.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('stand:')).forEach(k => localStorage.removeItem(k)));
+  await seite.reload();
+  await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
+  await seite.click('.sprache >> nth=0');
+  await seite.waitForSelector('[data-a=wdh] b');
+  pruefe(await seite.textContent('[data-a=wdh] b') === '5', '5 Wiederholungen fällig');
+  await seite.click('[data-a=wdh]');
+  await seite.waitForSelector('[data-a=auf]');
+  // erste Frage falsch, Rest richtig
+  await seite.keyboard.press('a'); await seite.waitForTimeout(100);
+  const falschesItem = await seite.textContent('.karte .zeichen');
+  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
+  await bild('6-wdh-falsch');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(100);
+  for (let i = 0; i < 40; i++) {
+    if (await seite.isVisible('h1:has-text("wiederholt")')) break;
+    await seite.keyboard.press('a');
+    await seite.waitForTimeout(120);
+  }
+  pruefe(await seite.isVisible('h1:has-text("5 Items wiederholt")'), 'Wiederholung endet mit Zusammenfassung');
+  await bild('7-wdh-ende');
+  await seite.waitForTimeout(2500);
+  zeilen = await (await rest(`lernstand?user_id=eq.${nutzer.id}&select=item_key,srs`)).json();
+  const stufen = zeilen.map(z => z.srs).sort().join(',');
+  pruefe(stufen === '1,2,2,2,2', `Stufen nach Wiederholung 1× Fehler → 1, 4× richtig → 2 (${stufen}; falsch war ${falschesItem.trim()})`);
+  const prot = await (await rest(`antworten?user_id=eq.${nutzer.id}&select=richtig`)).json();
+  pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch (${prot.length})`);
+
+  console.log('Gespräche');
+  await seite.click('[data-a=zurueck]');                 // Zusammenfassung → Überblick
+  await seite.waitForSelector('[data-a=gespraeche]');
+  await seite.click('[data-a=gespraeche]');
+  await seite.waitForSelector('h1:has-text("Gespräche")');
+  pruefe(await seite.locator('[data-dialog]').count() === 4, '4 Bereiche');
+  await seite.click('[data-dialog="2"]');
+  await seite.waitForSelector('#dialog');
+  pruefe(await seite.locator('#dialog .z').count() === 15, 'Dialog Convenience Store hat 15 Zeilen');
+  pruefe(!(await seite.isVisible('#dialog .de >> nth=0')), 'Deutsch zuerst ausgeblendet');
+  await seite.click('[data-a=de]');
+  pruefe(await seite.isVisible('#dialog .de >> nth=0'), 'Deutsch zuschaltbar');
+  await bild('11-dialog');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('[data-lernen="1"]');
+  for (let i = 0; i < 10; i++) {
+    const t = await seite.textContent('[data-a=weiter]');
+    if (t.includes('Quiz')) break;
+    await seite.click('[data-a=weiter]');
+  }
+  await seite.click('[data-a=weiter]');
+  await seite.waitForSelector('[data-a=auf]');
+  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Sätze werden immer selbst bewertet');
+  await bild('12-satz');
+  for (let i = 0; i < 30; i++) {
+    if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;
+    await seite.keyboard.press('a');
+    await seite.waitForTimeout(120);
+  }
+  await seite.waitForTimeout(2500);
+  const saetze = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.satz:*&select=item_key,srs`)).json();
+  pruefe(saetze.length === 5 && saetze.every(z => z.srs === 1), `5 Sätze gelernt (${saetze.length})`);
+  await seite.click('[data-a=zurueck]');                 // → Gespräche
+  await seite.waitForSelector('text=5 / 15 Sätze gelernt');
+  pruefe(true, 'Bereich 1 zeigt 5 / 15 gelernt');
+  await seite.click('[data-a=zurueck]');                 // → Überblick Mandarin
+  await seite.waitForSelector('[data-a=lekt] b');
+  const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
+  pruefe(lektNachher === nLekt - 5, `Sätze zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
+
+  console.log('Überblick Kurdisch, Einstellungen, Bestenliste');
+  await seite.click('[data-a=zurueck]');                 // → Sprachen
+  await seite.click('.sprache >> nth=1');
+  await seite.waitForSelector('h1:has-text("Level")');
+  pruefe(Number(await seite.textContent('[data-a=lekt] b')) > 0, 'Kurdisch hat Lektionen');
+  await bild('8-kurdisch');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('text=Einstellungen');
+  await seite.waitForSelector('h1:has-text("Einstellungen")');
+  await bild('9-einstellungen');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('text=Bestenliste');
+  await seite.waitForSelector('h1:has-text("Bestenliste")');
+  const liste = await seite.textContent('#app');
+  pruefe(!liste.includes('test-harness'), 'Testnutzer steht nicht in der Bestenliste');
+  await bild('10-bestenliste');
+} catch (e) {
+  fehler.push('Abbruch: ' + e.message.split('\n')[0]);
+  console.log('  ✗ Abbruch:', e.message.split('\n')[0]);
+  await bild('fehler').catch(() => {});
+} finally {
+  await browser.close();
+  srv.close();
+  await raeumeAuf(nutzer.id);
+}
+
+const echteKonsole = konsole.filter(k => !k.includes('favicon'));
+if (echteKonsole.length) { console.log('Konsole:'); echteKonsole.slice(0, 10).forEach(k => console.log('  ' + k)); }
+console.log(fehler.length || echteKonsole.length ? `\n${fehler.length} Fehler, ${echteKonsole.length} Konsolenfehler` : '\nAlles grün.');
+process.exit(fehler.length ? 1 : 0);

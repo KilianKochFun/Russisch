@@ -2,13 +2,12 @@
   "name": "sprachen-lernapp",
   "version": "1.0.0",
   "private": true,
-  "description": "Sprachlern-App (Russisch, Japanisch) — statisch, GitHub Pages + Supabase",
+  "description": "Lern-App Mandarin (Taiwan) und Kurdisch nach dem WaniKani-System — statisch, GitHub Pages + Supabase",
   "scripts": {
-    "build:content": "node scripts/build_content.js",
-    "dev": "node server.js",
-    "test": "node scripts/test.js"
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
+    "pg": "^8.23.1",
     "playwright-core": "^1.62.1"
   }
 }
