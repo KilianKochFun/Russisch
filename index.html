@@ -153,6 +153,9 @@
   .saeulen div { flex: 1; background: var(--akzent); border-radius: 3px 3px 0 0; }
   .achse { display: flex; justify-content: space-between; font-size: .75rem; color: var(--leise); }
   .detail { margin-top: 18px; }
+  .detail-zeichen.hoerbar { cursor: pointer; }
+  .overlay .verweis { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
+  @media (hover: hover) { .overlay .verweis:hover { color: var(--akzent); } }
   .detail-zeichen { font-family: var(--cjk); font-size: 2.4rem; line-height: 1.1; }
   .plakette { color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .85rem; white-space: nowrap; }
   .pedal-zeile { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }

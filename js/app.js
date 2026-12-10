@@ -9,7 +9,8 @@ import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from '
 import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel, ordneRaster } from './widgets.js';
 import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
-import { infoHtml } from './info.js';
+import { infoHtml, audioText } from './info.js';
+import { spiele, stopp } from './audio.js';
 import { aufraeumen } from './karte.js';
 import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
 
@@ -315,14 +316,16 @@ function zeigeDetail(lang, key) {
         .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
     }
   }
+  const ton = audioText(i, lang);
   document.querySelector('.overlay')?.remove();
   const o = document.createElement('div');
   o.className = 'overlay';
   o.innerHTML = `
     <div class="kachel blatt detail typ-${e(i.typ)}" role="dialog" aria-modal="true">
       <div class="zeile zwischen">
-        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${anzeigeHtml(i)}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
+        <span class="zeile" style="gap:12px"><span class="detail-zeichen${ton ? ' hoerbar' : ''}" ${ton ? 'data-a="hoeren" title="Anhören"' : ''}>${anzeigeHtml(i)}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
         <span class="zeile">
+          ${ton ? '<button class="klein" data-a="hoeren" aria-label="Anhören">🔊</button>' : ''}
           <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
           <button class="klein rund" data-a="zu" aria-label="Schließen">✕</button>
         </span>
@@ -330,11 +333,12 @@ function zeigeDetail(lang, key) {
       <div class="leise" style="margin:6px 0 4px">${e(status)}</div>${fehlt}
       <div class="info" style="margin-top:10px">${infoHtml(i, z.items)}</div>
     </div>`;
-  const zu = () => { o.remove(); removeEventListener('keydown', taste); };
+  const zu = () => { stopp(); o.remove(); removeEventListener('keydown', taste); };
   const taste = ev => { if (ev.key === 'Escape') zu(); };
   addEventListener('keydown', taste);
   o.addEventListener('click', ev => {
     if (ev.target === o || ev.target.closest('[data-a=zu]')) return zu();
+    if (ev.target.closest('[data-a=hoeren]')) return spiele(ton, SPRACHEN[lang].audio);
     const k = ev.target.closest('[data-key]');
     if (k) { zu(); zeigeDetail(lang, k.dataset.key); }
   });

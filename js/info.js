@@ -35,15 +35,15 @@ export function infoHtml(item, alle = []) {
       }
       if (item.typ === 'character' && d.zerlegung?.length) {
         const teil = t => t.bild && !t.z ? `<img class="bstn klein" src="${e(t.bild)}" alt="">` : `<span class="cjk">${e(t.z)}</span>`;
-        html += zeile('Bausteine', d.zerlegung.map(t => `${teil(t)} ${e(t.name || '')}`).join(' + '));
+        html += zeile('Bausteine', d.zerlegung.map(t => `<span ${t.key ? `data-key="${e(t.key)}" class="verweis"` : ''}>${teil(t)} ${e(t.name || '')}</span>`).join(' + '));
       }
       if (item.typ === 'word' && [...d.zeichen].length > 1) {
         const nachZeichen = new Map(alle.filter(i => i.typ === 'character').map(i => [i.d.zeichen, i]));
-        html += zeile('Zeichen', [...d.zeichen].map(z => `<span class="cjk">${e(z)}</span> ${e(nachZeichen.get(z)?.d.de || '')}`).join(' · '));
+        html += zeile('Zeichen', [...d.zeichen].map(z => `<span ${nachZeichen.has(z) ? `data-key="character:${e(z)}" class="verweis"` : ''}><span class="cjk">${e(z)}</span> ${e(nachZeichen.get(z)?.d.de || '')}</span>`).join(' · '));
       }
       if (item.typ === 'character') {
         const woerter = alle.filter(i => i.typ === 'word' && i.voraus.includes(item.key) && i.d.zeichen !== d.zeichen).slice(0, 6);
-        if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}`).join(' · '));
+        if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span data-key="${e(w.key)}" class="verweis"><span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}</span>`).join(' · '));
       }
       if (d.beispiel_de?.zh) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiel_de.zh)}</span> — ${e(d.beispiel_de.de)}`);
       break;
