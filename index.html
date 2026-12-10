@@ -222,8 +222,21 @@
   .is-paket { display: flex; gap: 6px; flex-wrap: wrap; }
   .is-paket .mini.aktuell { outline: 3px solid var(--akzent); outline-offset: 2px; }
   .is-tasten { text-align: center; margin-top: 8px; }
-  .overlay.vollbild { place-items: start center; background: var(--bg); padding: 0; overflow-y: auto; }
-  .vollbild-inhalt { width: min(900px, 100%); padding: 16px; }
+  /* Vollbild-Fenster: nie breiter als der Bildschirm (vorher richtete sich die
+     Spalte nach der ganzen Reiterzeile und wurde auf dem Handy 640 px breit). */
+  .overlay.vollbild { display: block; background: var(--bg); padding: 0; overflow-y: auto; overflow-x: hidden; }
+  .vollbild-inhalt { width: min(900px, 100%); margin: 0 auto; padding: 12px; }
+  .itemseite { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .is-reiter { scrollbar-width: none; }
+  .is-reiter button { padding: 12px 11px; }
+  @media (max-width: 480px) {
+    .is-feld { grid-template-columns: 30px minmax(0, 1fr) 30px; }
+    .is-pfeil { font-size: 1.5rem; }
+    .is-inhalt dl { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 10px; }
+    .is-bedeutung { font-size: 1.1rem; padding: 0 44px; }
+    .is-reiter { flex-wrap: wrap; }                  /* alle Reiter sichtbar, notfalls zwei Zeilen */
+    .is-reiter button { padding: 10px 10px; }
+  }
 
   /* Laden und Fehler */
   .laden { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 48px 0; color: var(--leise); }
