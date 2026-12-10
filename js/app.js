@@ -9,8 +9,8 @@ import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from '
 import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel, ordneRaster } from './widgets.js';
 import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
-import { infoHtml, audioText } from './info.js';
-import { spiele, stopp } from './audio.js';
+import { stopp } from './audio.js';
+import { itemSeite, tipptGerade } from './itemseite.js';
 import { aufraeumen } from './karte.js';
 import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
 
@@ -71,8 +71,8 @@ function zeigeLogin(fehler = '') {
 
 async function lade(lang) {
   if (!zustand[lang]) {
-    const [items, stand, level] = await Promise.all([daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang)]);
-    zustand[lang] = { items, stand, level };
+    const [items, stand, level, notizen] = await Promise.all([daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang)]);
+    zustand[lang] = { items, stand, level, notizen };
     pruefeLevel(lang, false);
   }
   return zustand[lang];
@@ -162,7 +162,7 @@ async function zeigeUeberblick(lang) {
       : '<div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button></div>'}`;
 
   const ctx = {
-    lang, items: z.items, stand: z.stand, get level() { return z.level; },
+    lang, items: z.items, stand: z.stand, notizen: z.notizen, get level() { return z.level; },
     zurueck: () => zeigeUeberblick(lang),
     nachSpeichern: () => pruefeLevel(lang),
     lektionenRest: () => zahlen(lang).rest,
@@ -294,55 +294,44 @@ function zahlen(lang) {
   return { offen, rest, nLekt: Math.min(offen, rest), nWdh: fragenZahl(faellig(z.items, z.stand, jetzt)) };
 }
 
-// Details zu einem Item als Fenster über dem Überblick.
+// Details zu einem Item: Vollbild-Fenster mit Reitern (itemseite.js).
+// Pedale: A nächster Reiter, C voriger, B anhören; Escape oder ✕ schließt.
 function zeigeDetail(lang, key) {
   const z = zustand[lang];
   const i = z.items.find(x => x.key === key);
   if (!i) return;
   const st = z.stand.get(i.key);
-  const gelernt = !!st?.started_at;
-  const uhr = t => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-  let status, fehlt = '';
-  if (st?.burned_at) status = 'Gebrannt, kommt nicht mehr.';
-  else if (st?.available_at) status = st.available_at <= Date.now() ? 'Jetzt fällig.' : `Nächste Wiederholung: ${uhr(st.available_at)}.`;
-  else {
+  let hinweis = '';
+  if (!st?.started_at) {
     const g = sperrGrund(i, z.stand, z.level);
-    if (!g) status = 'Kommt in den Lektionen.';
-    else if (g.level) status = `Gesperrt: kommt mit Level ${g.level}.`;
-    else {
-      status = 'Gesperrt: Diese müssen erst einmal auf Guru:';
-      const nachKey = new Map(z.items.map(x => [x.key, x]));
-      fehlt = `<div class="kacheln" style="margin:8px 0 4px">${g.fehlt.map(k => nachKey.get(k)).filter(Boolean)
-        .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
-    }
+    const nachKey = new Map(z.items.map(x => [x.key, x]));
+    hinweis = !g ? 'Kommt in den Lektionen.'
+      : g.level ? `Gesperrt: kommt mit Level ${g.level}.`
+      : `Gesperrt: Diese müssen erst einmal auf Guru:<div class="kacheln" style="margin-top:8px">${g.fehlt.map(k => nachKey.get(k)).filter(Boolean)
+          .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
   }
-  const ton = audioText(i, lang);
   document.querySelector('.overlay')?.remove();
   const o = document.createElement('div');
-  o.className = 'overlay';
-  o.innerHTML = `
-    <div class="kachel blatt detail typ-${e(i.typ)}" role="dialog" aria-modal="true">
-      <div class="zeile zwischen">
-        <span class="zeile" style="gap:12px"><span class="detail-zeichen${ton ? ' hoerbar' : ''}" ${ton ? 'data-a="hoeren" title="Anhören"' : ''}>${anzeigeHtml(i)}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
-        <span class="zeile">
-          ${ton ? '<button class="klein" data-a="hoeren" aria-label="Anhören">🔊</button>' : ''}
-          <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
-          <button class="klein rund" data-a="zu" aria-label="Schließen">✕</button>
-        </span>
-      </div>
-      <div class="leise" style="margin:6px 0 4px">${e(status)}</div>${fehlt}
-      <div class="info" style="margin-top:10px">${infoHtml(i, z.items)}</div>
-    </div>`;
-  const zu = () => { stopp(); o.remove(); removeEventListener('keydown', taste); };
-  const taste = ev => { if (ev.key === 'Escape') zu(); };
-  addEventListener('keydown', taste);
-  o.addEventListener('click', ev => {
-    if (ev.target === o || ev.target.closest('[data-a=zu]')) return zu();
-    if (ev.target.closest('[data-a=hoeren]')) return spiele(ton, SPRACHEN[lang].audio);
-    const k = ev.target.closest('[data-key]');
-    if (k) { zu(); zeigeDetail(lang, k.dataset.key); }
-  });
+  o.className = 'overlay vollbild';
+  o.innerHTML = '<div class="vollbild-inhalt"></div>';
   document.body.append(o);
+  const ctx = { lang, items: z.items, stand: z.stand, level: z.level, notizen: z.notizen };
+  const seite = itemSeite(o.firstElementChild, i, ctx, {
+    kopfLinks: '<button class="klein" data-a="zu" aria-label="Schließen">✕</button>',
+    hinweis, oeffne: k => { zu(); zeigeDetail(lang, k); },
+  });
+  const p = daten.einstellung().pedal;
+  const taste = ev => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || tipptGerade()) return;
+    const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+    if (k === 'Escape') zu();
+    else if (k === p.richtig || k === 'ArrowRight') { ev.preventDefault(); seite.weiter(); }
+    else if (k === p.falsch || k === 'ArrowLeft') { ev.preventDefault(); seite.zurueck(); }
+    else if (k === p.anhoeren) { ev.preventDefault(); seite.hoeren(); }
+  };
+  function zu() { stopp(); o.remove(); removeEventListener('keydown', taste); }
+  addEventListener('keydown', taste);
+  o.querySelector('[data-a=zu]').onclick = zu;
   o.querySelector('[data-a=zu]').focus();
 }
 

@@ -48,7 +48,7 @@ const rest = (p, opt = {}) => fetch(`${SUPA}/rest/v1/${p}`, {
   ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) },
 });
 async function raeumeAuf(uid) {
-  for (const t of ['lernstand', 'lernlevel', 'antworten', 'settings', 'profiles']) await rest(`${t}?user_id=eq.${uid}`, { method: 'DELETE' });
+  for (const t of ['lernstand', 'lernlevel', 'antworten', 'notizen', 'settings', 'profiles']) await rest(`${t}?user_id=eq.${uid}`, { method: 'DELETE' });
 }
 
 function server() {
@@ -101,18 +101,31 @@ try {
   pruefe(nLekt > 0, `Lektionen offen: ${nLekt}`);
   await bild('2-ueberblick');
 
+  console.log('Item-Fenster: Reiter mit Pedal, Notiz, Escape');
+  await seite.click('.widgets [data-key^="component:"] >> nth=0');
+  await seite.waitForSelector('.overlay .itemseite');
+  const reiterZahl = await seite.locator('.overlay [data-reiter]').count();
+  await seite.keyboard.press('a');
+  pruefe(reiterZahl >= 3 && await seite.getAttribute('.overlay [data-reiter="1"]', 'class') === 'aktiv', `Fenster hat ${reiterZahl} Reiter, A wechselt zum nächsten`);
+  await seite.keyboard.press('c');
+  await seite.fill('.overlay textarea[data-notiz]', 'Test-Notiz');
+  await seite.click('.overlay .is-bedeutung');           // Feld verlassen → speichern
+  await bild('2b-item-fenster');
+  await seite.waitForTimeout(2500);
+  const notiz = await (await rest(`notizen?user_id=eq.${nutzer.id}&select=bedeutung`)).json();
+  pruefe(notiz.length === 1 && notiz[0].bedeutung === 'Test-Notiz', 'Notiz wird gespeichert');
+  await seite.keyboard.press('Escape');
+  pruefe(!(await seite.isVisible('.overlay')), 'Escape schließt das Fenster');
+
   console.log('Lektion (mit Pedal A, auch im Tipp-Modus)');
   await seite.click('[data-a=lekt]');
-  await seite.waitForSelector('[data-a=weiter]');
-  for (let i = 0; i < 10; i++) {
-    const t = await seite.textContent('[data-a=weiter]');
-    if (t.includes('Quiz')) break;
-    await seite.keyboard.press('a');
-    await seite.waitForTimeout(80);
-  }
-  pruefe((await seite.textContent('[data-a=weiter]')).includes('Quiz'), 'Lektion lässt sich mit A durchblättern');
+  await seite.waitForSelector('.itemseite');
   await bild('3-lektion');
-  await seite.click('[data-a=weiter]');   // Quiz starten
+  for (let i = 0; i < 40 && !(await seite.isVisible('.karte .frage')); i++) {
+    await seite.keyboard.press('a');                     // Reiter für Reiter, Item für Item, dann Quiz
+    await seite.waitForTimeout(60);
+  }
+  pruefe(await seite.isVisible('.karte .frage'), 'Lektion lässt sich mit A bis ins Quiz durchblättern');
 
   console.log('Quiz: erste Karte falsch tippen, „doch richtig“, dann Pedal');
   await seite.waitForSelector('#eingabe');
@@ -184,12 +197,8 @@ try {
   await bild('11-dialog');
   await seite.click('[data-a=zurueck]');
   await seite.click('[data-lernen="1"]');
-  for (let i = 0; i < 10; i++) {
-    const t = await seite.textContent('[data-a=weiter]');
-    if (t.includes('Quiz')) break;
-    await seite.click('[data-a=weiter]');
-  }
-  await seite.click('[data-a=weiter]');
+  await seite.waitForSelector('[data-a=quiz]');
+  await seite.click('[data-a=quiz]');                     // Quiz-Knopf unten direkt
   await seite.waitForSelector('[data-a=auf]');
   pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Sätze werden immer selbst bewertet');
   await bild('12-satz');

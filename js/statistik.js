@@ -202,3 +202,21 @@ export function wackelkandidaten(items, stand, stat, { mindestens = 4, grenze = 
     .slice(0, max)
     .map(x => ({ item: x.i, quote: x.q }));
 }
+
+// Fortschritt eines Items aus seinen Antworten (älteste zuerst), wie die
+// „Your Progression“-Box bei WaniKani: Quote gesamt und je Frage, aktuelle
+// und längste Serie richtiger Antworten.
+export function fortschritt(antworten) {
+  const leer = () => ({ richtig: 0, alle: 0, serie: 0, laengste: 0 });
+  const r = { gesamt: leer(), bedeutung: leer(), lesung: leer() };
+  for (const a of antworten || []) {
+    for (const k of ['gesamt', a.frage]) {
+      const s = r[k];
+      if (!s) continue;
+      s.alle++;
+      if (a.richtig) { s.richtig++; s.serie++; s.laengste = Math.max(s.laengste, s.serie); } else s.serie = 0;
+    }
+  }
+  for (const s of Object.values(r)) s.anteil = s.alle ? s.richtig / s.alle : null;
+  return r;
+}

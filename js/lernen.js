@@ -15,7 +15,8 @@ import { lektionen, faellig } from './freischalten.js';
 import { neueSitzung, ordne } from './sitzung.js';
 import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
 import { zeigeKarte, aufraeumen } from './karte.js';
-import { infoHtml, audioText } from './info.js';
+import { audioText } from './info.js';
+import { itemSeite, tipptGerade } from './itemseite.js';
 import { spiele } from './audio.js';
 import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } from './daten.js';
 
@@ -34,39 +35,41 @@ export function starteLektionen(ziel, ctx, quelle = null) {
   if (!paket.length) return ctx.zurueck();
   let i = 0;
 
+  // Vorstellung wie bei WaniKani: Vollbild-Ansicht mit Reitern (itemseite.js).
+  // Pedale: A/→/Enter nächster Reiter, nach dem letzten nächstes Item, nach dem
+  // letzten Item das Quiz; C/← zurück; B anhören.
+  let reiterStart = 0;
   const vorstellen = () => {
     aufraeumen();
     const item = paket[i];
     const ton = audioText(item, ctx.lang);
-    ziel.innerHTML = `
-      <div class="kopf"><button class="klein" data-a="ende">← Überblick</button>
-        <span class="leise">Lektion ${i + 1} / ${paket.length}</span></div>
-      <div class="karte typ-${item.typ}">
-        <div class="vorn"><span class="typ">${e(typName(ctx.lang, item.typ))}</span>
-          <div class="zeichen ${zeichenKlasse(item)}">${anzeigeHtml(item)}</div></div>
-        <div class="antwort"><div class="info" style="border:0;margin:0;padding:0">${infoHtml(item, ctx.items)}</div></div>
+    const fuss = `
+      <div class="is-fuss">
+        <div class="is-paket">${paket.map((x, n) => `<button class="mini typ-${x.typ}${n === i ? ' aktuell' : ''}" data-paket="${n}">${anzeigeHtml(x)}</button>`).join('')}</div>
+        <button class="haupt" data-a="quiz">Quiz →</button>
       </div>
-      <div class="knoepfe">
-        <button data-a="zurueck" ${i === 0 ? 'disabled' : ''}>← Zurück ${tasteHtml('falsch')}</button>
-        ${ton ? `<button data-a="hoeren">🔊 Anhören ${tasteHtml('anhoeren')}</button>` : ''}
-        <button class="haupt" data-a="weiter">${i === paket.length - 1 ? 'Quiz starten →' : 'Weiter →'} ${tasteHtml('richtig')}</button>
-      </div>`;
+      <div class="leise klein-text is-tasten">${tasteHtml('richtig')} weiter · ${tasteHtml('falsch')} zurück · ${tasteHtml('anhoeren')} anhören</div>`;
+    const seite = itemSeite(ziel, item, ctx, {
+      kopfLinks: '<button class="klein" data-a="ende">← Überblick</button>',
+      untertitel: `Lektion ${i + 1} / ${paket.length} · ${typName(ctx.lang, item.typ)}`,
+      fuss, reiter: reiterStart,
+    });
+    const naechstes = () => { if (i < paket.length - 1) { i++; reiterStart = 0; vorstellen(); } else quiz(); };
+    const voriges = () => { if (i > 0) { i--; reiterStart = 'letzter'; vorstellen(); } };
+    seite.onWeiterAmEnde = naechstes;
+    seite.onZurueckAmAnfang = voriges;
     if (ton && einstellung().audioAuto) spiele(ton, SPRACHEN[ctx.lang].audio);
-    ziel.querySelectorAll('[data-a]').forEach(k => k.onclick = () => ({
-      ende: ctx.zurueck,
-      zurueck: () => { i--; vorstellen(); },
-      weiter: () => { if (i < paket.length - 1) { i++; vorstellen(); } else quiz(); },
-      hoeren: () => spiele(ton, SPRACHEN[ctx.lang].audio),
-    })[k.dataset.a]());
-    // In der Lektion gehen die Pedale immer (auch im Tipp-Modus — hier wird nichts getippt).
+    ziel.querySelector('[data-a=ende]').onclick = ctx.zurueck;
+    ziel.querySelector('[data-a=quiz]').onclick = quiz;
+    ziel.querySelectorAll('[data-paket]').forEach(k => k.onclick = () => { i = Number(k.dataset.paket); reiterStart = 0; vorstellen(); });
     const p = einstellung().pedal;
-    const weiterKnopf = ziel.querySelector('[data-a=weiter]');
     setzeTasten(ev => {
+      if (tipptGerade()) return;                        // in eine Notiz wird getippt
       const k = tasteVon(ev);
-      if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); weiterKnopf.click(); }
-      else if ((k === 'ArrowLeft' || k === p.falsch) && i > 0) { ev.preventDefault(); i--; vorstellen(); }
-      else if (k === p.anhoeren && ton) { ev.preventDefault(); spiele(ton, SPRACHEN[ctx.lang].audio); }
-    }, weiterKnopf);
+      if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); if (!seite.weiter()) naechstes(); }
+      else if (k === 'ArrowLeft' || k === p.falsch) { ev.preventDefault(); if (!seite.zurueck()) voriges(); }
+      else if (k === p.anhoeren) { ev.preventDefault(); seite.hoeren(); }
+    }, ziel.querySelector('.itemseite'));
   };
 
   const quiz = () => {

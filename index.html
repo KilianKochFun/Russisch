@@ -178,6 +178,51 @@
   .mini.gesperrt img.bstn { filter: none; opacity: .55; }
   @media (prefers-color-scheme: dark) { img.bstn.klein, .detail-zeichen img.bstn, .mini.gesperrt img.bstn { filter: invert(1); } }
 
+  /* Item-Ansicht (itemseite.js), wie die Lektionsseite bei WaniKani */
+  .is-kopf { color: #fff; border-radius: 18px 18px 0 0; padding: 10px 12px 20px; text-align: center; position: relative; }
+  .is-kopf.typ-component { background: var(--baustein); } .is-kopf.typ-character { background: var(--zeichen); }
+  .is-kopf.typ-word, .is-kopf.typ-kuwort { background: var(--wort); } .is-kopf.typ-satz { background: #c2185b; }
+  .is-kopf.typ-alfabe, .is-kopf.typ-zhuyin { background: var(--laut); }
+  .is-oben { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
+  .is-oben > :first-child { justify-self: start; } .is-oben > :last-child { justify-self: end; }
+  .is-untertitel { font-size: .85rem; opacity: .92; }
+  .is-kopf button { background: rgba(255,255,255,.2); border: 0; color: #fff; }
+  .is-stufe { background: rgba(0,0,0,.28); }
+  .is-zeichen { font-family: var(--cjk); font-size: clamp(64px, 16vw, 112px); line-height: 1.15; margin-top: 4px; }
+  .is-zeichen.hoerbar { cursor: pointer; }
+  .is-bedeutung { font-size: 1.3rem; margin-top: 2px; }
+  .is-ton { position: absolute; right: 12px; bottom: 12px; }
+  .is-hinweis { padding: 10px 14px; background: var(--flaeche); border: 1px solid var(--rand); border-top: 0; color: var(--leise); }
+  .is-reiter { display: flex; overflow-x: auto; background: #2b2b2b; padding: 0 6px; }
+  .is-reiter button { background: none; border: 0; color: #c8c8c8; border-radius: 0; padding: 12px 14px; white-space: nowrap; min-height: 44px; }
+  .is-reiter button.aktiv { color: #fff; box-shadow: inset 0 -3px 0 var(--akzent); }
+  .is-feld { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; background: var(--flaeche); border: 1px solid var(--rand);
+             border-top: 0; border-radius: 0 0 18px 18px; min-height: 260px; }
+  .is-pfeil { background: none; border: 0; font-size: 1.9rem; color: var(--leise); border-radius: 0; padding: 0; }
+  .is-inhalt { padding: 4px 4px 18px; }
+  .is-inhalt h2 { margin: 12px 0 10px; color: var(--text); font-size: 1.15rem; }
+  .is-inhalt dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; }
+  .is-inhalt dt { color: var(--leise); } .is-inhalt dd { margin: 0; }
+  .is-liste { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .is-liste.spalte { flex-direction: column; align-items: stretch; }
+  .is-verweis { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; text-align: left; background: var(--flaeche2); }
+  .is-verweis .mini { pointer-events: none; }
+  .is-lesung { font-size: 2.2rem; margin: 4px 0 12px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .is-lesung button { font-size: 1rem; }
+  .is-satz { border-left: 3px solid var(--akzent); padding: 6px 12px; margin: 10px 0; }
+  .is-satz .cjk { font-size: 1.2rem; }
+  .is-notiz { display: grid; gap: 6px; margin-top: 16px; color: var(--leise); font-size: .9rem; }
+  .is-notiz textarea { font: inherit; color: var(--text); background: var(--flaeche2); border: 1px solid var(--rand); border-radius: 10px; padding: 10px; resize: vertical; }
+  .is-quoten { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 14px; }
+  .is-quote { background: var(--flaeche2); border-radius: 12px; padding: 10px; display: grid; text-align: center; color: var(--text); }
+  .is-quote b { font-size: 1.6rem; } .is-quote small { color: var(--leise); }
+  .is-fuss { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .is-paket { display: flex; gap: 6px; flex-wrap: wrap; }
+  .is-paket .mini.aktuell { outline: 3px solid var(--akzent); outline-offset: 2px; }
+  .is-tasten { text-align: center; margin-top: 8px; }
+  .overlay.vollbild { place-items: start center; background: var(--bg); padding: 0; overflow-y: auto; }
+  .vollbild-inhalt { width: min(900px, 100%); padding: 16px; }
+
   /* Karte */
   .karte { border-radius: 18px; overflow: hidden; border: 1px solid var(--rand); background: var(--flaeche); }
   .karte .vorn { color: #fff; text-align: center; padding: 28px 12px 22px; position: relative; }

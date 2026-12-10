@@ -38,8 +38,11 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 - Zhuyin selbst ist KEIN Lernstoff (Kilian kann es lesen); die
   `zhuyin`-Zeilen in `vocab_items` werden ignoriert.
 - Pedal: aufdecken und selbst bewerten, drei frei belegbare Tasten
-  (richtig, anhören/doch richtig, falsch). Pedale gibt es NUR auf den Karten
-  und in der Lektion; alles andere ist Touch.
+  (richtig, anhören/doch richtig, falsch). Pedale gelten im ganzen Lernbereich:
+  Lektion und Item-Fenster (A nächster Reiter/Item, C zurück, B anhören),
+  Karten (auch im Tipp-Modus nach der Antwort), Zusammenfassung (A nächste
+  Runde, C Überblick). Überblick und Einstellungen sind Touch. Ein Tastendruck
+  löst nur eine Aktion aus (`defaultPrevented`); beim Tippen in Notizen nie.
 
 ## Überblick (Widgets)
 
@@ -119,6 +122,7 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 | `js/app.js` | Login, Sprachwahl, Überblick, Einstellungen, Bestenliste |
 | `js/gespraeche.js` | Gespräche nach Bereichen |
 | `js/widgets.js` | Widgets des Überblicks |
+| `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
@@ -140,6 +144,8 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
   überschreibt dieselbe Zeile). Auswertung über `antwort_tage(lang, tz)` und
   `antwort_items(lang)` (security invoker, RLS). Migration
   `20261210180000_antworten.sql`.
+- `notizen` — eigene Eselsbrücken je Item (Bedeutung, Lesung), RLS, Migration
+  `20261210200000_notizen.sql`; laufen über dieselbe Warteschlange.
 - `settings.data.app2` — Einstellungen. `profiles` — Anzeigename.
 - `rangliste()` — Bestenliste, security definer, nur Summen.
 - `ping()` — schreibt einen Zeitstempel; hält das Projekt wach

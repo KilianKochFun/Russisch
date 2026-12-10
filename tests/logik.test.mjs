@@ -385,3 +385,17 @@ test('Neue Mandarin-Daten: Bausteine mit Schlüssel und Bild, Zerlegung über Sc
   assert.equal(anzeigeHtml(ni), '你');
   assert.equal(pruefe(gun, 'bedeutung', 'gun').ergebnis, 'richtig');
 });
+
+test('Fortschritt eines Items: Quoten und Serien je Frage', async () => {
+  const { fortschritt } = await import('../js/statistik.js');
+  const f = fortschritt([
+    { frage: 'bedeutung', richtig: true }, { frage: 'lesung', richtig: false },
+    { frage: 'bedeutung', richtig: true }, { frage: 'lesung', richtig: true },
+    { frage: 'bedeutung', richtig: false }, { frage: 'lesung', richtig: true },
+  ]);
+  assert.deepEqual([f.gesamt.richtig, f.gesamt.alle], [4, 6]);
+  assert.deepEqual([f.bedeutung.serie, f.bedeutung.laengste], [0, 2]);
+  assert.deepEqual([f.lesung.serie, f.lesung.laengste], [2, 2]);
+  assert.equal(f.lesung.anteil, 2 / 3);
+  assert.equal(fortschritt([]).gesamt.anteil, null);
+});

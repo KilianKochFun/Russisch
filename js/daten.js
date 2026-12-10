@@ -125,6 +125,38 @@ export async function ladeStatistik(lang) {
   return { tage: tageMap(tage.data), items: itemMap(items.data) };
 }
 
+// ── Notizen und Verlauf eines Items ──────────────────────────────────────────
+
+// Eigene Eselsbrücken je Item → Map key → { bedeutung, lesung }
+export async function ladeNotizen(lang) {
+  const lokal = ls.lies(`notizen:${nutzer.id}:${lang}`, []);
+  try {
+    const { data, error } = await supabase.from('notizen').select('item_key, bedeutung, lesung')
+      .eq('user_id', nutzer.id).eq('lang', lang);
+    if (error) throw error;
+    const m = new Map(data.map(z => [z.item_key, { bedeutung: z.bedeutung, lesung: z.lesung }]));
+    for (const w of ls.lies('warteschlange', [])) {
+      if (w.tabelle === 'notizen' && w.zeile.lang === lang) m.set(w.zeile.item_key, { bedeutung: w.zeile.bedeutung, lesung: w.zeile.lesung });
+    }
+    ls.schreib(`notizen:${nutzer.id}:${lang}`, [...m]);
+    return m;
+  } catch { return new Map(lokal); }
+}
+
+export function speichereNotiz(lang, notizen, key, notiz) {
+  notizen.set(key, notiz);
+  ls.schreib(`notizen:${nutzer.id}:${lang}`, [...notizen]);
+  einreihen('notizen', { user_id: nutzer.id, lang, item_key: key, bedeutung: notiz.bedeutung || '', lesung: notiz.lesung || '', updated_at: new Date().toISOString() });
+}
+
+// Alle Antworten zu einem Item (für den Fortschritt-Reiter), älteste zuerst.
+export async function ladeAntwortenItem(lang, key) {
+  const { data, error } = await supabase.from('antworten').select('frage, richtig, zeit')
+    .eq('user_id', nutzer.id).eq('lang', lang).eq('item_key', key).order('zeit');
+  if (error) throw error;
+  return data;
+}
+
 // ── Level ────────────────────────────────────────────────────────────────────
 
 export async function ladeLevel(lang) {
@@ -199,7 +231,7 @@ export async function setzeName(name) {
 
 // ── Warteschlange ────────────────────────────────────────────────────────────
 
-const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'], antworten: ['id'] };
+const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'], antworten: ['id'], notizen: ['user_id', 'lang', 'item_key'] };
 let timer = null;
 let letzterFehler = false;
 const beobachter = new Set();
