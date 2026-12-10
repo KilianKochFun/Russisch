@@ -23,7 +23,8 @@ const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === '
 function vorderseite(item, lang, frage, kopfRechts) {
   const typTitel = SPRACHEN[lang].typen[item.typ].titel;
   const text = anzeige(item);
-  const klasse = /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
+  const klasse = item.typ === 'satz' ? 'satz'
+    : /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
   const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : item.typ === 'zhuyin' ? 'Laut' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
@@ -39,8 +40,11 @@ function vorderseite(item, lang, frage, kopfRechts) {
 export function zeigeKarte(ziel, opt) {
   const { item, frage, lang, alle } = opt;
   const ein = einstellung();
-  const modus = opt.modus;
-  const modusKnopf = `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
+  // Sätze werden immer selbst bewertet; der Knopf zeigt das nur an.
+  const modus = item.selbstBewerten ? 'pedal' : opt.modus;
+  const modusKnopf = item.selbstBewerten
+    ? '<button class="klein" data-a="modus" disabled title="Sätze werden selbst bewertet">selbst bewerten</button>'
+    : `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
   const ton = audioText(item, lang);
   const sprich = () => ton && spiele(ton, SPRACHEN[lang].audio);
   let beantwortet = false;
@@ -62,6 +66,8 @@ export function zeigeKarte(ziel, opt) {
   const antworten = richtig => { beantwortet = true; modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
 
   if (modus === 'tippen') tippmodus(); else pedalmodus();
+  // Ein Satz wird gleich vorgespielt: erst hören, dann verstehen.
+  if (item.typ === 'satz' && ein.audioAuto) sprich();
 
   // ── Tippen ────────────────────────────────────────────────────────────────
   function tippmodus() {

@@ -9,6 +9,7 @@ import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung } from './lernen.js';
 import { infoHtml } from './info.js';
 import { aufraeumen } from './karte.js';
+import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
 
 const app = document.getElementById('app');
 const zustand = {};   // lang → { items, stand, level }
@@ -142,6 +143,7 @@ async function zeigeUeberblick(lang) {
       <button class="zahl lektion kachel" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen</button>
       <button class="zahl wdh kachel" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
     </div>
+    ${hatGespraeche(z.items) ? '<div class="knoepfe"><button data-a="gespraeche">💬 Gespräche nach Bereichen</button></div>' : ''}
     <h2>Nächste 24 Stunden</h2>
     <div class="kachel vorschau">${vs.length ? vs.map(x => { summe += x.anzahl; return `<div><span>${e(uhr(x.zeit))}</span><span>+${x.anzahl} (${summe})</span></div>`; }).join('') : '<span class="leise">Nichts Neues fällig.</span>'}</div>
     <h2>Stand</h2>
@@ -159,6 +161,7 @@ async function zeigeUeberblick(lang) {
   };
   app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx);
   app.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(app, ctx);
+  app.querySelector('[data-a=gespraeche]')?.addEventListener('click', () => zeigeGespraeche(app, ctx));
   app.querySelectorAll('[data-key]').forEach(k => k.onclick = () => {
     const i = z.items.find(x => x.key === k.dataset.key);
     const st = z.stand.get(i.key);

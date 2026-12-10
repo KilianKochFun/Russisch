@@ -30,7 +30,9 @@ export function stopp() {
   if (aktuell) { aktuell.pause(); aktuell = null; }
 }
 
-export async function spiele(text, sprache) {
+// Gibt true zurück, sobald die Aufnahme läuft (bisEnde: sobald sie zu Ende
+// ist), false, wenn es keine gibt oder sie nicht abspielt.
+export async function spiele(text, sprache, { bisEnde = false } = {}) {
   if (!text || !sprache) return false;
   stopp();
   const meiner = auftrag;
@@ -42,6 +44,11 @@ export async function spiele(text, sprache) {
   const url = URL.createObjectURL(blob);
   const a = new Audio(url);
   aktuell = a;
-  a.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
-  try { await a.play(); return true; } catch { URL.revokeObjectURL(url); return false; }
+  const ende = new Promise(r => {
+    a.addEventListener('ended', r, { once: true });
+    a.addEventListener('pause', r, { once: true });   // stopp() beendet auch
+  }).then(() => URL.revokeObjectURL(url));
+  try { await a.play(); } catch { URL.revokeObjectURL(url); return false; }
+  if (bisEnde) await ende;
+  return true;
 }

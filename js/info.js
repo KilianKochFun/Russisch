@@ -58,14 +58,20 @@ export function infoHtml(item, alle = []) {
       if (d.aussprache) html += zeile('Aussprache', e(d.aussprache));
       if (d.gloss) html += zeile('Englisch', e(d.gloss));
       break;
+    case 'satz':
+      html += zeile('Bedeutung', e(d.de));
+      html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span><br>${e(zeigePinyin(d.pinyin))}`);
+      html += zeile('Gespräch', `${e(d.titel)} · ${d.rolle === 'du' ? 'sagst du' : 'sagt ' + e(d.rolle)}`);
+      break;
   }
   return `<dl>${html}</dl>`;
 }
 
-// Text, den die Aufnahme sprechen soll (nur Mandarin-Zeichen und -Wörter).
+// Text, den die Aufnahme sprechen soll (Mandarin: Zeichen, Wörter, Sätze).
 export function audioText(item, lang) {
   if (!SPRACHEN[lang].audio) return null;
   if (item.typ === 'character' || item.typ === 'word') return item.d.zeichen;
+  if (item.typ === 'satz') return item.d.zh;
   if (item.typ === 'zhuyin') return item.d.beispiel?.zh || null;
   return null;
 }

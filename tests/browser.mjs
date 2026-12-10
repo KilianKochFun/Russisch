@@ -78,6 +78,7 @@ const konsole = [];
 seite.on('console', m => { if (m.type() === 'error') konsole.push(m.text()); });
 seite.on('pageerror', e => konsole.push('pageerror: ' + e.message));
 seite.on('requestfailed', r => konsole.push('request failed: ' + r.url() + ' ' + r.failure()?.errorText));
+seite.on('response', r => { if (r.status() >= 400) konsole.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
 fs.mkdirSync(BILDER, { recursive: true });
 const bild = name => seite.screenshot({ path: path.join(BILDER, name + '.png'), fullPage: true });
 
@@ -163,9 +164,48 @@ try {
   const stufen = zeilen.map(z => z.srs).sort().join(',');
   pruefe(stufen === '1,2,2,2,2', `Stufen nach Wiederholung 1× Fehler → 1, 4× richtig → 2 (${stufen}; falsch war ${falschesItem.trim()})`);
 
+  console.log('Gespräche');
+  await seite.click('[data-a=zurueck]');                 // Zusammenfassung → Überblick
+  await seite.waitForSelector('[data-a=gespraeche]');
+  await seite.click('[data-a=gespraeche]');
+  await seite.waitForSelector('h1:has-text("Gespräche")');
+  pruefe(await seite.locator('[data-dialog]').count() === 4, '4 Bereiche');
+  await seite.click('[data-dialog="2"]');
+  await seite.waitForSelector('#dialog');
+  pruefe(await seite.locator('#dialog .z').count() === 15, 'Dialog Convenience Store hat 15 Zeilen');
+  pruefe(!(await seite.isVisible('#dialog .de >> nth=0')), 'Deutsch zuerst ausgeblendet');
+  await seite.click('[data-a=de]');
+  pruefe(await seite.isVisible('#dialog .de >> nth=0'), 'Deutsch zuschaltbar');
+  await bild('11-dialog');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('[data-lernen="1"]');
+  for (let i = 0; i < 10; i++) {
+    const t = await seite.textContent('[data-a=weiter]');
+    if (t.includes('Quiz')) break;
+    await seite.click('[data-a=weiter]');
+  }
+  await seite.click('[data-a=weiter]');
+  await seite.waitForSelector('[data-a=auf]');
+  pruefe(await seite.isDisabled('[data-a=modus]'), 'Sätze werden immer selbst bewertet');
+  await bild('12-satz');
+  for (let i = 0; i < 30; i++) {
+    if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;
+    await seite.keyboard.press('a');
+    await seite.waitForTimeout(120);
+  }
+  await seite.waitForTimeout(2500);
+  const saetze = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.satz:*&select=item_key,srs`)).json();
+  pruefe(saetze.length === 5 && saetze.every(z => z.srs === 1), `5 Sätze gelernt (${saetze.length})`);
+  await seite.click('[data-a=zurueck]');                 // → Gespräche
+  await seite.waitForSelector('text=5 / 15 Sätze gelernt');
+  pruefe(true, 'Bereich 1 zeigt 5 / 15 gelernt');
+  await seite.click('[data-a=zurueck]');                 // → Überblick Mandarin
+  await seite.waitForSelector('[data-a=lekt] b');
+  const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
+  pruefe(lektNachher === nLekt - 5, `Sätze zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
+
   console.log('Überblick Kurdisch, Einstellungen, Bestenliste');
-  await seite.click('[data-a=zurueck]');
-  await seite.click('[data-a=zurueck]');
+  await seite.click('[data-a=zurueck]');                 // → Sprachen
   await seite.click('.sprache >> nth=1');
   await seite.waitForSelector('h1:has-text("Level")');
   pruefe(Number(await seite.textContent('[data-a=lekt] b')) > 0, 'Kurdisch hat Lektionen');

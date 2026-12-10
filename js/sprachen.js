@@ -17,6 +17,11 @@ export const SPRACHEN = {
       component: { titel: 'Baustein', fragen: ['bedeutung'] },
       character: { titel: 'Zeichen',  fragen: ['bedeutung', 'lesung'] },
       word:      { titel: 'Wort',     fragen: ['bedeutung', 'lesung'] },
+      // Sätze aus den Gesprächen: werden über den Gespräche-Bildschirm gelernt
+      // (nicht in den normalen Lektionen), laufen dann im selben SRS mit.
+      // Nur Bedeutung, selbst bewertet — eine getippte Übersetzung ließe sich
+      // nicht verlässlich prüfen.
+      satz:      { titel: 'Satz',     fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
   },
   kurdish: {
@@ -42,6 +47,7 @@ export function itemKey(typ, d) {
     case 'zhuyin': return 'zhuyin:' + d.zhuyin;
     case 'alfabe': return 'alfabe:' + d.form;
     case 'kuwort': return 'kuwort:' + (d.id || d.wort);
+    case 'satz':   return 'satz:' + d.zh;
     default:       return typ + ':' + d.zeichen;
   }
 }
@@ -49,7 +55,7 @@ export function itemKey(typ, d) {
 // Was auf der Vorderseite steht.
 export function anzeige(item) {
   const d = item.d;
-  return d.zeichen || d.zhuyin || d.wort || d.form || '?';
+  return d.zeichen || d.zh || d.zhuyin || d.wort || d.form || '?';
 }
 
 // Zeilen aus vocab_items → Items mit Voraussetzungen.
@@ -66,6 +72,8 @@ export function baueItems(lang, zeilen) {
       position: z.position,
       fragen: t.fragen,
       ohneLevel: !!t.ohneLevel,
+      eigeneLektionen: !!t.eigeneLektionen,
+      selbstBewerten: !!t.selbstBewerten,
       voraus: [],
       d: z.data,
     });

@@ -25,9 +25,11 @@ const typReihenfolge = lang => Object.keys(SPRACHEN[lang].typen);
 
 // ── Lektionen ────────────────────────────────────────────────────────────────
 
-export function starteLektionen(ziel, ctx) {
-  const offen = lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang));
-  const paket = offen.slice(0, einstellung().paket);
+// `quelle` liefert die offenen Items; Standard sind die normalen Lektionen,
+// der Gespräche-Bildschirm übergibt die Sätze eines Bereichs.
+export function starteLektionen(ziel, ctx, quelle = null) {
+  const offeneItems = quelle || (() => lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)));
+  const paket = offeneItems().slice(0, einstellung().paket);
   if (!paket.length) return ctx.zurueck();
   let i = 0;
 
@@ -75,8 +77,8 @@ export function starteLektionen(ziel, ctx) {
         ctx.nachSpeichern();
       },
       ende: () => zusammenfassung(ziel, ctx, `${gelernt} neue Items gelernt`, paket.map(i => ({ item: i, fehler: 0 })), {
-        nochmal: lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)).length ? 'Weitere Lektionen' : null,
-        nochmalAktion: () => starteLektionen(ziel, ctx),
+        nochmal: offeneItems().length ? 'Weitere Lektionen' : null,
+        nochmalAktion: () => starteLektionen(ziel, ctx, quelle),
       }),
     });
   };

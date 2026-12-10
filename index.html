@@ -73,6 +73,21 @@
   .karte .vorn .zeichen { font-family: var(--cjk); font-size: clamp(64px, 18vw, 120px); line-height: 1.15; }
   .karte .vorn .zeichen.lang { font-size: clamp(40px, 11vw, 80px); }
   .karte .vorn .zeichen.latein { font-family: var(--sans); font-size: clamp(36px, 10vw, 64px); }
+  .karte .vorn .zeichen.satz { font-size: clamp(28px, 7vw, 48px); padding: 10px 40px 0; }
+  .typ-satz .vorn, .mini.typ-satz { background: #c2185b; }
+
+  /* Gespräche */
+  .dialog { display: grid; gap: 10px; }
+  .dialog .z { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+               background: var(--flaeche); border: 1px solid var(--rand); border-radius: 14px; padding: 12px 14px; }
+  .dialog .z.du { border-left: 5px solid var(--akzent); }
+  .dialog .z.andere { border-left: 5px solid var(--laut); }
+  .dialog .wer { grid-column: 1 / -1; font-size: .8rem; color: var(--leise); }
+  .dialog .zh { font-family: var(--cjk); font-size: 1.6rem; }
+  .dialog .lesung, .dialog .de { grid-column: 1 / -1; }
+  .dialog .lesung { font-family: var(--cjk); color: var(--leise); }
+  .dialog.ohne-lesung .lesung, .dialog.ohne-de .de { display: none; }
+  .dialog .z.spielt { outline: 2px solid var(--akzent); }
   .typ-component .vorn, .mini.typ-component { background: var(--baustein); }
   .typ-character .vorn, .mini.typ-character { background: var(--zeichen); }
   .typ-word .vorn, .mini.typ-word, .typ-kuwort .vorn, .mini.typ-kuwort { background: var(--wort); }

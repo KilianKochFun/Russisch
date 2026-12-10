@@ -20,10 +20,11 @@ export function istFrei(item, stand, level) {
 const istGelernt = z => z && z.started_at != null;
 
 // Offene Lektionen in WaniKani-Reihenfolge: Level, dann Typ, dann Position.
+// Items mit eigenen Lektionen (Gesprächssätze) kommen hier nicht vor.
 export function lektionen(items, stand, level, typReihenfolge) {
   const rang = t => { const i = typReihenfolge.indexOf(t); return i < 0 ? 99 : i; };
   return items
-    .filter(i => !istGelernt(stand.get(i.key)) && istFrei(i, stand, level))
+    .filter(i => !i.eigeneLektionen && !istGelernt(stand.get(i.key)) && istFrei(i, stand, level))
     .sort((a, b) => a.level - b.level || rang(a.typ) - rang(b.typ) || a.position - b.position);
 }
 

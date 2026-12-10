@@ -43,11 +43,11 @@ async function texte() {
   const alle = new Set();
   for (let von = 0; ; von += 1000) {
     const r = await fetch(`${SUPA_URL}/rest/v1/vocab_items?select=item_type,data&language=eq.chinese-tw` +
-      `&item_type=in.(character,word,zhuyin)&order=id&offset=${von}&limit=1000`, { headers: HEAD });
+      `&item_type=in.(character,word,zhuyin,satz)&order=id&offset=${von}&limit=1000`, { headers: HEAD });
     if (!r.ok) throw new Error(`vocab_items: ${r.status} ${await r.text()}`);
     const zeilen = await r.json();
     for (const { item_type, data } of zeilen) {
-      const t = item_type === 'zhuyin' ? data.beispiel?.zh : data.zeichen;
+      const t = item_type === 'zhuyin' ? data.beispiel?.zh : item_type === 'satz' ? data.zh : data.zeichen;
       if (t) alle.add(t.trim());
     }
     if (zeilen.length < 1000) break;

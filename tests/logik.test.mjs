@@ -223,3 +223,13 @@ test('sw.js führt jedes Modul aus js/ (sonst fehlt es offline)', async () => {
   const fehlt = readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js') && !sw.includes(`'js/${f}'`));
   assert.deepEqual(fehlt, []);
 });
+
+// ── Gesprächssätze ───────────────────────────────────────────────────────────
+
+test('Sätze: eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung', () => {
+  const s = baueItems('chinese-tw', [{ item_type: 'satz', level: 2, position: 0, data: { zh: '要，謝謝。', de: 'Ja, danke.', bereich: 2 } }]);
+  assert.equal(s[0].key, 'satz:要，謝謝。');
+  assert.deepEqual(s[0].fragen, ['bedeutung']);
+  assert.ok(s[0].selbstBewerten && s[0].eigeneLektionen && s[0].ohneLevel);
+  assert.deepEqual(lektionen(s, new Map(), 1, ['satz']), []);
+});

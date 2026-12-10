@@ -3,7 +3,7 @@
 // Hintergrund aktualisieren (Änderungen greifen beim nächsten Start).
 // Supabase-Aufrufe werden nie gecacht; die Aufnahmen liegen in `audio-v1`
 // (füllt js/audio.js) und überleben jedes Update.
-const VERSION = 'lernen-v1';
+const VERSION = 'lernen-v2';
 
 const SHELL = [
   '.', 'index.html', 'manifest.json', 'icon.svg', 'favicon.ico',
@@ -12,7 +12,7 @@ const SHELL = [
   // tests/logik.test.mjs prüft das.
   'js/app.js', 'js/audio.js', 'js/config.js', 'js/daten.js', 'js/freischalten.js', 'js/html.js',
   'js/info.js', 'js/karte.js', 'js/lernen.js', 'js/pruefen.js', 'js/sitzung.js', 'js/sprachen.js',
-  'js/srs.js', 'js/supabase.js', 'js/zhuyin.js',
+  'js/srs.js', 'js/supabase.js', 'js/zhuyin.js', 'js/gespraeche.js',
 ];
 
 self.addEventListener('install', e => {

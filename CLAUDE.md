@@ -36,6 +36,23 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
   (richtig, anhören/doch richtig, falsch). Pedale gibt es NUR auf den Karten
   und in der Lektion; alles andere ist Touch.
 
+## Gespräche nach Bereichen
+
+Kilians Plan: bis April/Mai 2027 in Taiwan ganz einfach reden können,
+erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwörter.
+- Inhalt: `data/mandarin/gespraeche.json` (Bereiche mit Dialogzeilen, Pinyin
+  mit Tonzahlen; bei 不/一 der gesprochene Ton). Einspielen mit
+  `node scripts/seed_gespraeche.mjs` (prüft Zeichen = Silben, keine Dubletten;
+  `--dry-run` nur prüfen). Item-Typ `satz`, Schlüssel `satz:<Satz>` — einen
+  Satz umzuformulieren heißt, sein Lernstand beginnt neu.
+- `js/gespraeche.js`: Bereiche, Dialog (Lesung/Deutsch zuschaltbar, alles
+  abspielen), „Sätze lernen“. Sätze stehen NICHT in den normalen Lektionen,
+  laufen aber in den Wiederholungen mit. Nur Frage „Bedeutung“, immer selbst
+  bewertet; der Satz wird beim Aufdecken der Karte gleich vorgespielt.
+- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit. Das Skript holt die
+  MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung — nur
+  Kilian startet es, nicht die KI.
+
 ## Dateien
 
 | Datei | Zweck |
@@ -49,6 +66,7 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 | `js/karte.js` | eine Lernkarte (Tippen/Pedal) |
 | `js/lernen.js` | Lektionen und Wiederholungen |
 | `js/app.js` | Login, Sprachwahl, Überblick, Einstellungen, Bestenliste |
+| `js/gespraeche.js` | Gespräche nach Bereichen |
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
@@ -73,6 +91,8 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 
 ```bash
 npm test          # node --test tests/*.test.mjs — Lernlogik + sw.js-Liste
+set -a && . ./.env && set +a && node tests/browser.mjs   # Rundgang im Browser mit Testnutzer
+node scripts/migrate.mjs <datei.sql>                       # Migration (über den Pooler, eine Transaktion)
 ```
 
 ## Sicherheit
