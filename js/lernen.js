@@ -10,7 +10,7 @@
 // gespeichert. Wer mittendrin aufhört, verliert nur die angefangenen Items.
 
 import { escapeHtml as e } from './html.js';
-import { SPRACHEN, anzeige, typName } from './sprachen.js';
+import { SPRACHEN, anzeigeHtml, zeichenKlasse, typName } from './sprachen.js';
 import { lektionen, faellig } from './freischalten.js';
 import { neueSitzung, ordne } from './sitzung.js';
 import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
@@ -43,7 +43,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
         <span class="leise">Lektion ${i + 1} / ${paket.length}</span></div>
       <div class="karte typ-${item.typ}">
         <div class="vorn"><span class="typ">${e(typName(ctx.lang, item.typ))}</span>
-          <div class="zeichen ${/^[\p{Script=Latin}\s\/\-]+$/u.test(anzeige(item)) ? 'latein' : [...anzeige(item)].length > 2 ? 'lang' : ''}">${e(anzeige(item))}</div></div>
+          <div class="zeichen ${zeichenKlasse(item)}">${anzeigeHtml(item)}</div></div>
         <div class="antwort"><div class="info" style="border:0;margin:0;padding:0">${infoHtml(item, ctx.items)}</div></div>
       </div>
       <div class="knoepfe">
@@ -189,7 +189,7 @@ function zusammenfassung(ziel, ctx, titel, liste, { unterzeile = '', nochmal, no
   const gut = liste.filter(x => !x.fehler), schlecht = liste.filter(x => x.fehler);
   // Unter jeder Kachel die neue Stufe mit Pfeil — auch auf dem Tablet sichtbar.
   const kachel = x => {
-    const k = `<span class="mini typ-${x.item.typ}">${e(anzeige(x.item))}</span>`;
+    const k = `<span class="mini typ-${x.item.typ}">${anzeigeHtml(x.item)}</span>`;
     if (x.von == null) return k;
     const pfeil = x.nach > x.von ? '<span class="hoch">↑</span>' : x.nach < x.von ? '<span class="runter">↓</span>' : '';
     return `<span class="mini-box">${k}<small>${pfeil} ${e(STUFEN[x.nach].name)}</small></span>`;

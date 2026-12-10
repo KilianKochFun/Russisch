@@ -54,14 +54,32 @@ export function itemKey(typ, d) {
     case 'alfabe': return 'alfabe:' + d.form;
     case 'kuwort': return 'kuwort:' + (d.id || d.wort);
     case 'satz':   return 'satz:' + d.zh;
+    case 'component': return 'component:' + (d.key || d.zeichen);   // CNS-Bausteine ohne Zeichen: 'cns49'
     default:       return typ + ':' + d.zeichen;
   }
 }
 
-// Was auf der Vorderseite steht.
+// Was auf der Vorderseite steht (als Text; Bausteine ohne Zeichen: ihr Name).
 export function anzeige(item) {
   const d = item.d;
-  return d.zeichen || d.zh || d.wort || d.form || '?';
+  return d.zeichen || d.zh || d.wort || d.form || d.name || '?';
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Dasselbe als HTML: Bausteine ohne eigenes Unicode-Zeichen kommen als Bild der
+// Taiwan-Norm-Form (CNS11643 全字庫, bilder/bausteine/<id>.png).
+export function anzeigeHtml(item) {
+  const d = item.d;
+  return d.bild && !d.zeichen ? `<img class="bstn" src="${esc(d.bild)}" alt="${esc(d.name || '')}">` : esc(anzeige(item));
+}
+
+// Schriftgröße auf der Karte: lateinisch kleiner, lange Wörter kleiner.
+export function zeichenKlasse(item) {
+  if (item.typ === 'satz') return 'satz';
+  if (item.d.bild && !item.d.zeichen) return '';
+  const text = anzeige(item);
+  return /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
 }
 
 // Zeilen aus vocab_items → Items mit Voraussetzungen.
@@ -92,6 +110,11 @@ export function baueItems(lang, zeilen) {
         // Ein Zeichen braucht seine Bausteine. Hat es keine Zerlegung (一, 人 …),
         // ist es selbst sein Baustein — wie bei WaniKani, wo 一 als Kanji erst
         // kommt, wenn das Radikal 一 sitzt.
+        // Neue Daten (scripts/seed_mandarin.mjs) nennen den Schlüssel direkt.
+        if ((it.d.zerlegung || []).some(t => t.key)) {
+          for (const t of it.d.zerlegung) if (t.key && nachKey.has(t.key) && !it.voraus.includes(t.key)) it.voraus.push(t.key);
+          continue;
+        }
         const teile = (it.d.zerlegung || []).map(t => t.z);
         const quellen = teile.length ? teile : [it.d.zeichen];
         for (const z of quellen) {

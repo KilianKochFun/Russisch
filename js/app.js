@@ -2,7 +2,7 @@
 
 import { escapeHtml as e } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
-import { SPRACHEN, anzeige, typName } from './sprachen.js';
+import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { lektionen, faellig, fragenZahl, neuesLevel, hoechstesLevel } from './freischalten.js';
 import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from './statistik.js';
@@ -321,7 +321,7 @@ function zeigeDetail(lang, key) {
   o.innerHTML = `
     <div class="kachel blatt detail typ-${e(i.typ)}" role="dialog" aria-modal="true">
       <div class="zeile zwischen">
-        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${e(anzeige(i))}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
+        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${anzeigeHtml(i)}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
         <span class="zeile">
           <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
           <button class="klein rund" data-a="zu" aria-label="Schließen">✕</button>

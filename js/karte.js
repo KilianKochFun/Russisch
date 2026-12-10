@@ -7,7 +7,7 @@
 // jede davon auf.
 
 import { escapeHtml as e } from './html.js';
-import { SPRACHEN, FRAGE_TITEL, anzeige, typName } from './sprachen.js';
+import { SPRACHEN, FRAGE_TITEL, anzeigeHtml, zeichenKlasse, typName } from './sprachen.js';
 import { pruefe, erwartet } from './pruefen.js';
 import { tippeZhuyin } from './zhuyin.js';
 import { infoHtml, audioText } from './info.js';
@@ -22,15 +22,13 @@ const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === '
 
 function vorderseite(item, lang, frage, kopfRechts) {
   const typTitel = typName(lang, item.typ);
-  const text = anzeige(item);
-  const klasse = item.typ === 'satz' ? 'satz'
-    : /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
+  const klasse = zeichenKlasse(item);
   const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
       <span class="typ">${e(typTitel)}</span>
       <div style="position:absolute;right:10px;top:8px">${kopfRechts}</div>
-      <div class="zeichen ${klasse}">${e(text)}</div>
+      <div class="zeichen ${klasse}">${anzeigeHtml(item)}</div>
     </div>
     <div class="frage ${frage}">${e(frageTitel)}?</div>`;
 }

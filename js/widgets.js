@@ -8,7 +8,7 @@
 // und data-w-a (Aktionen) und werden in app.js verdrahtet.
 
 import { escapeHtml as e } from './html.js';
-import { anzeige, typName } from './sprachen.js';
+import { anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { istFrei, levelFortschritt, hoechstesLevel, vorschau } from './freischalten.js';
 import {
@@ -52,7 +52,7 @@ export function kachel(i, d, unten = '') {
   const klasse = st?.burned_at ? 'gebrannt' : st?.started_at ? 'stufe' : frei ? 'frei' : 'gesperrt';
   const titel = st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt';
   const balken = klasse === 'stufe' ? ` style="--s:${stufenAnteil(st)}"` : '';
-  const knopf = `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}" title="${e(titel)}"${balken}>${e(anzeige(i))}</button>`;
+  const knopf = `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}" title="${e(titel)}"${balken}>${anzeigeHtml(i)}</button>`;
   return unten ? `<span class="mini-box">${knopf}<small>${unten}</small></span>` : knopf;
 }
 

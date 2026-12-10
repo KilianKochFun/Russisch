@@ -367,3 +367,21 @@ test('Typnamen mit dem Wort der Sprache', async () => {
   assert.equal(typName('chinese-tw', 'component', true), '部件 Bausteine');
   assert.equal(typName('kurdish', 'kuwort', true), 'peyv Wörter');
 });
+
+test('Neue Mandarin-Daten: Bausteine mit Schlüssel und Bild, Zerlegung über Schlüssel', async () => {
+  const { anzeigeHtml, zeichenKlasse } = await import('../js/sprachen.js');
+  const neu = baueItems('chinese-tw', [
+    { item_type: 'component', level: 1, position: 0, data: { key: 'cns62', zeichen: null, bild: 'bilder/bausteine/62.png', name: 'Gun' } },
+    { item_type: 'component', level: 1, position: 1, data: { key: '亻', zeichen: '亻', name: 'Leader' } },
+    { item_type: 'component', level: 1, position: 2, data: { key: '小', zeichen: '小', name: 'Small' } },
+    { item_type: 'character', level: 1, position: 0, data: { zeichen: '你', zhuyin: 'ㄋㄧˇ', de: 'du',
+      zerlegung: [{ key: 'component:亻', z: '亻' }, { key: 'component:cns62', z: null, bild: 'bilder/bausteine/62.png' }, { key: 'component:小', z: '小' }] } },
+  ]);
+  const ni = neu.find(i => i.key === 'character:你');
+  assert.deepEqual(ni.voraus, ['component:亻', 'component:cns62', 'component:小']);
+  const gun = neu.find(i => i.key === 'component:cns62');
+  assert.ok(anzeigeHtml(gun).startsWith('<img class="bstn" src="bilder/bausteine/62.png"'));
+  assert.equal(zeichenKlasse(gun), '');
+  assert.equal(anzeigeHtml(ni), '你');
+  assert.equal(pruefe(gun, 'bedeutung', 'gun').ergebnis, 'richtig');
+});

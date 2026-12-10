@@ -65,6 +65,28 @@ Geräten gleich; „Lernen“ steht immer oben. `js/widgets.js` zeichnet,
 - Der Überblick zeichnet sich neu, sobald etwas fällig wird, und holt beim
   Zurückkehren in die App den Stand neu (nie mitten in einer Runde).
 
+## Mandarin-Inhalte (Bausteine, Zeichen, Wörter)
+
+Gebaut von `scripts/seed_mandarin.mjs` (`--dry-run` nur rechnen, `--level N`
+bis Level N; lädt mit `.env` hoch und sichert vorher die alten Zeilen nach
+`content-private/sicherung-vocab-chinese-tw-<Datum>.json`). **Nur belegte
+Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
+- Bausteine: Taiwan-Norm aus CNS11643 全字庫 (data.gov.tw/dataset/5961,
+  Open Government Data License v1, Quellenangabe Pflicht →
+  `bilder/bausteine/LIESMICH.md`). Varianten derselben Form = ein Baustein;
+  wo ein Normteil nirgends einen Namen hat, das nächstgrößere benannte Stück.
+  Jeder Baustein hat eine eigene Karte.
+- Namen (englisch wie bei WaniKani): WaniKani-Radical/-Kanji (privat in
+  `content-private/`, © Tofugu) → Unicode-Radikal → HanDeDict → CC-CEDICT;
+  Varianten per Abstimmung CNS ↔ makemeahanzi oder Bildvergleich (`BILD`),
+  Rest Merknamen (`MERK`) — beides mit Kilian abgestimmt.
+- Reihenfolge nach Nutzen: Zahlen auf Level 1–3, dann im Wechsel Gesprächs-
+  zeichen (mit TOCFL-Wort) und TOCFL Band 1, dann Band 2; Wortpartner
+  (什麼, 意思) im selben Level; ≤ 20 Zeichen und ≤ 25 neue Bausteine je Level.
+- Wörter: TOCFL-Wortliste, sobald alle Zeichen gelernt sind.
+- Stand 10.12.2026: Level 1–5 hochgeladen. Ab Level 6 fehlen noch Namen für
+  16 Bausteine (das Skript bricht ab und listet sie).
+
 ## Gespräche nach Bereichen
 
 Kilians Plan: bis April/Mai 2027 in Taiwan ganz einfach reden können,
@@ -102,7 +124,8 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
 | `supabase/migrations/` | Schema; neu: `20261210120000_lernstand.sql` |
-| `scripts/seed_*.js` | Inhalte nach Supabase (`vocab_items`), brauchen `.env` |
+| `scripts/seed_mandarin.mjs` | Mandarin-Inhalte neu (siehe oben); ersetzt seed_hanzi/seed_words/seed_zhuyin |
+| `scripts/seed_*.js` | übrige Inhalte nach Supabase (`vocab_items`), brauchen `.env` |
 
 ## Datenbank
 

@@ -167,6 +167,14 @@
   .mini.stufe::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: 4px; height: 3px; border-radius: 2px;
           background: linear-gradient(to right, rgba(255,255,255,.95) calc(var(--s) * 100%), rgba(255,255,255,.28) 0); }
 
+  /* Bausteine als Bild (CNS-Norm): Höhe wie die Schrift; auf farbigen Kacheln
+     und Karten weiß, im Fließtext in Textfarbe. */
+  img.bstn { height: 1em; width: auto; vertical-align: -0.12em; filter: invert(1); }
+  img.bstn.klein { height: 1.3em; filter: none; }
+  .detail-zeichen img.bstn { filter: none; }
+  .mini.gesperrt img.bstn { filter: none; opacity: .55; }
+  @media (prefers-color-scheme: dark) { img.bstn.klein, .detail-zeichen img.bstn, .mini.gesperrt img.bstn { filter: invert(1); } }
+
   /* Karte */
   .karte { border-radius: 18px; overflow: hidden; border: 1px solid var(--rand); background: var(--flaeche); }
   .karte .vorn { color: #fff; text-align: center; padding: 28px 12px 22px; position: relative; }

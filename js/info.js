@@ -15,6 +15,7 @@ export function infoHtml(item, alle = []) {
     case 'component': {
       const drin = alle.filter(i => i.typ === 'character' && i.voraus.includes(item.key)).slice(0, 12);
       html += zeile('Name', e(d.name));
+      if (d.quelle) html += zeile('Quelle', `<span class="leise">${e(d.quelle)}</span>`);
       if (drin.length) html += zeile('steckt in', `<span class="cjk">${drin.map(i => e(i.d.zeichen)).join(' ')}</span>`);
       break;
     }
@@ -33,7 +34,8 @@ export function infoHtml(item, alle = []) {
         html += zeile('andere Lesungen', `<span class="cjk">${d.weitere_lesungen.map(w => e(w.zhuyin)).join(' · ')}</span>`);
       }
       if (item.typ === 'character' && d.zerlegung?.length) {
-        html += zeile('Bausteine', d.zerlegung.map(t => `<span class="cjk">${e(t.z)}</span> ${e(t.name || '')}`).join(' + '));
+        const teil = t => t.bild && !t.z ? `<img class="bstn klein" src="${e(t.bild)}" alt="">` : `<span class="cjk">${e(t.z)}</span>`;
+        html += zeile('Bausteine', d.zerlegung.map(t => `${teil(t)} ${e(t.name || '')}`).join(' + '));
       }
       if (item.typ === 'word' && [...d.zeichen].length > 1) {
         const nachZeichen = new Map(alle.filter(i => i.typ === 'character').map(i => [i.d.zeichen, i]));
