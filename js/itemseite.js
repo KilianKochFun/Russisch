@@ -135,7 +135,9 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           <div class="leise klein-text">aus ${MOE_LINK}</div></div>`).join('');
         const ges = saetze.map(s => `<div class="is-satz"><div>${cjk(s.d.zh)} <button class="klein" data-spiel="${e(s.d.zh)}" aria-label="Anhören">🔊</button></div>
           <div class="cjk leise">${e(s.d.zhuyin || '')}</div><div class="leise">${e(s.d.de)}</div><div class="leise klein-text">aus deinem Gespräch „${e(s.d.titel || '')}“</div></div>`).join('');
-        return bsp || ges ? bsp + ges : '<p class="leise">Noch kein Beispielsatz: Das Wörterbuch des Bildungsministeriums hat dazu keinen, und in deinen Gesprächen kommt es nicht vor.</p>';
+        const eig = (d.eigene_beispiele || []).map(s => `<div class="is-satz eigen"><div>${cjk(s.zh)} <button class="klein" data-spiel="${e(s.zh)}" aria-label="Anhören">🔊</button></div>
+          <div class="cjk leise">${e(s.zhuyin || '')}</div><div class="leise">${e(s.de || '')}</div><div class="leise klein-text">selbst geschrieben, nicht aus dem Wörterbuch</div></div>`).join('');
+        return bsp || ges || eig ? bsp + ges + eig : '<p class="leise">Noch kein Beispielsatz.</p>';
       }
       case 'aussprache':
         return `<dl>${zeile('klingt wie', e(d.de))}${zeile('Merke', e(d.merk || ''))}${zeile('Beispiel', (d.bsp || []).map(b => `${e(b[0])} [${e(b[1])}] ${e(b[2] || '')}`).join(' · '))}</dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke')}`;

@@ -49,6 +49,9 @@ async function texte() {
     for (const { item_type, data } of zeilen) {
       const t = item_type === 'zhuyin' ? data.beispiel?.zh : item_type === 'satz' ? data.zh : data.zeichen;
       if (t) alle.add(t.trim());
+      // Beispielsätze (Wörterbuch des Bildungsministeriums und eigene) sprechen auch
+      for (const s of data.beispiele || []) alle.add(String(s).trim());
+      for (const s of data.eigene_beispiele || []) if (s.zh) alle.add(s.zh.trim());
     }
     if (zeilen.length < 1000) break;
   }

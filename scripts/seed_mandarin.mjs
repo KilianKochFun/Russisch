@@ -116,7 +116,9 @@ for (let band = 1; band <= 4; band++) {
     const zys = (sp[5] || '').split('/'), pys = (sp[3] || '').split('/');
     sp[2].split('/').forEach((w, i) => {
       if (w && /^\p{Script=Han}+$/u.test(w) && !woerter.some(x => x.w === w)) {
-        woerter.push({ w, zy: (zys[i] || zys[0] || '').trim(), py: (pys[i] || pys[0] || '').trim(), band });
+        // TOCFL schreibt optionale Teile in Klammern („電視(機)“ → „ㄉㄧㄢˋ ㄕˋ (ㄐㄧ)“): weg damit.
+        const ohneKlammer = s => (s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
+        woerter.push({ w, zy: ohneKlammer(zys[i] || zys[0]), py: ohneKlammer(pys[i] || pys[0]), band });
       }
     });
   }
@@ -192,6 +194,27 @@ function tonDatei(zhuyin) {
   const mp3 = path.join(CP, 'cns', 'ton', `F_${py}.mp3`), wav = path.join(CP, 'cns', 'ton', `F_${py}.wav`);
   return fs.existsSync(mp3) ? { quelle: mp3, name: `F_${py}.mp3` } : fs.existsSync(wav) ? { quelle: wav, name: `F_${py}.mp3`, wandeln: true } : null;
 }
+
+// Eigene Beispielsätze (data/mandarin/beispiele.json), wo Wörterbuch und
+// Gespräche keinen haben. Zhuyin: längste TOCFL-Wörter zuerst, sonst die
+// Lesung des Zeichens.
+const eigene = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/beispiele.json'), 'utf8')).saetze;
+function satzZhuyin(zh) {
+  const z = [...zh], aus = [];
+  for (let i = 0; i < z.length;) {
+    if (!/\p{Script=Han}/u.test(z[i])) { i++; continue; }
+    let treffer = null;
+    for (let l = Math.min(4, z.length - i); l >= 2 && !treffer; l--) {
+      const w = woerter.find(x => x.w === z.slice(i, i + l).join(''));
+      if (w && w.zy) treffer = { l, zy: zyNorm(w.zy) };
+    }
+    if (!treffer) treffer = { l: 1, zy: lesung(z[i]).zhuyin };
+    aus.push(treffer.zy);
+    i += treffer.l;
+  }
+  return aus.join('　');
+}
+const eigeneFuer = text => (eigene[text] || []).map(s => ({ zh: s.zh, de: s.de, zhuyin: satzZhuyin(s.zh) }));
 
 // ── Bausteine benennen ───────────────────────────────────────────────────────
 
@@ -411,7 +434,7 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
-      ton: tonFuer(les.zhuyin), beispiele: moeBeispiele(x.c, les.zhuyin),
+      ton: tonFuer(les.zhuyin), beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c),
     } });
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
@@ -419,7 +442,7 @@ for (const lv of level) {
     const bed = bedeutung(w.w, null);
     rows.push({ language: 'chinese-tw', item_type: 'word', level: lv.L, position, data: {
       zeichen: w.w, zhuyin: w.zy, pinyin: w.py, ...bed, tocfl: w.band,
-      ton: [...w.w].length === 1 ? tonFuer(w.zy) : null, beispiele: moeBeispiele(w.w, w.zy),
+      ton: [...w.w].length === 1 ? tonFuer(w.zy) : null, beispiele: moeBeispiele(w.w, w.zy), eigene_beispiele: eigeneFuer(w.w),
     } });
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
@@ -437,6 +460,10 @@ for (const lv of level) {
 }
 console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · ${toeneNoetig.size} Silbenaufnahmen · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
 if (fehlerListe.length) { console.error(fehlerListe.join('\n')); process.exit(1); }
+if (args.includes('--beispiele')) {
+  const gesehen = new Set();
+  for (const r of rows) for (const s of r.data.eigene_beispiele || []) if (!gesehen.has(s.zh)) { gesehen.add(s.zh); console.log(`${s.zh}  ${s.zhuyin}  — ${s.de}`); }
+}
 if (args.includes('--diag')) {
   for (const r of rows.filter(r => r.item_type !== 'component' && !r.data.beispiele.length)) {
     const e = moe.get(r.data.zeichen) || [];
