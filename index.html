@@ -44,6 +44,10 @@
   .zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .zeile.zwischen { justify-content: space-between; }
   .kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .kopf > * { white-space: nowrap; }
+  .kopf > .leise { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .sitzung-kopf .rund { width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 1rem; }
+  span.rund { display: inline-block; }
   .kachel { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 16px; padding: 16px; }
   .raster { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
@@ -55,6 +59,15 @@
   .zahl b { display: block; font-size: 2.2rem; }
   .zahl.lektion b { color: var(--zeichen); }
   .zahl.wdh b { color: var(--akzent); }
+  .saeulen { display: flex; align-items: flex-end; gap: 3px; height: 72px; margin: 10px 0 4px; }
+  .saeulen div { flex: 1; background: var(--akzent); border-radius: 3px 3px 0 0; }
+  .achse { display: flex; justify-content: space-between; font-size: .75rem; color: var(--leise); }
+  .detail { margin-top: 18px; }
+  .detail-zeichen { font-family: var(--cjk); font-size: 2.4rem; line-height: 1.1; }
+  .plakette { color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .85rem; white-space: nowrap; }
+  .pedal-zeile { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+  .taste-knopf { min-width: 52px; font-weight: 700; padding: 8px 12px; }
+  .taste-knopf.wartet { outline: 2px solid var(--akzent); }
   .balken { height: 10px; background: var(--flaeche2); border-radius: 6px; overflow: hidden; }
   .balken > div { height: 100%; background: var(--gruen); }
   .gruppen { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; font-size: .8rem; }
@@ -63,8 +76,6 @@
   .kacheln { display: flex; flex-wrap: wrap; gap: 6px; }
   .mini { min-width: 46px; height: 46px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center;
           font-family: var(--cjk); font-size: 1.4rem; color: #fff; background: var(--flaeche2); border: 0; }
-  .vorschau { font-size: .95rem; }
-  .vorschau div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--rand); }
 
   /* Karte */
   .karte { border-radius: 18px; overflow: hidden; border: 1px solid var(--rand); background: var(--flaeche); }
@@ -111,6 +122,14 @@
   .loesung { text-align: center; font-size: 1.3rem; margin: 10px 0 0; }
   .knoepfe { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin-top: 12px; }
   .knoepfe button { padding: 16px; font-size: 1.05rem; }
+  /* Nach der Antwort: Nebenknöpfe links, „Weiter“ füllt den Rest */
+  .reihe { display: flex; gap: 10px; margin-top: 12px; }
+  .reihe button { padding: 16px; font-size: 1.05rem; }
+  .reihe .haupt { flex: 1; }
+  /* Pedal: drei feste Spalten wie die drei Pedale */
+  .pedal3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+  .pedal3 button { padding: 16px 6px; font-size: 1.05rem; }
+  .modus-label { font-size: .8rem; opacity: .8; color: #fff; }
   button.ok { background: var(--gruen); border-color: var(--gruen); color: #fff; }
   button.nein { background: var(--rot); border-color: var(--rot); color: #fff; }
   .info { margin-top: 14px; border-top: 1px solid var(--rand); padding-top: 12px; }
@@ -122,7 +141,10 @@
 
   .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
            background: var(--flaeche2); border: 1px solid var(--rand); padding: 12px 18px; border-radius: 12px; z-index: 9; }
-  .sync { position: fixed; right: 10px; top: 8px; font-size: .75rem; color: var(--leise); }
+  .sync { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom));
+          background: var(--gelb); color: #222; padding: 8px 14px; border-radius: 999px; font-size: .85rem; z-index: 8;
+          max-width: calc(100% - 24px); text-align: center; }
+  .sync[hidden] { display: none; }
   table { width: 100%; border-collapse: collapse; }
   td, th { padding: 8px 6px; border-bottom: 1px solid var(--rand); text-align: left; }
   th { color: var(--leise); font-weight: 600; }
@@ -130,7 +152,7 @@
 </head>
 <body>
 <div id="app"><p class="leise">Lädt …</p></div>
-<div id="sync" class="sync"></div>
+<div id="sync" class="sync" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

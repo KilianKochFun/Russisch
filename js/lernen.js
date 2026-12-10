@@ -70,7 +70,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
     const sitzung = neueSitzung(ordne(paket));
     let gelernt = 0;
     fragenSchleife(ziel, ctx, sitzung, {
-      titel: () => `Lektions-Quiz · ${gelernt} / ${paket.length}`,
+      titel: () => `Quiz · ${gelernt} / ${paket.length}`,
       fertig: ({ item }) => {
         speichereZustand(ctx.lang, ctx.stand, item.key, nachLektion(item.level, Date.now()));
         gelernt++;
@@ -95,7 +95,7 @@ export function starteWiederholung(ziel, ctx) {
   const erledigt = [];
   let antworten = 0, richtigeAntworten = 0;
   fragenSchleife(ziel, ctx, sitzung, {
-    titel: () => `Noch ${sitzung.rest} · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} % richtig`,
+    titel: () => `${sitzung.rest} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
     abschluss: true,
     zaehle: richtig => { antworten++; if (richtig) richtigeAntworten++; },
     fertig: ({ item, fehler }) => {
@@ -125,10 +125,10 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
   const zeige = () => {
     if (!frage) { aufraeumen(); return opt.ende(); }
     const oben = `
-      <div class="kopf">
-        <button class="klein" data-a="ende">← Überblick</button>
+      <div class="kopf sitzung-kopf">
+        <button class="klein rund" data-a="ende" title="Zum Überblick">✕</button>
         <span class="leise">${e(opt.titel())}</span>
-        ${opt.abschluss ? `<button class="klein" data-a="abschluss" ${sitzung.imAbschluss ? 'disabled' : ''}>${sitzung.imAbschluss ? 'schließt ab …' : 'Abschluss'}</button>` : '<span></span>'}
+        ${opt.abschluss ? `<button class="klein" data-a="abschluss" ${sitzung.imAbschluss ? 'disabled' : ''}>${sitzung.imAbschluss ? 'schließt ab …' : 'Abschluss'}</button>` : '<span class="rund"></span>'}
       </div>`;
     zeigeKarte(ziel, {
       item: frage.item, frage: frage.frage, lang: ctx.lang, alle: ctx.items,

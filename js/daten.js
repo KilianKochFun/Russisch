@@ -172,9 +172,16 @@ export async function setzeName(name) {
 
 const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'] };
 let timer = null;
+let letzterFehler = false;
 const beobachter = new Set();
+// Beobachter bekommen { offen, problem }: problem = offline oder letzter Versuch
+// gescheitert. Im Normalfall (kurz in der Warteschlange) ist das kein Thema.
 export function beiSyncAenderung(f) { beobachter.add(f); }
-function melde() { const n = ls.lies('warteschlange', []).length; beobachter.forEach(f => f(n)); }
+function melde() {
+  const offen = ls.lies('warteschlange', []).length;
+  const problem = offen > 0 && (!navigator.onLine || letzterFehler);
+  beobachter.forEach(f => f({ offen, problem }));
+}
 
 function einreihen(tabelle, zeile) {
   const id = SCHLUESSEL[tabelle].map(k => zeile[k]).join('|');
@@ -186,10 +193,15 @@ function einreihen(tabelle, zeile) {
   timer = setTimeout(abschicken, 800);
 }
 
-let laeuft = false;
+// Kommt während des Hochladens etwas Neues dazu, wird danach gleich noch
+// einmal geschickt (vorher blieb die letzte Antwort einer Sitzung liegen, bis
+// man wieder etwas beantwortete). Scheitert es, wird es in 20 s neu versucht.
+let laeuft = false, nochmal = false;
 export async function abschicken() {
-  if (laeuft || !navigator.onLine) return;
+  if (!navigator.onLine) { melde(); return; }
+  if (laeuft) { nochmal = true; return; }
   laeuft = true;
+  let fehler = false;
   try {
     const liste = ls.lies('warteschlange', []);
     for (const tabelle of Object.keys(SCHLUESSEL)) {
@@ -197,18 +209,29 @@ export async function abschicken() {
       if (!teil.length) continue;
       const { error } = await supabase.from(tabelle)
         .upsert(teil.map(w => w.zeile), { onConflict: SCHLUESSEL[tabelle].join(',') });
-      if (error) { console.warn('Speichern fehlgeschlagen:', error.message); continue; }
+      if (error) { console.warn('Speichern fehlgeschlagen:', error.message); fehler = true; continue; }
       // Nur entfernen, was inzwischen nicht neu eingereiht wurde.
       const jetzt = ls.lies('warteschlange', []);
       ls.schreib('warteschlange', jetzt.filter(w => !teil.some(t => t.tabelle === w.tabelle && t.id === w.id && t.zeile.updated_at === w.zeile.updated_at)));
     }
+  } catch (e) {
+    console.warn('Speichern fehlgeschlagen:', e.message);
+    fehler = true;
   } finally {
     laeuft = false;
+    letzterFehler = fehler;
     melde();
+    const offen = ls.lies('warteschlange', []).length;
+    if (offen && (nochmal || fehler)) {
+      clearTimeout(timer);
+      timer = setTimeout(abschicken, fehler ? 20000 : 300);
+    }
+    nochmal = false;
   }
 }
 
 export function offeneAenderungen() { return ls.lies('warteschlange', []).length; }
 
 addEventListener('online', abschicken);
+addEventListener('offline', melde);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') abschicken(); });

@@ -186,7 +186,7 @@ try {
   }
   await seite.click('[data-a=weiter]');
   await seite.waitForSelector('[data-a=auf]');
-  pruefe(await seite.isDisabled('[data-a=modus]'), 'Sätze werden immer selbst bewertet');
+  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Sätze werden immer selbst bewertet');
   await bild('12-satz');
   for (let i = 0; i < 30; i++) {
     if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;

@@ -43,7 +43,7 @@ export function zeigeKarte(ziel, opt) {
   // Sätze werden immer selbst bewertet; der Knopf zeigt das nur an.
   const modus = item.selbstBewerten ? 'pedal' : opt.modus;
   const modusKnopf = item.selbstBewerten
-    ? '<button class="klein" data-a="modus" disabled title="Sätze werden selbst bewertet">selbst bewerten</button>'
+    ? '<span class="modus-label" title="Sätze werden immer selbst bewertet">selbst bewerten</span>'
     : `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
   const ton = audioText(item, lang);
   const sprich = () => ton && spiele(ton, SPRACHEN[lang].audio);
@@ -61,9 +61,9 @@ export function zeigeKarte(ziel, opt) {
     </div>`;
   const feld = ziel.querySelector('#antwort');
   const modusKnopfEl = ziel.querySelector('[data-a=modus]');
-  modusKnopfEl.onclick = () => { if (!beantwortet) opt.onModus(modus === 'tippen' ? 'pedal' : 'tippen'); };
+  if (modusKnopfEl) modusKnopfEl.onclick = () => { if (!beantwortet) opt.onModus(modus === 'tippen' ? 'pedal' : 'tippen'); };
   // Nach der Antwort ist die Frage verbraucht — Umschalten erst wieder auf der nächsten Karte.
-  const antworten = richtig => { beantwortet = true; modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
+  const antworten = richtig => { beantwortet = true; if (modusKnopfEl) modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
 
   if (modus === 'tippen') tippmodus(); else pedalmodus();
   // Ein Satz wird gleich vorgespielt: erst hören, dann verstehen.
@@ -108,9 +108,11 @@ export function zeigeKarte(ziel, opt) {
       if (frage === 'lesung' && ein.audioAuto) sprich();
       const danach = feld.querySelector('#danach');
       if (!richtig) danach.innerHTML = loesungHtml();
-      feld.querySelector('#knoepfe').innerHTML = `
+      const knoepfe = feld.querySelector('#knoepfe');
+      knoepfe.className = 'reihe';
+      knoepfe.innerHTML = `
         ${richtig ? '<button data-a="info">Info</button>' : '<button data-a="doch" title="Tippfehler o. Ä.: doch als richtig zählen">Doch richtig</button>'}
-        ${ton ? '<button data-a="hoeren">🔊</button>' : ''}
+        ${ton ? '<button data-a="hoeren" title="Anhören">🔊</button>' : ''}
         <button class="haupt" data-a="los">Weiter ↵</button>`;
       verdrahte();
     };
@@ -149,10 +151,12 @@ export function zeigeKarte(ziel, opt) {
     const aufdecken = () => {
       aufgedeckt = true;
       if (frage === 'lesung' && ein.audioAuto) sprich();
+      // Drei feste Spalten in Pedal-Reihenfolge (links, Mitte, rechts) — auch
+      // ohne Aufnahme bleibt die Mitte frei, damit die Knöpfe nicht springen.
       feld.innerHTML = `${loesungHtml()}
-        <div class="knoepfe">
+        <div class="pedal3">
           <button class="ok" data-a="ja">Richtig ${taste('richtig')}</button>
-          ${ton ? `<button data-a="hoeren">Anhören ${taste('anhoeren')}</button>` : ''}
+          ${ton ? `<button data-a="hoeren">🔊 ${taste('anhoeren')}</button>` : '<span></span>'}
           <button class="nein" data-a="nein">Falsch ${taste('falsch')}</button>
         </div>`;
       verdrahte();
@@ -163,9 +167,10 @@ export function zeigeKarte(ziel, opt) {
       if (richtig) return opt.onWeiter();
       // Falsch: kurz stehen lassen, damit ein Fehlgriff korrigierbar ist.
       wartetNachFalsch = true;
-      feld.querySelector('.knoepfe').innerHTML = `
+      feld.querySelector('.pedal3').innerHTML = `
+        <button class="haupt" data-a="weiter">Weiter ${taste('richtig')}</button>
         <button data-a="doch">Doch richtig ${taste('anhoeren')}</button>
-        <button class="haupt" data-a="weiter">Weiter ${taste('richtig')}</button>`;
+        <span></span>`;
       verdrahte();
     };
     const doch = () => { opt.onDochRichtig(); opt.onWeiter(); };

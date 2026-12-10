@@ -23,8 +23,14 @@ function toast(text, ms = 3000) {
   setTimeout(() => t.remove(), ms);
 }
 
-daten.beiSyncAenderung(n => {
-  document.getElementById('sync').textContent = n ? `${n} Änderung${n > 1 ? 'en' : ''} noch nicht gespeichert` : '';
+// Nur melden, wenn wirklich etwas hängt (offline oder Fehler) — dass eine
+// Antwort eine Sekunde in der Warteschlange liegt, ist normal.
+daten.beiSyncAenderung(({ offen, problem }) => {
+  const el = document.getElementById('sync');
+  el.hidden = !problem;
+  el.textContent = !navigator.onLine
+    ? `Offline · ${offen} Antwort${offen > 1 ? 'en' : ''} werden gespeichert, sobald wieder Netz da ist`
+    : `${offen} Antwort${offen > 1 ? 'en' : ''} noch nicht gespeichert · neuer Versuch läuft`;
 });
 
 // ── Start ────────────────────────────────────────────────────────────────────
@@ -41,8 +47,12 @@ async function start() {
 function zeigeLogin(fehler = '') {
   aufraeumen();
   app.innerHTML = `
-    <h1>Anmelden</h1>
-    <form id="f" class="kachel" style="display:grid;gap:12px">
+    <div style="text-align:center;margin:40px 0 24px">
+      <img src="icon.svg" alt="" width="72" height="72">
+      <h1 style="margin:10px 0 4px">Sprachen lernen</h1>
+      <div class="leise">Mandarin (Taiwan) · Kurdisch</div>
+    </div>
+    <form id="f" class="kachel" style="display:grid;gap:12px;max-width:420px;margin:0 auto">
       <input type="email" name="mail" placeholder="E-Mail" autocomplete="username" required>
       <input type="password" name="pw" placeholder="Passwort" autocomplete="current-password" required>
       <button class="haupt">Anmelden</button>
@@ -116,7 +126,18 @@ async function zeigeUeberblick(lang) {
   const v = verteilung(z.items, z.stand);
   const vs = vorschau(z.items, z.stand, jetzt, 24);
   const uhr = t => new Date(t).toLocaleTimeString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-  let summe = nWdh;
+
+  // Vorschau als 24 Säulen (eine je Stunde) statt einer langen Liste.
+  const STUNDE = 3600e3;
+  const proStunde = Array(24).fill(0);
+  for (const x of vs) proStunde[Math.min(23, Math.floor((x.zeit - jetzt) / STUNDE))] += x.anzahl;
+  const maxS = Math.max(1, ...proStunde);
+  const in24 = proStunde.reduce((a, b) => a + b, 0);
+  const vorschauHtml = in24 ? `
+    <div class="zeile zwischen leise" style="font-size:.9rem"><span>nächste Stunde: <b>${proStunde[0]}</b></span><span>in 24 h: <b>${in24}</b></span></div>
+    <div class="saeulen">${proStunde.map((n, i) => `<div style="height:${n ? 8 + 92 * n / maxS : 0}%" title="${e(uhr(jetzt + (i + 1) * STUNDE))}: ${n}"></div>`).join('')}</div>
+    <div class="achse"><span>jetzt</span><span>+6 h</span><span>+12 h</span><span>+18 h</span><span>+24 h</span></div>`
+    : '<span class="leise">In den nächsten 24 Stunden kommt nichts dazu.</span>';
 
   const levelItems = z.items.filter(i => !i.ohneLevel && i.level === z.level);
   const kachel = i => {
@@ -145,7 +166,7 @@ async function zeigeUeberblick(lang) {
     </div>
     ${hatGespraeche(z.items) ? '<div class="knoepfe"><button data-a="gespraeche">💬 Gespräche nach Bereichen</button></div>' : ''}
     <h2>Nächste 24 Stunden</h2>
-    <div class="kachel vorschau">${vs.length ? vs.map(x => { summe += x.anzahl; return `<div><span>${e(uhr(x.zeit))}</span><span>+${x.anzahl} (${summe})</span></div>`; }).join('') : '<span class="leise">Nichts Neues fällig.</span>'}</div>
+    <div class="kachel">${vorschauHtml}</div>
     <h2>Stand</h2>
     <div class="gruppen">
       ${['apprentice', 'guru', 'master', 'enlightened', 'burned'].map(g => `<div style="background:var(--${g})"><b>${v[g]}</b>${g[0].toUpperCase() + g.slice(1)}</div>`).join('')}
@@ -165,10 +186,18 @@ async function zeigeUeberblick(lang) {
   app.querySelectorAll('[data-key]').forEach(k => k.onclick = () => {
     const i = z.items.find(x => x.key === k.dataset.key);
     const st = z.stand.get(i.key);
-    const naechste = st?.available_at ? `nächste Wiederholung ${uhr(st.available_at)}` : st?.burned_at ? 'gebrannt' : '';
+    const gelernt = !!st?.started_at;
+    const naechste = st?.burned_at ? 'gebrannt, kommt nicht mehr' : st?.available_at ? `nächste Wiederholung ${uhr(st.available_at)}`
+      : istFrei(i, z.stand, z.level) ? 'kommt in den Lektionen' : 'noch gesperrt';
     app.querySelector('#detail').innerHTML = `
-      <h2><span class="cjk">${e(anzeige(i))}</span> · ${e(st?.started_at ? STUFEN[st.srs].name : 'noch nicht gelernt')} ${e(naechste)}</h2>
-      <div class="kachel info" style="margin:0">${infoHtml(i, z.items)}</div>`;
+      <div class="kachel detail typ-${i.typ}">
+        <div class="zeile zwischen">
+          <span class="detail-zeichen">${e(anzeige(i))}</span>
+          <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
+        </div>
+        <div class="leise" style="margin:4px 0 12px">${e(naechste)}</div>
+        <div class="info" style="margin:0;padding-top:10px">${infoHtml(i, z.items)}</div>
+      </div>`;
     app.querySelector('#detail').scrollIntoView({ behavior: 'smooth' });
   });
 }
@@ -179,9 +208,9 @@ async function zeigeEinstellungen() {
   aufraeumen();
   const ein = daten.einstellung();
   const name = await daten.eigenerName().catch(() => '');
-  const pedalZeile = (k, titel) => `
-    <div class="zeile zwischen"><span>${e(titel)}</span>
-      <button class="klein" data-pedal="${k}">Taste: <b>${e(ein.pedal[k].toUpperCase())}</b> — neu belegen</button></div>`;
+  const pedalZeile = (k, nr, titel) => `
+    <div class="pedal-zeile"><span class="leise">Pedal ${nr}</span><span>${e(titel)}</span>
+      <button class="taste-knopf" data-pedal="${k}" title="Antippen, dann das Pedal drücken">${e(ein.pedal[k].toUpperCase())}</button></div>`;
   app.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
     <h1>Einstellungen</h1>
@@ -196,10 +225,10 @@ async function zeigeEinstellungen() {
     </div>
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
-      ${pedalZeile('richtig', 'Aufdecken / Richtig')}
-      ${pedalZeile('anhoeren', 'Anhören / Doch richtig')}
-      ${pedalZeile('falsch', 'Falsch')}
-      <div class="hinweis" id="pedalHinweis"></div>
+      ${pedalZeile('richtig', 1, 'Aufdecken / Richtig')}
+      ${pedalZeile('anhoeren', 2, 'Anhören / Doch richtig')}
+      ${pedalZeile('falsch', 3, 'Falsch')}
+      <div class="leise" id="pedalHinweis" style="font-size:.9rem">Zum Ändern die Taste antippen und dann das Pedal drücken.</div>
     </div>
     <h2>Bestenliste</h2>
     <div class="kachel zeile"><input type="text" name="name" maxlength="24" placeholder="Anzeigename" value="${e(name)}" style="flex:1">
@@ -218,6 +247,8 @@ async function zeigeEinstellungen() {
   app.querySelectorAll('[data-pedal]').forEach(k => k.onclick = () => {
     const hinweis = app.querySelector('#pedalHinweis');
     hinweis.textContent = 'Jetzt das Pedal (oder die Taste) drücken …';
+    k.textContent = '…';
+    k.classList.add('wartet');
     const fang = ev => {
       ev.preventDefault();
       removeEventListener('keydown', fang, true);

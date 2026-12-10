@@ -24,7 +24,11 @@ export function infoHtml(item, alle = []) {
       const mehr = (d.defs_de || []).slice(1).join(' · ');
       html += zeile('Bedeutung', e(d.de || d.meaning));
       if (mehr) html += zeile('auch', e(mehr));
-      if (d.meaning) html += zeile('Englisch', e([d.meaning, ...(d.defs || []).slice(1)].join(' · ')));
+      // CC-CEDICT hängt Querverweise an („十天干[shi2 tian1 gan1]“, „CL:個|个[ge4]“) — für die Anzeige weg damit.
+      const englisch = [d.meaning, ...(d.defs || []).slice(1)]
+        .filter(x => x && !/^CL:/.test(x))
+        .map(x => x.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim());
+      if (englisch.length) html += zeile('Englisch', e([...new Set(englisch)].join(' · ')));
       html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span> · ${e(zeigePinyin(d.pinyin))}`);
       if (d.weitere_lesungen?.length) {
         html += zeile('andere Lesungen', d.weitere_lesungen.map(w => `<span class="cjk">${e(w.zhuyin)}</span> ${e(zeigePinyin(w.pinyin))}`).join(' · '));
