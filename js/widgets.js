@@ -7,7 +7,7 @@
 // widgetHtml(id, d) liefert das HTML; Klicks laufen über data-key (Item-Details)
 // und data-w-a (Aktionen) und werden in app.js verdrahtet.
 
-import { escapeHtml as e } from './html.js';
+import { escapeHtml as e, ladeHtml } from './html.js';
 import { anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { istFrei, levelFortschritt, hoechstesLevel, vorschau } from './freischalten.js';
@@ -97,8 +97,8 @@ export function ordneRaster(box) {
 
 // d: { lang, s, items, stand, level, jetzt, stat (null = lädt, 'fehler', { tage, items }), ansichtLevel }
 export function widgetHtml(id, d) {
-  if (BRAUCHT_STATISTIK.has(id) && !d.stat) return rahmen(id, leer('lädt …'));
-  if (BRAUCHT_STATISTIK.has(id) && d.stat === 'fehler') return rahmen(id, leer('Gerade nicht erreichbar (offline?).'));
+  if (BRAUCHT_STATISTIK.has(id) && !d.stat) return rahmen(id, ladeHtml('lädt …', true));
+  if (BRAUCHT_STATISTIK.has(id) && d.stat === 'fehler') return rahmen(id, `<p class="fehler-klein">⚠ Statistik gerade nicht erreichbar (offline oder Server pausiert).</p>`);
   switch (id) {
     case 'level': return levelWidget(d);
     case 'vorschau24': return rahmen(id, vorschau24(d));

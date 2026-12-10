@@ -399,3 +399,12 @@ test('Fortschritt eines Items: Quoten und Serien je Frage', async () => {
   assert.equal(f.lesung.anteil, 2 / 3);
   assert.equal(fortschritt([]).gesamt.anteil, null);
 });
+
+test('Fehlermeldungen auf Deutsch', async () => {
+  const { fehlerText } = await import('../js/html.js');
+  assert.equal(fehlerText(new Error('Invalid login credentials')), 'E-Mail oder Passwort stimmt nicht.');
+  assert.match(fehlerText(new TypeError('Failed to fetch')), /Server antwortet nicht/);
+  assert.match(fehlerText(new Error('Inhalte nicht geladen: TypeError: NetworkError when attempting to fetch resource.')), /Server antwortet nicht/);
+  assert.match(fehlerText(new Error('JWT expired')), /abgelaufen/);
+  assert.match(fehlerText(new Error('xyz')), /schiefgegangen: xyz/);
+});

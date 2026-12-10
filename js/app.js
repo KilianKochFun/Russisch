@@ -1,6 +1,6 @@
 // Einstieg: Anmeldung, Sprachwahl, Überblick je Sprache, Einstellungen, Bestenliste.
 
-import { escapeHtml as e } from './html.js';
+import { escapeHtml as e, ladeHtml, fehlerText, fehlerHtml } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
 import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
@@ -47,7 +47,7 @@ async function start() {
   zeigeStart();
 }
 
-function zeigeLogin(fehler = '') {
+function zeigeLogin(fehler = '', mail = '') {
   aufraeumen();
   app.innerHTML = `
     <div style="text-align:center;margin:40px 0 24px">
@@ -56,16 +56,19 @@ function zeigeLogin(fehler = '') {
       <div class="leise">Mandarin (Taiwan) · Kurdisch</div>
     </div>
     <form id="f" class="kachel" style="display:grid;gap:12px;max-width:420px;margin:0 auto">
-      <input type="email" name="mail" placeholder="E-Mail" autocomplete="username" required>
+      <input type="email" name="mail" placeholder="E-Mail" autocomplete="username" required value="${e(mail)}">
       <input type="password" name="pw" placeholder="Passwort" autocomplete="current-password" required>
       <button class="haupt">Anmelden</button>
-      <div class="hinweis">${e(fehler)}</div>
+      ${fehler ? `<div class="fehler-klein" role="alert">⚠ ${e(fehler)}</div>` : ''}
     </form>`;
   app.querySelector('#f').onsubmit = async ev => {
     ev.preventDefault();
     const f = new FormData(ev.target);
+    const knopf = ev.target.querySelector('button');
+    knopf.disabled = true;
+    knopf.innerHTML = '<span class="kreisel" aria-hidden="true"></span>Melde an …';
     try { await login(f.get('mail'), f.get('pw')); start(); }
-    catch (err) { zeigeLogin(err.message || 'Anmeldung fehlgeschlagen'); }
+    catch (err) { zeigeLogin(fehlerText(err), f.get('mail')); }
   };
 }
 
@@ -103,13 +106,13 @@ async function zeigeStart() {
   for (const [lang, s] of Object.entries(SPRACHEN)) {
     const knopf = document.createElement('button');
     knopf.className = 'sprache kachel';
-    knopf.innerHTML = `<div class="gross">${e(s.kurz)}</div><div>${e(s.name)}</div><div class="leise" data-z>lädt …</div>`;
+    knopf.innerHTML = `<div class="gross">${e(s.kurz)}</div><div>${e(s.name)}</div><div class="leise" data-z>${ladeHtml('lädt …', true)}</div>`;
     knopf.onclick = () => zeigeUeberblick(lang);
     box.append(knopf);
     lade(lang).then(z => {
       const n = zahlen(lang);
       knopf.querySelector('[data-z]').textContent = `Level ${z.level} · ${n.nWdh} Wiederholungen · ${n.nLekt} Lektionen`;
-    }).catch(err => { knopf.querySelector('[data-z]').textContent = err.message; });
+    }).catch(err => { knopf.querySelector('[data-z]').innerHTML = `<span class="fehler-klein">⚠ ${e(fehlerText(err))}</span>`; });
   }
 }
 
@@ -125,9 +128,16 @@ const heatWochen = breite => Math.max(12, Math.min(53, Math.floor((breite - 34 +
 async function zeigeUeberblick(lang) {
   aufraeumen();
   clearTimeout(neuZeichnen);
-  if (!app.querySelector('.widgets')) app.innerHTML = '<p class="leise">Lädt …</p>';
+  if (!app.querySelector('.widgets')) app.innerHTML = ladeHtml(`${SPRACHEN[lang].name} lädt …`);
   let z;
-  try { z = await lade(lang); } catch (err) { app.innerHTML = `<p>${e(err.message)}</p><button data-a="z">← Zurück</button>`; app.querySelector('button').onclick = zeigeStart; return; }
+  try { z = await lade(lang); } catch (err) {
+    app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
+      ${fehlerHtml(err, [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
+    app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+    app.querySelector('[data-a=nochmal]').onclick = () => zeigeUeberblick(lang);
+    addEventListener('online', () => { if (app.querySelector('.fehlerbox')) zeigeUeberblick(lang); }, { once: true });
+    return;
+  }
   const s = SPRACHEN[lang];
   const jetzt = Date.now();
   const { offen, rest, nLekt, nWdh } = zahlen(lang);
@@ -138,7 +148,10 @@ async function zeigeUeberblick(lang) {
   const alle = widgetListe(daten.einstellung().widgets);
   const liste = alle.filter(w => w.an);
   const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
-  const limitText = Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>` : '';
+  // Steht 0 da, sagen, warum: Tageslimit, oder neue Zeichen warten auf ihre Bausteine (Guru).
+  const wartend = z.items.filter(i => !i.ohneLevel && !i.eigeneLektionen && i.level <= z.level && !z.stand.get(i.key)?.started_at).length;
+  const limitText = Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>`
+    : !offen && wartend ? `<small>${wartend} weitere kommen, sobald ihre Bausteine Guru sind</small>` : '';
 
   app.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button><span class="leise">${e(s.name)}</span></div>
@@ -397,7 +410,7 @@ async function zeigeEinstellungen(opt = {}) {
   app.querySelector('[name=tageslimit]').onchange = ev => daten.speichereEinstellungen({ tageslimit: Math.max(0, Math.min(500, Math.floor(Number(ev.target.value)) || 0)) });
   app.querySelector('[name=audioAuto]').onchange = ev => daten.speichereEinstellungen({ audioAuto: ev.target.checked });
   app.querySelector('[data-a=name]').onclick = async () => {
-    try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(err.message); }
+    try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(fehlerText(err)); }
   };
   app.querySelector('[data-a=logout]').onclick = async () => { await logout(); location.reload(); };
   app.querySelectorAll('[data-pedal]').forEach(k => k.onclick = () => {
@@ -420,9 +433,15 @@ async function zeigeEinstellungen(opt = {}) {
 
 async function zeigeBestenliste() {
   aufraeumen();
-  app.innerHTML = '<p class="leise">Lädt …</p>';
+  app.innerHTML = ladeHtml('Bestenliste lädt …');
   let zeilen = [];
-  try { zeilen = await daten.rangliste(); } catch (err) { zeilen = null; app.innerHTML = `<p>${e(err.message)}</p>`; }
+  try { zeilen = await daten.rangliste(); } catch (err) {
+    app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
+      ${fehlerHtml(err, [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
+    app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+    app.querySelector('[data-a=nochmal]').onclick = zeigeBestenliste;
+    return;
+  }
   const html = Object.entries(SPRACHEN).map(([lang, s]) => {
     const l = (zeilen || []).filter(z => z.lang === lang).sort((a, b) => b.level - a.level || b.guru - a.guru);
     if (!l.length) return '';

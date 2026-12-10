@@ -6,7 +6,7 @@
 // Die Pedale steuert der Aufrufer: seite.weiter() / seite.zurueck() wechseln
 // den Reiter und geben false zurück, wenn es keinen weiteren gibt.
 
-import { escapeHtml as e } from './html.js';
+import { escapeHtml as e, ladeHtml, fehlerText } from './html.js';
 import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { audioText } from './info.js';
@@ -142,7 +142,7 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Guru erreicht', s?.passed_at ? e(datum(s.passed_at)) : '')}
           ${zeile('gebrannt', s?.burned_at ? e(datum(s.burned_at)) : '')}
           ${zeile('nächste Wiederholung', s?.burned_at ? '' : s?.available_at ? (s.available_at <= Date.now() ? 'jetzt fällig' : e(datum(s.available_at))) : '')}
-        </dl><div id="isQuote" class="leise">Antworten werden geladen …</div>`;
+        </dl><div id="isQuote">${ladeHtml('Antworten werden geladen …', true)}</div>`;
       }
     }
     return '';
@@ -179,7 +179,7 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         <small>${s.richtig} von ${s.alle} richtig${titel !== 'gesamt' ? ` · Serie ${s.serie} · längste ${s.laengste}` : ''}</small></div>` : '';
       box.className = 'is-quoten';
       box.innerHTML = block('gesamt', f.gesamt) + block('Bedeutung', f.bedeutung) + block('Lesung', f.lesung);
-    } catch { if (box.isConnected) box.textContent = 'Antworten gerade nicht erreichbar (offline?).'; }
+    } catch (err) { if (box.isConnected) box.innerHTML = `<p class="fehler-klein">⚠ ${e(fehlerText(err))}</p>`; }
   }
 
   // ── Klicks ─────────────────────────────────────────────────────────────────
