@@ -12,8 +12,9 @@ export const SPRACHEN = {
     audio: 'zh-TW',
     // Wie bei WaniKani zählen für den Level-Aufstieg nur die Zeichen.
     levelTyp: 'character',
+    // Zhuyin ist kein Lernstoff: Kilian kann es lesen. Alle Lesungen werden
+    // in Zhuyin angezeigt; Pinyin wird nur als Eingabe angenommen.
     typen: {
-      zhuyin:    { titel: 'Zhuyin',   fragen: ['lesung'],              ohneLevel: true },
       component: { titel: 'Baustein', fragen: ['bedeutung'] },
       character: { titel: 'Zeichen',  fragen: ['bedeutung', 'lesung'] },
       word:      { titel: 'Wort',     fragen: ['bedeutung', 'lesung'] },
@@ -44,7 +45,6 @@ export const FRAGE_TITEL = { bedeutung: 'Bedeutung', lesung: 'Lesung' };
 // Wort mehrmals vorkommt (ew, jin, mêr, roj).
 export function itemKey(typ, d) {
   switch (typ) {
-    case 'zhuyin': return 'zhuyin:' + d.zhuyin;
     case 'alfabe': return 'alfabe:' + d.form;
     case 'kuwort': return 'kuwort:' + (d.id || d.wort);
     case 'satz':   return 'satz:' + d.zh;
@@ -55,7 +55,7 @@ export function itemKey(typ, d) {
 // Was auf der Vorderseite steht.
 export function anzeige(item) {
   const d = item.d;
-  return d.zeichen || d.zh || d.zhuyin || d.wort || d.form || '?';
+  return d.zeichen || d.zh || d.wort || d.form || '?';
 }
 
 // Zeilen aus vocab_items → Items mit Voraussetzungen.

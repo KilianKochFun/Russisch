@@ -9,7 +9,7 @@
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN, FRAGE_TITEL, anzeige } from './sprachen.js';
 import { pruefe, erwartet } from './pruefen.js';
-import { silben, zhuyinText } from './zhuyin.js';
+import { tippeZhuyin } from './zhuyin.js';
 import { infoHtml, audioText } from './info.js';
 import { spiele, stopp } from './audio.js';
 import { einstellung } from './daten.js';
@@ -25,7 +25,7 @@ function vorderseite(item, lang, frage, kopfRechts) {
   const text = anzeige(item);
   const klasse = item.typ === 'satz' ? 'satz'
     : /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
-  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : item.typ === 'zhuyin' ? 'Laut' : FRAGE_TITEL[frage];
+  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
       <span class="typ">${e(typTitel)}</span>
@@ -73,22 +73,21 @@ export function zeigeKarte(ziel, opt) {
   function tippmodus() {
     feld.innerHTML = `
       <input type="text" id="eingabe" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
-             placeholder="${frage === 'bedeutung' ? 'Bedeutung …' : istMandarinLesung(item, frage) ? 'Pinyin mit Tonzahl, z. B. ni3' : 'Lesung …'}">
-      <div class="vorschau-zy" id="vorschau"></div>
+             placeholder="${frage === 'bedeutung' ? 'Bedeutung …' : 'Lesung …'}">
       <div class="hinweis" id="hinweis"></div>
       <div id="danach"></div>
       <div class="knoepfe" id="knoepfe"><button class="haupt" data-a="los">Prüfen ↵</button></div>`;
     const eingabe = feld.querySelector('#eingabe');
     const hinweis = feld.querySelector('#hinweis');
-    const vorschau = feld.querySelector('#vorschau');
     setTimeout(() => eingabe.focus(), 30);
 
-    eingabe.oninput = () => {
+    // Pinyin wird nur angenommen, nie angezeigt: jede Silbe wird zu Zhuyin,
+    // sobald ihre Tonzahl getippt ist.
+    eingabe.oninput = ev => {
       hinweis.textContent = '';
-      if (istMandarinLesung(item, frage)) {
-        const s = silben(eingabe.value);
-        vorschau.textContent = s && !/[ㄅ-ㄩ]/.test(eingabe.value) ? zhuyinText(s) : '';
-      }
+      if (!istMandarinLesung(item, frage) || ev.isComposing) return;
+      const neu = tippeZhuyin(eingabe.value);
+      if (neu !== eingabe.value) { eingabe.value = neu; eingabe.setSelectionRange(neu.length, neu.length); }
     };
 
     const abschicken = () => {

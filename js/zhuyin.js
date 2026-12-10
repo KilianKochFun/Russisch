@@ -143,12 +143,32 @@ export function silbenAusPinyin(text) {
   return silben.length ? silben : null;
 }
 
-// Erkennt, ob eine Eingabe Zhuyin enthält, und zerlegt entsprechend.
+// Zerlegt eine Eingabe aus Zhuyin, Pinyin oder beidem gemischt (beim Tippen
+// wird Pinyin Silbe für Silbe zu Zhuyin, der Rest steht noch als Pinyin da).
 export function silben(text) {
-  return ZHUYIN_BUCHSTABE.test(text) ? silbenAusZhuyin(text) : silbenAusPinyin(text);
+  const alle = [];
+  for (const teil of String(text).match(/[ㄅ-ㄩˊˇˋ˙ˉ]+|[^ㄅ-ㄩˊˇˋ˙ˉ]+/g) || []) {
+    if (ZHUYIN_BUCHSTABE.test(teil) || /^[ˊˇˋ˙ˉ]+$/.test(teil)) { alle.push(...silbenAusZhuyin(teil)); continue; }
+    if (!teil.trim()) continue;
+    const s = silbenAusPinyin(teil);
+    if (!s) return null;
+    alle.push(...s);
+  }
+  return alle.length ? alle : null;
 }
 
-// Zhuyin-Darstellung von Silben (für die Vorschau beim Tippen).
+// Beim Tippen: Eine Pinyin-Silbe wird zu Zhuyin, sobald ihre Tonzahl kommt
+// („ni3“ → „ㄋㄧˇ“). So steht im Feld nie Pinyin, nur das, was gerade getippt
+// wird. Mehrere Silben mit nur einer Zahl (nihao3) bleiben stehen, bis jede
+// Silbe ihren Ton hat — sonst sähe „ni“ ohne Ton aus wie der 1. Ton.
+export function tippeZhuyin(text) {
+  return String(text).replace(/([a-zA-ZüÜ:]+)([0-5])/g, (ganz, py, ton) => {
+    const s = silbenAusPinyin(py + ton);
+    return s && s.every(x => x.laut && x.ton != null) ? zhuyinText(s) + ' ' : ganz;
+  });
+}
+
+// Zhuyin-Darstellung von Silben.
 const TON_ZEICHEN = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ' };
 export function zhuyinText(silbenListe) {
   return silbenListe.map(s => s.ton === 5 ? '˙' + s.laut : s.laut + (s.ton ? TON_ZEICHEN[s.ton] : '')).join(' ');

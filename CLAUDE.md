@@ -29,9 +29,14 @@ API-Referenz docs.api.wanikani.com.
 ## Eingabe
 
 Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
-- Tippen: Eingabe wird geprüft (`js/pruefen.js`). Lesung als Pinyin mit
-  Tonzahl (`ni3`), Tonzeichen (`nǐ`) oder Zhuyin. Beinahe-Treffer (Ton fehlt,
-  andere Lesung, Bedeutung statt Lesung) wackeln und zählen nicht als Fehler.
+- Tippen: Eingabe wird geprüft (`js/pruefen.js`). Lesung als Zhuyin oder
+  Pinyin mit Tonzahl (`ni3`). **Pinyin wird nur angenommen, nie angezeigt**:
+  im Feld wird jede Silbe zu Zhuyin, sobald ihre Tonzahl kommt
+  (`tippeZhuyin` in `js/zhuyin.js`); Lösung, Info und Dialoge zeigen nur Zhuyin.
+  Beinahe-Treffer (Ton fehlt, andere Lesung, Bedeutung statt Lesung) wackeln
+  und zählen nicht als Fehler.
+- Zhuyin selbst ist KEIN Lernstoff (Kilian kann es lesen); die
+  `zhuyin`-Zeilen in `vocab_items` werden ignoriert.
 - Pedal: aufdecken und selbst bewerten, drei frei belegbare Tasten
   (richtig, anhören/doch richtig, falsch). Pedale gibt es NUR auf den Karten
   und in der Lektion; alles andere ist Touch.
@@ -77,7 +82,7 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 
 - `vocab_items` — Inhalte (nur eingeloggt lesbar). Item-Schlüssel ist stabil
   und unabhängig von der ID: `character:好`, `word:我們`, `component:亻`,
-  `zhuyin:ㄅ`, `alfabe:c`, `kuwort:<id>` (kurdische Wörter über `id`, weil
+  `alfabe:c`, `kuwort:<id>` (kurdische Wörter über `id`, weil
   ew/jin/mêr/roj doppelt vorkommen).
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.

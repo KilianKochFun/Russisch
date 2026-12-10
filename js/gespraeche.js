@@ -6,7 +6,6 @@
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
-import { zeigePinyin } from './pruefen.js';
 import { spiele, stopp } from './audio.js';
 import { starteLektionen } from './lernen.js';
 import { aufraeumen } from './karte.js';
@@ -70,7 +69,7 @@ function zeigeDialog(ziel, ctx, b) {
           <div class="wer">${s.d.rolle === 'du' ? 'Du' : e(s.d.rolle)}${s.d.dialog ? '' : ' · nützlich'}</div>
           <div class="zh">${e(s.d.zh)}</div>
           <button class="klein" data-spiel="${i}">🔊</button>
-          <div class="lesung">${e(s.d.zhuyin)}<br><span style="font-family:var(--sans)">${e(zeigePinyin(s.d.pinyin))}</span></div>
+          <div class="lesung">${e(s.d.zhuyin)}</div>
           <div class="de">${e(s.d.de)}</div>
         </div>`).join('')}
     </div>

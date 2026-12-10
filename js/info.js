@@ -2,7 +2,6 @@
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
-import { zeigePinyin } from './pruefen.js';
 
 function zeile(titel, wert) {
   return wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : '';
@@ -29,9 +28,9 @@ export function infoHtml(item, alle = []) {
         .filter(x => x && !/^CL:/.test(x))
         .map(x => x.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim());
       if (englisch.length) html += zeile('Englisch', e([...new Set(englisch)].join(' · ')));
-      html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span> · ${e(zeigePinyin(d.pinyin))}`);
+      html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span>`);
       if (d.weitere_lesungen?.length) {
-        html += zeile('andere Lesungen', d.weitere_lesungen.map(w => `<span class="cjk">${e(w.zhuyin)}</span> ${e(zeigePinyin(w.pinyin))}`).join(' · '));
+        html += zeile('andere Lesungen', `<span class="cjk">${d.weitere_lesungen.map(w => e(w.zhuyin)).join(' · ')}</span>`);
       }
       if (item.typ === 'character' && d.zerlegung?.length) {
         html += zeile('Bausteine', d.zerlegung.map(t => `<span class="cjk">${e(t.z)}</span> ${e(t.name || '')}`).join(' + '));
@@ -47,11 +46,6 @@ export function infoHtml(item, alle = []) {
       if (d.beispiel_de?.zh) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiel_de.zh)}</span> — ${e(d.beispiel_de.de)}`);
       break;
     }
-    case 'zhuyin':
-      html += zeile('Laut', e(d.pinyin));
-      if (d.hinweis) html += zeile('Hinweis', e(d.hinweis));
-      if (d.beispiel) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiel.zh)} ${e(d.beispiel.zy)}</span> ${e(d.beispiel.py)} — ${e(d.beispiel.de)}`);
-      break;
     case 'alfabe':
       html += zeile('klingt wie', e(d.de));
       if (d.merk) html += zeile('Merke', e(d.merk));
@@ -64,7 +58,7 @@ export function infoHtml(item, alle = []) {
       break;
     case 'satz':
       html += zeile('Bedeutung', e(d.de));
-      html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span><br>${e(zeigePinyin(d.pinyin))}`);
+      html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span>`);
       html += zeile('Gespräch', `${e(d.titel)} · ${d.rolle === 'du' ? 'sagst du' : 'sagt ' + e(d.rolle)}`);
       break;
   }
@@ -76,6 +70,5 @@ export function audioText(item, lang) {
   if (!SPRACHEN[lang].audio) return null;
   if (item.typ === 'character' || item.typ === 'word') return item.d.zeichen;
   if (item.typ === 'satz') return item.d.zh;
-  if (item.typ === 'zhuyin') return item.d.beispiel?.zh || null;
   return null;
 }

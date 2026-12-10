@@ -106,7 +106,7 @@ function pruefeMandarinLesung(item, eingabe) {
   }
   const v = vergleicheSilben(ein, silbenAusZhuyin(d.zhuyin));
   if (v === 'gleich') return { ergebnis: 'richtig' };
-  if (v === 'tonFehlt') return { ergebnis: 'warnung', hinweis: 'Der Ton fehlt (Zahl hinter die Silbe, z. B. ni3).' };
+  if (v === 'tonFehlt') return { ergebnis: 'warnung', hinweis: 'Der Ton fehlt.' };
   for (const w of d.weitere_lesungen || []) {
     if (vergleicheSilben(ein, silbenAusZhuyin(w.zhuyin)) === 'gleich') {
       return { ergebnis: 'warnung', hinweis: 'Das ist eine andere Lesung. Gesucht ist die, die du gelernt hast.' };
@@ -120,7 +120,7 @@ function pruefeMandarinLesung(item, eingabe) {
   return { ergebnis: 'falsch', hinweis: v === 'tonFalsch' ? 'Der Laut stimmt, der Ton nicht.' : undefined };
 }
 
-// Kandidaten aus Texten wie „i / yi“, „ê / -ie“, „1. Ton (mā)“, „w (englisch)“.
+// Kandidaten aus Texten wie „dsch“, „w (englisch)“, „(e)“ (kurdische Buchstaben).
 export function lesungsKandidaten(text) {
   const k = new Set();
   for (const teil of String(text).split('/')) {
@@ -153,12 +153,12 @@ function pruefeKurzlesung(text, eingabe) {
 export function erwartet(item, frage) {
   const d = item.d;
   if (frage === 'bedeutung') return d.de || d.name || d.meaning || '';
-  if (item.typ === 'character' || item.typ === 'word') return `${d.zhuyin}  ·  ${zeigePinyin(d.pinyin)}`;
-  if (item.typ === 'zhuyin') return d.pinyin;
+  if (item.typ === 'character' || item.typ === 'word') return d.zhuyin;
   return d.de;
 }
 
-// „ni3“ → „nǐ“ für die Anzeige (in den Daten stehen beide Schreibweisen).
+// „ni3“ → „nǐ“ (in den Daten stehen beide Schreibweisen). Die App zeigt
+// Pinyin nirgends an; nur noch für Skripte und Tests.
 const VOKALE = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', v: 'ǖǘǚǜ' };
 export function zeigePinyin(py) {
   return String(py ?? '').split(' ').map(s => {
@@ -188,6 +188,5 @@ export function pruefe(item, frage, eingabe) {
     return passtBedeutung(item, eingabe) ? { ergebnis: 'richtig' } : { ergebnis: 'falsch' };
   }
   if (item.typ === 'character' || item.typ === 'word') return pruefeMandarinLesung(item, eingabe);
-  if (item.typ === 'zhuyin') return pruefeKurzlesung(item.d.pinyin, eingabe);
   return pruefeKurzlesung(item.d.de, eingabe);   // kurdische Buchstaben
 }
