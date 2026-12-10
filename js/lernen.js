@@ -67,7 +67,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
   };
 
   const quiz = () => {
-    const sitzung = neueSitzung(ordne(paket));
+    const sitzung = neueSitzung(ordne(paket), { nacheinander: einstellung().nacheinander });
     let gelernt = 0;
     fragenSchleife(ziel, ctx, sitzung, {
       titel: () => `Quiz · ${gelernt} / ${paket.length}`,
@@ -91,7 +91,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
 export function starteWiederholung(ziel, ctx) {
   const liste = ordne(faellig(ctx.items, ctx.stand, Date.now()), einstellung().reihenfolge);
   if (!liste.length) return ctx.zurueck();
-  const sitzung = neueSitzung(liste);
+  const sitzung = neueSitzung(liste, { nacheinander: einstellung().nacheinander });
   const erledigt = [];
   let antworten = 0, richtigeAntworten = 0;
   fragenSchleife(ziel, ctx, sitzung, {

@@ -14,7 +14,11 @@
 
 export const POOL = 10;
 
-export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } = {}) {
+// nacheinander: Nach der ersten Frage eines Items kommt sofort seine zweite
+// (Bedeutung und Lesung direkt hintereinander, Reihenfolge zufällig). Wie die
+// „back to back“-Einstellung bei WaniKani; ausgewertet wird trotzdem erst,
+// wenn beide einmal richtig waren.
+export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL, nacheinander = false } = {}) {
   const vorrat = [...items];
   const pool = [];             // [{ item, offen: [fragen], fehler }]
   let abschluss = false;
@@ -38,7 +42,13 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
       if (andere.length) kandidaten = andere;
     }
     zuletztFalsch = null;
-    aktuell = kandidaten[Math.floor(zufall() * kandidaten.length)];
+    // Direkt hintereinander: Hat das zuletzt gefragte Item noch eine ANDERE
+    // offene Frage, kommt die jetzt dran.
+    // Nur einmal pro Paar — war die letzte schon die zweite, geht es zufällig
+    // weiter (sonst käme eine falsch beantwortete erste Frage sofort ein drittes Mal).
+    const partner = nacheinander && letzteFrage && !letzteFrage.partner && pool.includes(letzteFrage.eintrag)
+      && kandidaten.find(k => k.eintrag === letzteFrage.eintrag && k.frage !== letzteFrage.frage);
+    aktuell = partner ? { ...partner, partner: true } : kandidaten[Math.floor(zufall() * kandidaten.length)];
     letzteFrage = aktuell;
     return { item: aktuell.eintrag.item, frage: aktuell.frage };
   }
