@@ -10,7 +10,7 @@ import { escapeHtml as e, ladeHtml, fehlerText } from './html.js';
 import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { audioText } from './info.js';
-import { spiele } from './audio.js';
+import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
 
@@ -29,7 +29,7 @@ const bedeutungVon = i => i.d.de || i.d.name || i.d.meaning || '';
 
 // Alle Beispielsätze eines Items: Gespräche und eigene (mit Deutsch) zuerst,
 // dann das Wörterbuch des Bildungsministeriums (ohne Übersetzung).
-function beispielListe(item, alle) {
+export function beispielListe(item, alle) {
   const d = item.d, text = d.zeichen;
   if (!text) return [];
   const ges = alle.filter(i => i.typ === 'satz' && i.d.zh.includes(text)).slice(0, 6)
@@ -60,6 +60,8 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
   let aktiv = opt.reiter === 'letzter' ? reiter.length - 1 : Math.min(opt.reiter || 0, reiter.length - 1);
   const ton = audioText(item, ctx.lang);
   const sprich = () => ton && spiele(ton, SPRACHEN[ctx.lang].audio);
+  // Ton des Items und seiner Beispielsätze schon im Hintergrund laden
+  vorladen([ton, ...beispielListe(item, ctx.items).map(s => s.zh)], SPRACHEN[ctx.lang].audio);
   const st = ctx.stand.get(item.key);
   const gelernt = !!st?.started_at;
   const d = item.d;

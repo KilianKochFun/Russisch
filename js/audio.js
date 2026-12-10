@@ -16,7 +16,41 @@ function pfad(sprache, text) {
   return `${sprache}/${[...text].map(c => c.codePointAt(0).toString(16)).join('-')}.mp3`;
 }
 
-async function lade(p) {
+// Läuft für eine Datei schon ein Download (z. B. vom Vorladen), denselben
+// abwarten statt doppelt zu laden.
+const imFlug = new Map();
+function lade(p) {
+  if (!imFlug.has(p)) imFlug.set(p, ladeEcht(p).finally(() => imFlug.delete(p)));
+  return imFlug.get(p);
+}
+
+// ── Vorladen im Hintergrund ──────────────────────────────────────────────────
+// Lädt Aufnahmen schon in den Cache, bevor man 🔊 drückt (höchstens 3 zugleich,
+// in der übergebenen Reihenfolge). Was schon da ist, wird übersprungen.
+const vorladeSchlange = [];
+const schonVorgemerkt = new Set();
+let vorladeAktiv = 0;
+export function vorladen(liste, sprache) {
+  if (!sprache || typeof caches === 'undefined') return;
+  for (const ton of liste || []) {
+    const text = typeof ton === 'object' ? (ton?.schluessel || ton?.text) : ton;
+    if (!text) continue;
+    const p = pfad(sprache, String(text).trim());
+    if (schonVorgemerkt.has(p) || fehlt.has(p)) continue;
+    schonVorgemerkt.add(p);
+    vorladeSchlange.push(p);
+  }
+  pumpe();
+}
+function pumpe() {
+  while (vorladeAktiv < 3 && vorladeSchlange.length) {
+    const p = vorladeSchlange.shift();
+    vorladeAktiv++;
+    lade(p).catch(() => {}).finally(() => { vorladeAktiv--; pumpe(); });
+  }
+}
+
+async function ladeEcht(p) {
   const schluessel = new Request('audio-cache/' + p);
   const cache = await caches.open(CACHE).catch(() => null);
   const treffer = await cache?.match(schluessel);

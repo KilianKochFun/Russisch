@@ -6,7 +6,7 @@
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
-import { spiele, stopp } from './audio.js';
+import { spiele, stopp, vorladen } from './audio.js';
 import { starteLektionen } from './lernen.js';
 import { aufraeumen } from './karte.js';
 
@@ -75,6 +75,7 @@ function zeigeDialog(ziel, ctx, b) {
     </div>
     <p class="leise" id="audioHinweis"></p>`;
   const dialog = ziel.querySelector('#dialog');
+  vorladen(b.saetze.map(s => s.d.zh), sprache);   // alle Zeilen schon im Hintergrund laden
   let laeuft = 0;
   const markiere = i => dialog.querySelectorAll('.z').forEach(z => z.classList.toggle('spielt', Number(z.dataset.i) === i));
   const spieleZeile = async (i, bisEnde = false) => {

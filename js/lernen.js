@@ -16,8 +16,8 @@ import { neueSitzung, ordne } from './sitzung.js';
 import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
 import { zeigeKarte, aufraeumen } from './karte.js';
 import { audioText } from './info.js';
-import { itemSeite, tipptGerade } from './itemseite.js';
-import { spiele } from './audio.js';
+import { itemSeite, tipptGerade, beispielListe } from './itemseite.js';
+import { spiele, vorladen } from './audio.js';
 import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } from './daten.js';
 
 const typReihenfolge = lang => Object.keys(SPRACHEN[lang].typen);
@@ -33,6 +33,8 @@ export function starteLektionen(ziel, ctx, quelle = null) {
   const offeneItems = quelle || (() => lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)).slice(0, ctx.lektionenRest?.() ?? Infinity));
   const paket = offeneItems().slice(0, einstellung().paket);
   if (!paket.length) return ctx.zurueck();
+  // Ton der ganzen Runde (Items und Beispielsätze) schon im Hintergrund laden
+  vorladen(paket.flatMap(i => [audioText(i, ctx.lang), ...beispielListe(i, ctx.items).map(s => s.zh)]), SPRACHEN[ctx.lang].audio);
   let i = 0;
 
   // Vorstellung wie bei WaniKani: Vollbild-Ansicht mit Reitern (itemseite.js).
@@ -98,6 +100,8 @@ export function starteLektionen(ziel, ctx, quelle = null) {
 export function starteWiederholung(ziel, ctx) {
   const liste = ordne(faellig(ctx.items, ctx.stand, Date.now()), einstellung().reihenfolge);
   if (!liste.length) return ctx.zurueck();
+  // Ton der fälligen Karten in der Reihenfolge, in der sie drankommen
+  vorladen(liste.slice(0, 150).map(i => audioText(i, ctx.lang)), SPRACHEN[ctx.lang].audio);
   const sitzung = neueSitzung(liste);
   const erledigt = [];
   let antworten = 0, richtigeAntworten = 0, letzte = null;
