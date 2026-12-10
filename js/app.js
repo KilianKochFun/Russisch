@@ -31,6 +31,27 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+// Ladekreis im 🔊-Knopf, solange eine Aufnahme lädt (erst nach 150 ms, damit es
+// bei Aufnahmen aus dem Zwischenspeicher nicht flackert). Betroffen: die Knöpfe
+// des aktuellen Items und der Satz-Knopf mit genau diesem Text.
+let tonTimer = null;
+addEventListener('ton-status', ev => {
+  clearTimeout(tonTimer);
+  document.querySelectorAll('.ton-laedt').forEach(k => { k.classList.remove('ton-laedt'); k.querySelector('.ton-kreisel')?.remove(); k.removeAttribute('aria-busy'); });
+  if (!ev.detail.laedt) return;
+  const text = ev.detail.text;
+  tonTimer = setTimeout(() => {
+    // Gehört der Ton zu einem Satz-Knopf, dreht nur der; sonst die Knöpfe des Items.
+    const satz = [...document.querySelectorAll('[data-spiel], [data-ton-text]')].filter(k => (k.dataset.spiel ?? k.dataset.tonText) === text);
+    const knoepfe = satz.length ? satz : [...document.querySelectorAll('[data-a=hoeren], .is-ton')];
+    for (const k of knoepfe) {
+      k.classList.add('ton-laedt');
+      k.setAttribute('aria-busy', 'true');
+      k.insertAdjacentHTML('afterbegin', '<span class="ton-kreisel" aria-hidden="true"></span>');
+    }
+  }, 150);
+});
+
 // Kein Ton möglich (keine Aufnahme und keine chinesische Gerätestimme): sagen statt still bleiben.
 let tonHinweisZeit = 0;
 addEventListener('ton-fehlt', () => {

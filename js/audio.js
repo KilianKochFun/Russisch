@@ -64,6 +64,7 @@ async function sprichMitGeraet(text, sprache, bisEnde, meiner) {
   const ende = new Promise(r => { u.onend = u.onerror = () => r(); });
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
+  status(false);
   if (bisEnde) await ende;
   return true;
 }
@@ -77,12 +78,22 @@ export const hatGeraeteStimme = async sprache => 'speechSynthesis' in globalThis
 // heißt (bei Einzelzeichen das Bopomofo der gelernten Lesung, z. B. „ㄇㄚˊ“ für
 // 麼 — Google spricht so genau diese Lesung), text = was die Gerätestimme im
 // Notfall vorliest.
-export async function spiele(ton, sprache, { bisEnde = false } = {}) {
-  if (!ton || !sprache) return false;
+// Lädt eine Aufnahme, meldet das (für den Ladekreis im 🔊-Knopf): 'ton-status'
+// mit { laedt: true, text } beim Start und { laedt: false } sobald es spielt
+// oder nichts spielen kann.
+const status = (laedt, text = '') => globalThis.dispatchEvent?.(new CustomEvent('ton-status', { detail: { laedt, text } }));
+
+export async function spiele(ton, sprache, opt = {}) {
+  const text = typeof ton === 'object' ? (ton?.schluessel || ton?.text) : ton;
+  if (!ton || !sprache || !text) return false;
+  status(true, text);
+  try { return await spieleIntern(ton, sprache, opt); } finally { status(false); }
+}
+
+async function spieleIntern(ton, sprache, { bisEnde = false } = {}) {
   stopp();
   const meiner = auftrag;
   const text = typeof ton === 'object' ? (ton.schluessel || ton.text) : ton;
-  if (!text) return false;
   const ersatz = String((typeof ton === 'object' ? ton.text : ton) || text).trim();
   const p = pfad(sprache, text.trim());
   if (fehlt.has(p)) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner);
@@ -98,6 +109,7 @@ export async function spiele(ton, sprache, { bisEnde = false } = {}) {
     a.addEventListener('pause', r, { once: true });   // stopp() beendet auch
   }).then(() => URL.revokeObjectURL(url));
   try { await a.play(); } catch { URL.revokeObjectURL(url); return false; }
+  status(false);
   if (bisEnde) await ende;
   return true;
 }

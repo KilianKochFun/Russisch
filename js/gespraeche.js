@@ -68,7 +68,7 @@ function zeigeDialog(ziel, ctx, b) {
         <div class="z ${s.d.rolle === 'du' ? 'du' : 'andere'}" data-i="${i}">
           <div class="wer">${s.d.rolle === 'du' ? 'Du' : e(s.d.rolle)}${s.d.dialog ? '' : ' · nützlich'}</div>
           <div class="zh">${e(s.d.zh)}</div>
-          <button class="klein" data-spiel="${i}">🔊</button>
+          <button class="klein" data-zeile="${i}" data-ton-text="${e(s.d.zh)}" aria-label="Anhören">🔊</button>
           <div class="lesung">${e(s.d.zhuyin)}</div>
           <div class="de">${e(s.d.de)}</div>
         </div>`).join('')}
@@ -84,7 +84,7 @@ function zeigeDialog(ziel, ctx, b) {
     return ok;
   };
   ziel.querySelector('[data-a=zurueck]').onclick = () => { laeuft++; stopp(); ctx.zurueck(); };
-  ziel.querySelectorAll('[data-spiel]').forEach(k => k.onclick = () => { laeuft++; spieleZeile(Number(k.dataset.spiel)); });
+  ziel.querySelectorAll('[data-zeile]').forEach(k => k.onclick = () => { laeuft++; spieleZeile(Number(k.dataset.zeile)); });
   ziel.querySelector('[data-a=lesung]').onclick = ev => { dialog.classList.toggle('ohne-lesung'); ev.target.textContent = dialog.classList.contains('ohne-lesung') ? 'Lesung zeigen' : 'Lesung ausblenden'; };
   ziel.querySelector('[data-a=de]').onclick = ev => { dialog.classList.toggle('ohne-de'); ev.target.textContent = dialog.classList.contains('ohne-de') ? 'Deutsch zeigen' : 'Deutsch ausblenden'; };
   ziel.querySelector('[data-a=alle]').onclick = async () => {
