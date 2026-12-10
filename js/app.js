@@ -4,7 +4,7 @@ import { escapeHtml as e } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
 import { SPRACHEN, anzeige } from './sprachen.js';
 import { STUFEN } from './srs.js';
-import { lektionen, faellig, levelFortschritt, neuesLevel, verteilung, vorschau, istFrei } from './freischalten.js';
+import { lektionen, faellig, fragenZahl, levelFortschritt, neuesLevel, verteilung, vorschau, istFrei } from './freischalten.js';
 import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung } from './lernen.js';
 import { infoHtml } from './info.js';
@@ -106,7 +106,7 @@ async function zeigeStart() {
     lade(lang).then(z => {
       const jetzt = Date.now();
       knopf.querySelector('[data-z]').textContent =
-        `Level ${z.level} · ${faellig(z.items, z.stand, jetzt).length} Wiederholungen · ${lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length} Lektionen`;
+        `Level ${z.level} · ${fragenZahl(faellig(z.items, z.stand, jetzt))} Wiederholungen · ${lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length} Lektionen`;
     }).catch(err => { knopf.querySelector('[data-z]').textContent = err.message; });
   }
 }
@@ -121,7 +121,7 @@ async function zeigeUeberblick(lang) {
   const s = SPRACHEN[lang];
   const jetzt = Date.now();
   const nLekt = lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length;
-  const nWdh = faellig(z.items, z.stand, jetzt).length;
+  const nWdh = fragenZahl(faellig(z.items, z.stand, jetzt));   // Fragen, nicht Items
   const f = levelFortschritt(z.items, z.stand, s.levelTyp, z.level);
   const v = verteilung(z.items, z.stand);
   const vs = vorschau(z.items, z.stand, jetzt, 24);

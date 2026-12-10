@@ -233,3 +233,12 @@ test('Sätze: eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung
   assert.ok(s[0].selbstBewerten && s[0].eigeneLektionen && s[0].ohneLevel);
   assert.deepEqual(lektionen(s, new Map(), 1, ['satz']), []);
 });
+
+test('Wiederholungen zählen Fragen: Bedeutung und Lesung einzeln', async () => {
+  const { fragenZahl } = await import('../js/freischalten.js');
+  assert.equal(fragenZahl([nach('character:休'), nach('component:亻'), nach('zhuyin:ˇ')]), 4);
+  const s = neueSitzung([nach('character:休'), nach('component:亻')]);
+  assert.equal(s.offeneFragen, 3);
+  s.naechste(); s.antwort(true);
+  assert.equal(s.offeneFragen, 2);
+});

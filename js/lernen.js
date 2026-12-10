@@ -95,7 +95,7 @@ export function starteWiederholung(ziel, ctx) {
   const erledigt = [];
   let antworten = 0, richtigeAntworten = 0;
   fragenSchleife(ziel, ctx, sitzung, {
-    titel: () => `${sitzung.rest} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
+    titel: () => `${sitzung.offeneFragen} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
     abschluss: true,
     zaehle: richtig => { antworten++; if (richtig) richtigeAntworten++; },
     fertig: ({ item, fehler }) => {

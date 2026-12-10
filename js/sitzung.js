@@ -80,6 +80,8 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
     abschliessen() { abschluss = true; },
     get imAbschluss() { return abschluss; },
     get rest() { return vorrat.length + pool.length; },
+    // Offene Fragen: Bedeutung und Lesung zählen einzeln.
+    get offeneFragen() { return vorrat.reduce((n, i) => n + i.fragen.length, 0) + pool.reduce((n, e) => n + e.offen.length, 0); },
     get angefangen() { return pool.length; },
   };
 }
