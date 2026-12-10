@@ -197,6 +197,7 @@ async function zeigeUeberblick(lang) {
   const ctx = {
     lang, items: z.items, stand: z.stand, notizen: z.notizen, get level() { return z.level; },
     zurueck: () => zeigeUeberblick(lang),
+    oeffne: k => zeigeDetail(lang, k),
     nachSpeichern: () => pruefeLevel(lang),
     lektionenRest: () => zahlen(lang).rest,
   };
@@ -328,8 +329,16 @@ function zahlen(lang) {
 }
 
 // Details zu einem Item: Vollbild-Fenster mit Reitern (itemseite.js).
-// Pedale: A nächster Reiter, C voriger, B anhören; Escape oder ✕ schließt.
-function zeigeDetail(lang, key) {
+// Springt man darin zu einem Baustein, Zeichen oder Wort, merkt sich das Fenster
+// den Weg: „← 你“ oben, C auf dem ersten Reiter, Rücktaste und die Zurück-Geste
+// des Browsers gehen einen Schritt zurück; ✕ oder Escape schließen ganz.
+// Pedale sonst: A nächster Reiter, C voriger, B anhören.
+let detailVerlaufGemerkt = false;   // ein Eintrag im Browser-Verlauf, solange das Fenster offen ist
+let detailZurueck = null;           // was die Zurück-Geste tut, solange das Fenster offen ist
+
+addEventListener('popstate', () => { if (detailZurueck) { const f = detailZurueck; detailVerlaufGemerkt = false; f(); } });
+
+function zeigeDetail(lang, key, verlauf = []) {
   const z = zustand[lang];
   const i = z.items.find(x => x.key === key);
   if (!i) return;
@@ -343,6 +352,7 @@ function zeigeDetail(lang, key) {
       : `Gesperrt: Diese müssen erst einmal auf Guru:<div class="kacheln" style="margin-top:8px">${g.fehlt.map(k => nachKey.get(k)).filter(Boolean)
           .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
   }
+  const vorher = verlauf.length ? z.items.find(x => x.key === verlauf.at(-1)) : null;
   document.querySelector('.overlay')?.remove();
   const o = document.createElement('div');
   o.className = 'overlay vollbild';
@@ -350,21 +360,42 @@ function zeigeDetail(lang, key) {
   document.body.append(o);
   const ctx = { lang, items: z.items, stand: z.stand, level: z.level, notizen: z.notizen };
   const seite = itemSeite(o.firstElementChild, i, ctx, {
-    kopfLinks: '<button class="klein" data-a="zu" aria-label="Schließen">✕</button>',
-    hinweis, oeffne: k => { zu(); zeigeDetail(lang, k); },
+    kopfLinks: `<span class="zeile" style="gap:6px"><button class="klein" data-a="zu" aria-label="Schließen">✕</button>${vorher
+      ? `<button class="klein" data-a="zurueck-item" title="Zurück zum vorigen">← ${anzeigeHtml(vorher)}</button>` : ''}</span>`,
+    hinweis,
+    oeffne: k => { if (k !== key) { aufraeumenFenster(); zeigeDetail(lang, k, [...verlauf, key]); } },
   });
+  const zurueck = () => {
+    if (!vorher) return zu();
+    aufraeumenFenster();
+    zeigeDetail(lang, vorher.key, verlauf.slice(0, -1));
+  };
+  seite.onZurueckAmAnfang = () => { if (vorher) zurueck(); };
   const p = daten.einstellung().pedal;
   const taste = ev => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) || tipptGerade()) return;
     const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-    if (k === 'Escape') zu();
+    if (k === 'Escape') { ev.preventDefault(); zu(); }
+    else if (k === 'Backspace' && vorher) { ev.preventDefault(); zurueck(); }
     else if (k === p.richtig || k === 'ArrowRight') { ev.preventDefault(); seite.weiter(); }
-    else if (k === p.falsch || k === 'ArrowLeft') { ev.preventDefault(); seite.zurueck(); }
+    else if (k === p.falsch || k === 'ArrowLeft') { ev.preventDefault(); if (!seite.zurueck() && vorher) zurueck(); }
     else if (k === p.anhoeren) { ev.preventDefault(); seite.hoeren(); }
   };
-  function zu() { stopp(); o.remove(); removeEventListener('keydown', taste); }
+  function aufraeumenFenster() { stopp(); o.remove(); removeEventListener('keydown', taste); }
+  function zu() {
+    aufraeumenFenster();
+    detailZurueck = null;
+    if (detailVerlaufGemerkt) { detailVerlaufGemerkt = false; history.back(); }
+  }
+  // Zurück-Geste: ein Schritt zurück im Fenster, beim ersten Item schließen.
+  if (!detailVerlaufGemerkt) { history.pushState({ detail: true }, ''); detailVerlaufGemerkt = true; }
+  detailZurueck = () => {
+    if (vorher) { history.pushState({ detail: true }, ''); detailVerlaufGemerkt = true; zurueck(); }
+    else { aufraeumenFenster(); detailZurueck = null; }
+  };
   addEventListener('keydown', taste);
   o.querySelector('[data-a=zu]').onclick = zu;
+  o.querySelector('[data-a=zurueck-item]')?.addEventListener('click', zurueck);
   o.querySelector('[data-a=zu]').focus();
 }
 

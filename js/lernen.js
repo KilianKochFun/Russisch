@@ -53,6 +53,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
       kopfLinks: '<button class="klein" data-a="ende">← Überblick</button>',
       untertitel: `Lektion ${i + 1} / ${paket.length} · ${typName(ctx.lang, item.typ)}`,
       fuss, reiter: reiterStart,
+      oeffne: ctx.oeffne,   // Baustein/Wort antippen → Fenster darüber, ✕ führt zurück in die Lektion
     });
     const naechstes = () => { if (i < paket.length - 1) { i++; reiterStart = 0; vorstellen(); } else quiz(); };
     const voriges = () => { if (i > 0) { i--; reiterStart = 'letzter'; vorstellen(); } };
@@ -64,7 +65,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
     ziel.querySelectorAll('[data-paket]').forEach(k => k.onclick = () => { i = Number(k.dataset.paket); reiterStart = 0; vorstellen(); });
     const p = einstellung().pedal;
     setzeTasten(ev => {
-      if (tipptGerade()) return;                        // in eine Notiz wird getippt
+      if (tipptGerade() || document.querySelector('.overlay')) return;   // Notiz oder offenes Fenster
       const k = tasteVon(ev);
       if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); if (!seite.weiter()) naechstes(); }
       else if (k === 'ArrowLeft' || k === p.falsch) { ev.preventDefault(); if (!seite.zurueck()) voriges(); }
