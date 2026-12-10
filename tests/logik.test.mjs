@@ -347,3 +347,23 @@ test('Widget-Liste: unbekannte raus, neue eingeschaltet ans Ende', async () => {
   assert.equal(l.length, WIDGETS.length);
   assert.ok(l.slice(2).every(w => w.an));
 });
+
+test('Raster ohne Löcher: Reste teilen sich die Reihe, breite Widgets nehmen die ganze', async () => {
+  const { spannen, spaltenFuer } = await import('../js/widgets.js');
+  // lernen(breit), level(breit), 4 schmale, heatmap(breit), 3 schmale, 2 schmale am Ende
+  const breit = [true, true, false, false, false, false, true, false, false, false];
+  assert.deepEqual(spannen(breit, 3), [6, 6, 2, 2, 2, 6, 6, 2, 2, 2]);
+  assert.deepEqual(spannen([false, false, false, false, false], 3), [2, 2, 2, 3, 3]);
+  assert.deepEqual(spannen([false, false, false], 2), [3, 3, 6]);
+  assert.deepEqual(spannen([false, false], 1), [6, 6]);
+  assert.equal(spaltenFuer(1100), 3);
+  assert.equal(spaltenFuer(700), 2);
+  assert.equal(spaltenFuer(358), 1);
+});
+
+test('Typnamen mit dem Wort der Sprache', async () => {
+  const { typName } = await import('../js/sprachen.js');
+  assert.equal(typName('chinese-tw', 'character'), '字 Zeichen');
+  assert.equal(typName('chinese-tw', 'component', true), '部件 Bausteine');
+  assert.equal(typName('kurdish', 'kuwort', true), 'peyv Wörter');
+});

@@ -8,7 +8,7 @@
 // und data-w-a (Aktionen) und werden in app.js verdrahtet.
 
 import { escapeHtml as e } from './html.js';
-import { anzeige } from './sprachen.js';
+import { anzeige, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { istFrei, levelFortschritt, hoechstesLevel, vorschau } from './freischalten.js';
 import {
@@ -59,10 +59,40 @@ export function kachel(i, d, unten = '') {
 const kacheln = (liste, d, unten) => `<div class="kacheln">${liste.map(i => kachel(i, d, unten?.(i))).join('')}</div>`;
 const leer = text => `<p class="leise klein-text">${e(text)}</p>`;
 
+// Griff und „Ausblenden“ sind immer im HTML, sichtbar nur beim Anpassen.
 function rahmen(id, inhalt, kopfRechts = '') {
   const w = NACH_ID[id];
   return `<section class="kachel widget${w.breit ? ' breit' : ''}" data-w="${id}">
-    <div class="widget-kopf"><h3>${e(w.titel)}</h3>${kopfRechts}</div>${inhalt}</section>`;
+    <div class="widget-kopf"><span class="w-griff" aria-hidden="true">⠿</span><h3>${e(w.titel)}</h3>
+      <span class="w-rechts">${kopfRechts}</span>
+      <button class="klein w-aus" data-w-aus="${id}">Ausblenden</button></div>
+    <div class="w-inhalt">${inhalt}</div></section>`;
+}
+
+// ── Raster ───────────────────────────────────────────────────────────────────
+// Das Raster hat 6 Teilspalten. Je nach Breite stehen 1, 2 oder 3 Widgets in
+// einer Reihe; breite Widgets nehmen die ganze Reihe. Bleiben vor einem breiten
+// Widget (oder am Ende) 1 oder 2 übrig, teilen sie sich die Reihe — so gibt es
+// keine Löcher, und alle Karten einer Reihe sind gleich hoch.
+export function spannen(breit, spalten) {
+  const out = [];
+  let lauf = [];
+  const schliesse = () => {
+    const rest = lauf.length % spalten;
+    lauf.forEach((i, n) => { out[i] = rest && n >= lauf.length - rest ? 6 / rest : 6 / spalten; });
+    lauf = [];
+  };
+  breit.forEach((b, i) => { if (b) { schliesse(); out[i] = 6; } else lauf.push(i); });
+  schliesse();
+  return out;
+}
+
+export function spaltenFuer(breite) { return breite >= 900 ? 3 : breite >= 580 ? 2 : 1; }
+
+export function ordneRaster(box) {
+  const teile = [...box.children].filter(el => el.classList.contains('widget'));
+  const s = spannen(teile.map(el => el.classList.contains('breit')), spaltenFuer(box.clientWidth));
+  teile.forEach((el, i) => { el.style.gridColumn = `span ${s[i]}`; });
 }
 
 // d: { lang, s, items, stand, level, jetzt, stat (null = lädt, 'fehler', { tage, items }), ansichtLevel }
@@ -104,7 +134,7 @@ function levelWidget(d) {
     const l = d.items.filter(i => i.typ === typ && i.level === L);
     if (!l.length) return '';
     const guru = l.filter(i => d.stand.get(i.key)?.passed_at != null).length;
-    return `<div class="kasten typ-rand-${typ}"><span>${e(t.mehrzahl)}</span><b>${guru} / ${l.length}</b>
+    return `<div class="kasten typ-rand-${typ}"><span>${e(typName(d.lang, typ, true))}</span><b>${guru} / ${l.length}</b>
       <div class="balken"><div class="typ-bg-${typ}" style="width:${100 * guru / l.length}%"></div></div></div>`;
   }).join('');
   const f = levelFortschritt(d.items, d.stand, d.s.levelTyp, L);
@@ -115,7 +145,7 @@ function levelWidget(d) {
     : 'Level-Up steht an.';
   const gruppen = typen.map(([typ, t]) => {
     const l = d.items.filter(i => i.typ === typ && i.level === L);
-    return l.length ? `<h4>${e(t.mehrzahl)}</h4>${kacheln(l, d)}` : '';
+    return l.length ? `<h4>${e(typName(d.lang, typ, true))}</h4>${kacheln(l, d)}` : '';
   }).join('');
   return rahmen('level', `<div class="kaesten">${kaesten}</div><p class="klein-text">${status}</p>${gruppen}`, blaettern);
 }
@@ -167,14 +197,16 @@ function erledigtWidget(d) {
 }
 
 function heatmapWidget(d) {
-  const h = heatmap(d.stat.tage, lektionenProTag(d.items, d.stand), d.jetzt, 26);
+  // So viele Wochen, wie in die Breite passen (d.heatWochen, aus app.js).
+  const h = heatmap(d.stat.tage, lektionenProTag(d.items, d.stand), d.jetzt, d.heatWochen || 26);
   const stufe = n => (!n ? 0 : Math.min(4, 1 + Math.floor(3 * n / Math.max(1, h.max))));
-  let letzterMonat = -1;
-  const monate = h.spalten.map(sp => {
-    const m = new Date(sp[0].beginn).getMonth();
-    if (m === letzterMonat) return '<span></span>';
-    letzterMonat = m;
-    return `<span>${new Date(sp[0].beginn).toLocaleDateString('de-DE', { month: 'short' })}</span>`;
+  // Monatsname über der ersten Woche eines Monats; den angeschnittenen Monat
+  // ganz links nur, wenn er noch mindestens 3 Wochen breit ist.
+  const monat = sp => new Date(sp[0].beginn).getMonth();
+  const wechsel = h.spalten.findIndex(sp => monat(sp) !== monat(h.spalten[0]));
+  const monate = h.spalten.map((sp, i) => {
+    const neu = i === 0 ? (wechsel === -1 || wechsel >= 3) : monat(sp) !== monat(h.spalten[i - 1]);
+    return neu ? `<span>${new Date(sp[0].beginn).toLocaleDateString('de-DE', { month: 'short' })}</span>` : '<span></span>';
   }).join('');
   const zellen = h.spalten.map(sp => sp.map(z => z.zukunft ? '<i class="hz zukunft"></i>'
     : `<i class="hz s${stufe(z.antworten + z.lektionen)}" data-w-a="tag" data-tag="${z.schluessel}" title="${e(tagText(z))}"></i>`).join('')).join('');
@@ -211,7 +243,7 @@ function verteilungWidget(d) {
   // Wie bei WaniKani: Zeilen = Stufen, je Typ eine farbige Zahl, rechts die Summe.
   const typen = Object.keys(d.s.typen);
   const v = verteilungJeTyp(d.items, d.stand, typen);
-  const legende = typen.map(t => `<span><i class="punkt typ-bg-${t}"></i>${e(d.s.typen[t].mehrzahl)}</span>`).join('');
+  const legende = typen.map(t => `<span><i class="punkt typ-bg-${t}"></i>${e(typName(d.lang, t, true))}</span>`).join('');
   const zeilen = GRUPPEN.map(g => `<div class="vt-zeile">
     <span class="vt-name"><i class="punkt" style="background:var(--${g})"></i>${GRUPPEN_NAME[g]}</span>
     <span class="vt-zahlen">${typen.map(t => `<span class="pille typ-bg-${t}${v[g][t] ? '' : ' null'}" title="${e(d.s.typen[t].mehrzahl)}">${v[g][t]}</span>`).join('')}</span>

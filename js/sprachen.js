@@ -15,14 +15,14 @@ export const SPRACHEN = {
     // Zhuyin ist kein Lernstoff: Kilian kann es lesen. Alle Lesungen werden
     // in Zhuyin angezeigt; Pinyin wird nur als Eingabe angenommen.
     typen: {
-      component: { titel: 'Baustein', mehrzahl: 'Bausteine', fragen: ['bedeutung'] },
-      character: { titel: 'Zeichen',  mehrzahl: 'Zeichen',   fragen: ['bedeutung', 'lesung'] },
-      word:      { titel: 'Wort',     mehrzahl: 'Wörter',    fragen: ['bedeutung', 'lesung'] },
+      component: { titel: 'Baustein', mehrzahl: 'Bausteine', nativ: '部件', fragen: ['bedeutung'] },
+      character: { titel: 'Zeichen',  mehrzahl: 'Zeichen',   nativ: '字',   fragen: ['bedeutung', 'lesung'] },
+      word:      { titel: 'Wort',     mehrzahl: 'Wörter',    nativ: '詞',   fragen: ['bedeutung', 'lesung'] },
       // Sätze aus den Gesprächen: werden über den Gespräche-Bildschirm gelernt
       // (nicht in den normalen Lektionen), laufen dann im selben SRS mit.
       // Nur Bedeutung, selbst bewertet — eine getippte Übersetzung ließe sich
       // nicht verlässlich prüfen.
-      satz:      { titel: 'Satz',     mehrzahl: 'Sätze',     fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
+      satz:      { titel: 'Satz',     mehrzahl: 'Sätze',     nativ: '句子', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
   },
   kurdish: {
@@ -33,13 +33,19 @@ export const SPRACHEN = {
     // Wörter sitzen.
     levelTyp: 'kuwort',
     typen: {
-      alfabe: { titel: 'Buchstabe', mehrzahl: 'Buchstaben', fragen: ['lesung'], ohneLevel: true },
-      kuwort: { titel: 'Wort',      mehrzahl: 'Wörter',     fragen: ['bedeutung'] },
+      alfabe: { titel: 'Buchstabe', mehrzahl: 'Buchstaben', nativ: 'tîp', fragen: ['lesung'], ohneLevel: true },
+      kuwort: { titel: 'Wort',      mehrzahl: 'Wörter',     nativ: 'peyv', fragen: ['bedeutung'] },
     },
   },
 };
 
 export const FRAGE_TITEL = { bedeutung: 'Bedeutung', lesung: 'Lesung' };
+
+// Typname mit dem Wort der Sprache davor: „字 Zeichen“, „peyv Wörter“.
+export function typName(lang, typ, mehrzahl = false) {
+  const t = SPRACHEN[lang].typen[typ];
+  return `${t.nativ ? t.nativ + ' ' : ''}${mehrzahl ? t.mehrzahl : t.titel}`;
+}
 
 // Stabiler Schlüssel je Item. Kurdische Wörter über ihre id, weil dasselbe
 // Wort mehrmals vorkommt (ew, jin, mêr, roj).

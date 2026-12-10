@@ -10,7 +10,7 @@
 // gespeichert. Wer mittendrin aufhört, verliert nur die angefangenen Items.
 
 import { escapeHtml as e } from './html.js';
-import { SPRACHEN, anzeige } from './sprachen.js';
+import { SPRACHEN, anzeige, typName } from './sprachen.js';
 import { lektionen, faellig } from './freischalten.js';
 import { neueSitzung, ordne } from './sitzung.js';
 import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
@@ -42,7 +42,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
       <div class="kopf"><button class="klein" data-a="ende">← Überblick</button>
         <span class="leise">Lektion ${i + 1} / ${paket.length}</span></div>
       <div class="karte typ-${item.typ}">
-        <div class="vorn"><span class="typ">${e(SPRACHEN[ctx.lang].typen[item.typ].titel)}</span>
+        <div class="vorn"><span class="typ">${e(typName(ctx.lang, item.typ))}</span>
           <div class="zeichen ${/^[\p{Script=Latin}\s\/\-]+$/u.test(anzeige(item)) ? 'latein' : [...anzeige(item)].length > 2 ? 'lang' : ''}">${e(anzeige(item))}</div></div>
         <div class="antwort"><div class="info" style="border:0;margin:0;padding:0">${infoHtml(item, ctx.items)}</div></div>
       </div>
@@ -132,7 +132,6 @@ export function starteUeben(ziel, ctx, items, name) {
   const fertig = [];
   fragenSchleife(ziel, ctx, sitzung, {
     titel: () => `${name} · ${sitzung.offeneFragen} übrig`,
-    ohneNachfrage: true,
     fertig: r => fertig.push(r),
     ende: () => zusammenfassung(ziel, ctx, `${fertig.length} Items geübt`, fertig, {
       unterzeile: 'Üben ändert nichts am SRS.',
@@ -176,10 +175,9 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
       onWeiter: () => { frage = sitzung.naechste(); zeige(); },
       onModus: neu => { speichereEinstellungen({ modus: neu }); zeige(); },
     });
-    ziel.querySelector('[data-a=ende]').onclick = () => {
-      if (!opt.ohneNachfrage && sitzung.angefangen && !confirm('Angefangene Items (eine Frage schon beantwortet) werden nicht gespeichert. Trotzdem aufhören?')) return;
-      aufraeumen(); ctx.zurueck();
-    };
+    // Ohne Nachfrage: Fertige Items sind schon gespeichert; ein angefangenes
+    // (nur eine Frage beantwortet) bleibt einfach offen und kommt wieder.
+    ziel.querySelector('[data-a=ende]').onclick = () => { aufraeumen(); ctx.zurueck(); };
     const ab = ziel.querySelector('[data-a=abschluss]');
     if (ab) ab.onclick = () => { sitzung.abschliessen(); ab.disabled = true; ab.textContent = 'schließt ab …'; };
   };

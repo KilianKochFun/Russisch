@@ -7,7 +7,7 @@
 // jede davon auf.
 
 import { escapeHtml as e } from './html.js';
-import { SPRACHEN, FRAGE_TITEL, anzeige } from './sprachen.js';
+import { SPRACHEN, FRAGE_TITEL, anzeige, typName } from './sprachen.js';
 import { pruefe, erwartet } from './pruefen.js';
 import { tippeZhuyin } from './zhuyin.js';
 import { infoHtml, audioText } from './info.js';
@@ -21,7 +21,7 @@ export function tastenAus() { tastenHandler = null; }
 const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
 
 function vorderseite(item, lang, frage, kopfRechts) {
-  const typTitel = SPRACHEN[lang].typen[item.typ].titel;
+  const typTitel = typName(lang, item.typ);
   const text = anzeige(item);
   const klasse = item.typ === 'satz' ? 'satz'
     : /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';

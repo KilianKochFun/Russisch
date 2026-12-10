@@ -43,10 +43,17 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 
 ## Überblick (Widgets)
 
-Nach dem WaniKani-Dashboard, anpassbar unter Einstellungen → Überblick
-(`widgets: [{ id, an }]` in `settings.data.app2`, auf allen Geräten gleich;
-„Lernen“ steht immer oben). `js/widgets.js` zeichnet, `js/statistik.js`
-rechnet (rein, getestet).
+Nach dem WaniKani-Dashboard. Anpassen direkt im Überblick („⚙ Überblick
+anpassen“): Karten am Griff ⠿ ziehen (Maus und Finger, Pointer Events),
+ausblenden, unter „Ausgeblendet“ wieder einblenden, „Standard“ setzt zurück.
+Gespeichert als `widgets: [{ id, an }]` in `settings.data.app2`, auf allen
+Geräten gleich; „Lernen“ steht immer oben. `js/widgets.js` zeichnet,
+`js/statistik.js` rechnet (rein, getestet).
+- Raster mit 6 Teilspalten, 1–3 Karten je Reihe nach Breite (`spannen`,
+  `ordneRaster`): Reihen sind immer voll und gleich hoch, Reste teilen sich
+  die Reihe. Die Heatmap zeigt so viele Wochen, wie in die Breite passen.
+- Typnamen stehen mit dem Wort der Sprache da (`typName`: 字 Zeichen,
+  peyv Wörter).
 - Ohne Protokoll: Level-Fortschritt je Typ mit Levelwahl, nächste 24 h,
   Wochenvorschau, Verteilung je Typ, kürzlich gelernt/gebrannt.
 - Aus dem Antwort-Protokoll (`antworten`): Trefferquote 7 Tage, erledigt

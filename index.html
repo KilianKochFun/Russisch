@@ -76,8 +76,27 @@
   .breit-knopf { width: 100%; margin-top: 12px; }
 
   /* Widgets */
-  .widgets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
-  .widget.breit { grid-column: 1 / -1; }
+  /* 6 Teilspalten; js/widgets.js (ordneRaster) verteilt die Breiten so, dass
+     jede Reihe voll ist. Karten einer Reihe sind gleich hoch (stretch). */
+  .widgets { display: grid; gap: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch; }
+  .widgets > .widget { grid-column: span 6; min-width: 0; }
+  .widget-kopf h3 { flex: 1; }
+  .w-griff, .w-aus { display: none; }
+  /* Anpassen-Modus */
+  .anpass-leiste { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+                   gap: 10px; flex-wrap: wrap; background: var(--flaeche); border: 2px solid var(--akzent); border-radius: 14px;
+                   padding: 8px 12px; margin-bottom: 12px; }
+  .anpassen > .lernen { opacity: .45; pointer-events: none; }
+  .anpassen > .widget[data-w] > .widget-kopf { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+                   background: var(--flaeche2); margin: -16px -16px 10px; padding: 4px 8px 4px 14px; border-radius: 16px 16px 0 0; }
+  .anpassen .w-griff { display: inline; font-size: 1.3rem; color: var(--leise); }
+  .anpassen .w-aus { display: inline-flex; align-items: center; }
+  .anpassen .w-rechts { display: none; }
+  .anpassen .w-inhalt { pointer-events: none; opacity: .5; max-height: 260px; overflow: hidden; }
+  .platzhalter { outline: 2px dashed var(--akzent); outline-offset: -2px; }
+  .platzhalter > * { visibility: hidden; }
+  .geist { position: fixed; z-index: 40; pointer-events: none; opacity: .92; margin: 0; box-shadow: 0 14px 34px rgba(0,0,0,.45); }
+  .ablage { display: flex; flex-wrap: wrap; gap: 8px; }
   .widget-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 44px; }
   .widget h3 { margin: 0; font-size: 1.02rem; white-space: nowrap; }
   .widget-kopf { flex-wrap: wrap; }
@@ -100,8 +119,7 @@
   .dreier b { display: block; font-size: 1.6rem; }
   .dreier span, .dreier small { display: block; font-size: .85rem; }
   .dreier small { font-size: .75rem; }
-  /* Kästchen höchstens 15 px — am Desktop sonst riesig */
-  .heat, .heat-monate { display: grid; grid-template-columns: repeat(var(--w), minmax(6px, 15px)); gap: 3px; }
+  .heat, .heat-monate { display: grid; grid-template-columns: repeat(var(--w), minmax(0, 1fr)); gap: 3px; }
   .heat { grid-auto-flow: column; grid-template-rows: repeat(7, auto); }
   .heat-monate { font-size: .72rem; color: var(--leise); margin-bottom: 4px; }
   .heat-monate span { white-space: nowrap; overflow: visible; }

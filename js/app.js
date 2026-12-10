@@ -2,11 +2,11 @@
 
 import { escapeHtml as e } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
-import { SPRACHEN, anzeige } from './sprachen.js';
+import { SPRACHEN, anzeige, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { lektionen, faellig, fragenZahl, neuesLevel, hoechstesLevel } from './freischalten.js';
 import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from './statistik.js';
-import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel } from './widgets.js';
+import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel, ordneRaster } from './widgets.js';
 import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
 import { infoHtml } from './info.js';
@@ -116,6 +116,10 @@ async function zeigeStart() {
 
 const ansichtLevel = {};   // lang → Level, das das Level-Widget gerade zeigt
 let neuZeichnen = null;    // Timer: Überblick neu zeichnen, sobald etwas fällig wird
+let anpassen = false;      // Überblick im Anpassen-Modus (Karten ziehen, aus-/einblenden)
+
+// Wie viele Wochen die Heatmap bei dieser Breite zeigt (Kästchen ~16–18 px).
+const heatWochen = breite => Math.max(12, Math.min(53, Math.floor((breite - 34 + 3) / 19)));
 
 async function zeigeUeberblick(lang) {
   aufraeumen();
@@ -129,13 +133,20 @@ async function zeigeUeberblick(lang) {
   const max = hoechstesLevel(z.items);
   if (!ansichtLevel[lang] || ansichtLevel[lang] > max) ansichtLevel[lang] = z.level;
   const d = { lang, s, items: z.items, stand: z.stand, level: z.level, jetzt, stat: z.stat || null, ansichtLevel: ansichtLevel[lang] };
-  const liste = widgetListe(daten.einstellung().widgets).filter(w => w.an);
+  d.heatWochen = heatWochen(app.clientWidth - 32);
+  const alle = widgetListe(daten.einstellung().widgets);
+  const liste = alle.filter(w => w.an);
+  const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
   const limitText = Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>` : '';
 
   app.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button><span class="leise">${e(s.name)}</span></div>
     <h1>Level ${z.level}</h1>
-    <div class="widgets" data-lang="${e(lang)}">
+    ${anpassen ? `<div class="anpass-leiste">
+      <span>Karten am <b>⠿</b> ziehen, um sie umzustellen.</span>
+      <span class="zeile" style="gap:8px"><button class="klein" data-a="standard">Standard</button><button class="klein haupt" data-a="fertig">Fertig</button></span>
+    </div>` : ''}
+    <div class="widgets${anpassen ? ' anpassen' : ''}" data-lang="${e(lang)}">
       <section class="kachel widget breit lernen">
         <div class="zahlen">
           <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${limitText}</button>
@@ -145,7 +156,9 @@ async function zeigeUeberblick(lang) {
       </section>
       ${liste.map(w => widgetHtml(w.id, d)).join('')}
     </div>
-    <div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button></div>`;
+    ${anpassen ? `<h2>Ausgeblendet</h2><div class="ablage">${alle.filter(w => !w.an).map(w =>
+      `<button data-w-ein="${w.id}">+ ${e(titel[w.id])}</button>`).join('') || '<span class="leise">Nichts ausgeblendet.</span>'}</div>`
+      : '<div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button></div>'}`;
 
   const ctx = {
     lang, items: z.items, stand: z.stand, get level() { return z.level; },
@@ -154,13 +167,42 @@ async function zeigeUeberblick(lang) {
     lektionenRest: () => zahlen(lang).rest,
   };
   const box = app.querySelector('.widgets');
-  const ersetze = id => { const el = box.querySelector(`[data-w="${id}"]`); if (el) el.outerHTML = widgetHtml(id, d); };
-  app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+  const ersetze = id => { const el = box.querySelector(`[data-w="${id}"]`); if (el) { el.outerHTML = widgetHtml(id, d); ordneRaster(box); } };
+  ordneRaster(box);
+  // Gleich hohe, lückenlose Reihen bei jeder Breite; Heatmap so breit wie Platz ist.
+  const ro = new ResizeObserver(() => {
+    if (!box.isConnected) return ro.disconnect();
+    ordneRaster(box);
+    const w = heatWochen(box.clientWidth);
+    if (w !== d.heatWochen) { d.heatWochen = w; ersetze('heatmap'); }
+  });
+  ro.observe(box);
+  app.querySelector('[data-a=zurueck]').onclick = () => { anpassen = false; zeigeStart(); };
   app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx);
   app.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(app, ctx);
   app.querySelector('[data-a=gespraeche]')?.addEventListener('click', () => zeigeGespraeche(app, ctx));
-  app.querySelector('[data-a=anpassen]').onclick = () => zeigeEinstellungen({ zurueck: () => zeigeUeberblick(lang), springe: 'widgets' });
+  // ── Anpassen ──
+  const speichereWidgets = l => { daten.speichereEinstellungen({ widgets: l }); zeigeUeberblick(lang); };
+  const reihenfolge = () => [
+    ...[...box.querySelectorAll(':scope > .widget[data-w]')].map(el => ({ id: el.dataset.w, an: true })),
+    ...alle.filter(w => !w.an),
+  ];
+  app.querySelector('[data-a=anpassen]')?.addEventListener('click', () => { anpassen = true; zeigeUeberblick(lang); });
+  app.querySelector('[data-a=fertig]')?.addEventListener('click', () => { anpassen = false; zeigeUeberblick(lang); });
+  app.querySelector('[data-a=standard]')?.addEventListener('click', () => speichereWidgets(null));
+  app.querySelectorAll('[data-w-ein]').forEach(k => k.onclick = () =>
+    speichereWidgets([...alle.filter(w => w.an), { id: k.dataset.wEin, an: true }, ...alle.filter(w => !w.an && w.id !== k.dataset.wEin)]));
+  if (anpassen) {
+    box.addEventListener('pointerdown', ev => {
+      const kopf = ev.target.closest('.widget[data-w] > .widget-kopf');
+      if (!kopf || ev.target.closest('button')) return;
+      ziehe(box, kopf.parentElement, ev, () => speichereWidgets(reihenfolge()));
+    });
+  }
   box.addEventListener('click', ev => {
+    const aus = ev.target.closest('[data-w-aus]');
+    if (aus) return speichereWidgets(alle.map(w => w.id === aus.dataset.wAus ? { ...w, an: false } : w));
+    if (anpassen) return;
     const k = ev.target.closest('[data-key]');
     if (k) return zeigeDetail(lang, k.dataset.key);
     const a = ev.target.closest('[data-w-a]');
@@ -181,7 +223,7 @@ async function zeigeUeberblick(lang) {
 
   // Statistik nachladen (erst die Warteschlange abschicken, damit die eben
   // gemachte Runde schon mitzählt). Bis dahin stehen die alten Zahlen da.
-  if (liste.some(w => BRAUCHT_STATISTIK.has(w.id))) {
+  if (liste.some(w => BRAUCHT_STATISTIK.has(w.id)) && !(anpassen && z.stat)) {
     daten.abschicken().catch(() => {})
       .then(() => daten.ladeStatistik(lang))
       .then(st => { z.stat = st; }, () => { if (!z.stat) z.stat = 'fehler'; })
@@ -199,6 +241,47 @@ async function zeigeUeberblick(lang) {
       if (box.isConnected && !document.querySelector('.overlay')) zeigeUeberblick(lang);
     }, Math.min(naechster - jetzt + 1000, 3600e3));
   }
+}
+
+// Eine Karte ziehen (Maus und Finger): Ein Abbild folgt dem Zeiger, die Karte
+// selbst wandert als Platzhalter durchs Raster. Losgelassen → speichern.
+function ziehe(box, el, ev, fertig) {
+  ev.preventDefault();
+  const r = el.getBoundingClientRect();
+  const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+  const geist = el.cloneNode(true);
+  geist.classList.add('geist');
+  Object.assign(geist.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  document.body.append(geist);
+  el.classList.add('platzhalter');
+  let rahmen = 0, x = ev.clientX, y = ev.clientY;
+  const schritt = () => {
+    rahmen = 0;
+    geist.style.left = x - dx + 'px';
+    geist.style.top = y - dy + 'px';
+    if (y < 70) scrollBy(0, -14); else if (y > innerHeight - 70) scrollBy(0, 14);
+    const unter = document.elementFromPoint(x, y)?.closest('.widget[data-w]');
+    if (!unter || unter === el || unter.parentElement !== box) return;
+    const u = unter.getBoundingClientRect();
+    const davor = unter.classList.contains('breit') || el.classList.contains('breit')
+      ? y < u.top + u.height / 2 : x < u.left + u.width / 2;
+    if (davor && unter.previousElementSibling !== el) unter.before(el);
+    else if (!davor && unter.nextElementSibling !== el) unter.after(el);
+    ordneRaster(box);
+  };
+  const bewege = e => { x = e.clientX; y = e.clientY; if (!rahmen) rahmen = requestAnimationFrame(schritt); };
+  const los = () => {
+    removeEventListener('pointermove', bewege);
+    removeEventListener('pointerup', los);
+    removeEventListener('pointercancel', los);
+    cancelAnimationFrame(rahmen);
+    geist.remove();
+    el.classList.remove('platzhalter');
+    fertig();
+  };
+  addEventListener('pointermove', bewege);
+  addEventListener('pointerup', los);
+  addEventListener('pointercancel', los);
 }
 
 // Lektionen (mit Tageslimit) und Wiederholungen (Fragen) einer Sprache.
@@ -238,7 +321,7 @@ function zeigeDetail(lang, key) {
   o.innerHTML = `
     <div class="kachel blatt detail typ-${e(i.typ)}" role="dialog" aria-modal="true">
       <div class="zeile zwischen">
-        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${e(anzeige(i))}</span><span class="leise">${e(SPRACHEN[lang].typen[i.typ].titel)}</span></span>
+        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${e(anzeige(i))}</span><span class="leise">${e(typName(lang, i.typ))}</span></span>
         <span class="zeile">
           <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
           <button class="klein rund" data-a="zu" aria-label="Schließen">✕</button>
@@ -278,14 +361,12 @@ document.addEventListener('visibilitychange', async () => {
 
 // ── Einstellungen ────────────────────────────────────────────────────────────
 
-// opt: { zurueck (Standard: Sprachwahl), springe: 'widgets' }
+// opt: { zurueck (Standard: Sprachwahl) }
 async function zeigeEinstellungen(opt = {}) {
   aufraeumen();
   const zurueck = opt.zurueck || zeigeStart;
   const ein = daten.einstellung();
   const name = await daten.eigenerName().catch(() => '');
-  const widgets = widgetListe(ein.widgets);
-  const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
   const pedalZeile = (k, nr, text) => `
     <div class="pedal-zeile"><span class="leise">Pedal ${nr}</span><span>${e(text)}</span>
       <button class="taste-knopf" data-pedal="${k}" title="Antippen, dann das Pedal drücken">${e(ein.pedal[k].toUpperCase())}</button></div>`;
@@ -303,18 +384,6 @@ async function zeigeEinstellungen(opt = {}) {
         <select name="reihenfolge"><option value="gemischt">gemischt</option><option value="niedrig-zuerst">niedrige Level zuerst</option></select></label>
       <label class="zeile"><input type="checkbox" name="audioAuto" ${ein.audioAuto ? 'checked' : ''}> Aussprache automatisch abspielen</label>
     </div>
-    <h2 id="widgets">Überblick</h2>
-    <div class="kachel" style="display:grid;gap:6px">
-      ${widgets.map((w, n) => `
-        <div class="widget-zeile">
-          <label class="zeile"><input type="checkbox" data-w-an="${w.id}" ${w.an ? 'checked' : ''}> ${e(titel[w.id])}</label>
-          <span class="zeile" style="gap:6px">
-            <button class="klein" data-w-hoch="${n}" ${n === 0 ? 'disabled' : ''} aria-label="nach oben">↑</button>
-            <button class="klein" data-w-runter="${n}" ${n === widgets.length - 1 ? 'disabled' : ''} aria-label="nach unten">↓</button>
-          </span>
-        </div>`).join('')}
-      <div class="leise klein-text">„Lernen“ (Lektionen, Wiederholungen, Gespräche) steht immer oben. Gilt auf allen Geräten.</div>
-    </div>
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
       ${pedalZeile('richtig', 1, 'Aufdecken / Richtig')}
@@ -326,7 +395,7 @@ async function zeigeEinstellungen(opt = {}) {
     <div class="kachel zeile"><input type="text" name="name" maxlength="24" placeholder="Anzeigename" value="${e(name)}" style="flex:1">
       <button data-a="name">Speichern</button></div>
     <div class="knoepfe" style="margin-top:22px"><button data-a="logout">Abmelden</button></div>`;
-  const neu = () => zeigeEinstellungen({ ...opt, springe: null });
+  const neu = () => zeigeEinstellungen(opt);
   app.querySelector('[name=modus]').value = ein.modus;
   app.querySelector('[name=reihenfolge]').value = ein.reihenfolge;
   app.querySelector('[data-a=zurueck]').onclick = zurueck;
@@ -334,12 +403,6 @@ async function zeigeEinstellungen(opt = {}) {
   app.querySelector('[name=paket]').onchange = ev => daten.speichereEinstellungen({ paket: Math.max(1, Math.min(20, Number(ev.target.value) || 5)) });
   app.querySelector('[name=tageslimit]').onchange = ev => daten.speichereEinstellungen({ tageslimit: Math.max(0, Math.min(500, Math.floor(Number(ev.target.value)) || 0)) });
   app.querySelector('[name=audioAuto]').onchange = ev => daten.speichereEinstellungen({ audioAuto: ev.target.checked });
-  const speichereWidgets = l => { daten.speichereEinstellungen({ widgets: l }); neu(); };
-  app.querySelectorAll('[data-w-an]').forEach(k => k.onchange = () =>
-    speichereWidgets(widgets.map(w => w.id === k.dataset.wAn ? { ...w, an: k.checked } : w)));
-  const tausche = (a, b) => { const l = [...widgets]; [l[a], l[b]] = [l[b], l[a]]; speichereWidgets(l); };
-  app.querySelectorAll('[data-w-hoch]').forEach(k => k.onclick = () => tausche(+k.dataset.wHoch, +k.dataset.wHoch - 1));
-  app.querySelectorAll('[data-w-runter]').forEach(k => k.onclick = () => tausche(+k.dataset.wRunter, +k.dataset.wRunter + 1));
   app.querySelector('[data-a=name]').onclick = async () => {
     try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(err.message); }
   };
@@ -358,7 +421,6 @@ async function zeigeEinstellungen(opt = {}) {
     };
     addEventListener('keydown', fang, true);
   });
-  if (opt.springe) app.querySelector('#' + opt.springe)?.scrollIntoView();
 }
 
 // ── Bestenliste ──────────────────────────────────────────────────────────────
