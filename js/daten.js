@@ -7,6 +7,7 @@
 
 import { supabase } from './supabase.js';
 import { baueItems } from './sprachen.js';
+import { tageMap, itemMap } from './statistik.js';
 
 let nutzer = null;                       // { id, email }
 export function setzeNutzer(u) { nutzer = u; }
@@ -98,6 +99,32 @@ export function speichereZustand(lang, stand, key, zustand) {
   });
 }
 
+// ── Antwort-Protokoll und Statistik ──────────────────────────────────────────
+
+// Eine beantwortete Frage einer Wiederholung festhalten. Gibt die Zeile zurück;
+// „Doch richtig“ ruft noch einmal mit `vorher` auf und überschreibt dieselbe
+// Zeile (gleiche id), statt eine zweite anzulegen.
+export function protokolliere(lang, itemKey, frage, richtig, vorher = null) {
+  const zeile = {
+    id: vorher?.id || crypto.randomUUID(), user_id: nutzer.id, lang, item_key: itemKey, frage, richtig,
+    zeit: vorher?.zeit || new Date().toISOString(),
+  };
+  einreihen('antworten', zeile);
+  return zeile;
+}
+
+// Für die Widgets: Antworten je Tag (Ortszeit) und je Item.
+export async function ladeStatistik(lang) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const [tage, items] = await Promise.all([
+    supabase.rpc('antwort_tage', { p_lang: lang, p_tz: tz }),
+    supabase.rpc('antwort_items', { p_lang: lang }),
+  ]);
+  if (tage.error) throw tage.error;
+  if (items.error) throw items.error;
+  return { tage: tageMap(tage.data), items: itemMap(items.data) };
+}
+
 // ── Level ────────────────────────────────────────────────────────────────────
 
 export async function ladeLevel(lang) {
@@ -123,6 +150,8 @@ export const STANDARD = {
   paket: 5,                                          // Lektionen pro Paket
   reihenfolge: 'gemischt',                           // | 'niedrig-zuerst'
   audioAuto: true,
+  widgets: null,                                     // [{ id, an }] — null = alle in Standardreihenfolge
+  tageslimit: 0,                                     // höchstens so viele neue Lektionen pro Tag (0 = aus)
 };
 
 let einstellungen = null;
@@ -170,7 +199,7 @@ export async function setzeName(name) {
 
 // ── Warteschlange ────────────────────────────────────────────────────────────
 
-const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'] };
+const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'], antworten: ['id'] };
 let timer = null;
 let letzterFehler = false;
 const beobachter = new Set();
@@ -196,11 +225,19 @@ function einreihen(tabelle, zeile) {
 // Kommt während des Hochladens etwas Neues dazu, wird danach gleich noch
 // einmal geschickt (vorher blieb die letzte Antwort einer Sitzung liegen, bis
 // man wieder etwas beantwortete). Scheitert es, wird es in 20 s neu versucht.
-let laeuft = false, nochmal = false;
-export async function abschicken() {
-  if (!navigator.onLine) { melde(); return; }
-  if (laeuft) { nochmal = true; return; }
-  laeuft = true;
+// abschicken() lässt sich abwarten; läuft schon ein Versuch, bekommt man dessen Promise.
+let laeuft = null, nochmal = false;
+export function abschicken() {
+  if (!navigator.onLine) { melde(); return Promise.resolve(); }
+  if (laeuft) { nochmal = true; return laeuft; }
+  laeuft = senden();
+  return laeuft;
+}
+
+async function senden() {
+  // Erst nach dem Zuweisen von `laeuft` weitermachen — sonst setzte ein
+  // sofort fertiger Durchlauf (leere Warteschlange) `laeuft` zu früh zurück.
+  await null;
   let fehler = false;
   try {
     const liste = ls.lies('warteschlange', []);
@@ -212,13 +249,13 @@ export async function abschicken() {
       if (error) { console.warn('Speichern fehlgeschlagen:', error.message); fehler = true; continue; }
       // Nur entfernen, was inzwischen nicht neu eingereiht wurde.
       const jetzt = ls.lies('warteschlange', []);
-      ls.schreib('warteschlange', jetzt.filter(w => !teil.some(t => t.tabelle === w.tabelle && t.id === w.id && t.zeile.updated_at === w.zeile.updated_at)));
+      ls.schreib('warteschlange', jetzt.filter(w => !teil.some(t => t.tabelle === w.tabelle && t.id === w.id && JSON.stringify(t.zeile) === JSON.stringify(w.zeile))));
     }
   } catch (e) {
     console.warn('Speichern fehlgeschlagen:', e.message);
     fehler = true;
   } finally {
-    laeuft = false;
+    laeuft = null;
     letzterFehler = fehler;
     melde();
     const offen = ls.lies('warteschlange', []).length;

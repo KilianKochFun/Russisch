@@ -17,18 +17,19 @@ import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
 import { zeigeKarte, aufraeumen } from './karte.js';
 import { infoHtml, audioText } from './info.js';
 import { spiele } from './audio.js';
-import { einstellung, speichereEinstellungen, speichereZustand } from './daten.js';
+import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } from './daten.js';
 
 const typReihenfolge = lang => Object.keys(SPRACHEN[lang].typen);
 
-// ctx: { lang, items, stand, level, zurueck(), nachSpeichern() }
+// ctx: { lang, items, stand, level, zurueck(), nachSpeichern(), lektionenRest() }
 
 // ── Lektionen ────────────────────────────────────────────────────────────────
 
 // `quelle` liefert die offenen Items; Standard sind die normalen Lektionen,
 // der Gespräche-Bildschirm übergibt die Sätze eines Bereichs.
 export function starteLektionen(ziel, ctx, quelle = null) {
-  const offeneItems = quelle || (() => lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)));
+  // Normale Lektionen halten sich an das Tageslimit (lektionenRest), Sätze nicht.
+  const offeneItems = quelle || (() => lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)).slice(0, ctx.lektionenRest?.() ?? Infinity));
   const paket = offeneItems().slice(0, einstellung().paket);
   if (!paket.length) return ctx.zurueck();
   let i = 0;
@@ -93,11 +94,19 @@ export function starteWiederholung(ziel, ctx) {
   if (!liste.length) return ctx.zurueck();
   const sitzung = neueSitzung(liste);
   const erledigt = [];
-  let antworten = 0, richtigeAntworten = 0;
+  let antworten = 0, richtigeAntworten = 0, letzte = null;
   fragenSchleife(ziel, ctx, sitzung, {
     titel: () => `${sitzung.offeneFragen} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
     abschluss: true,
-    zaehle: richtig => { antworten++; if (richtig) richtigeAntworten++; },
+    // Jede Antwort ins Protokoll (Statistik); „Doch richtig“ korrigiert dieselbe Zeile.
+    zaehle: (richtig, f) => {
+      antworten++; if (richtig) richtigeAntworten++;
+      letzte = protokolliere(ctx.lang, f.item.key, f.frage, richtig);
+    },
+    doch: f => {
+      richtigeAntworten++;
+      if (letzte?.item_key === f.item.key && letzte.frage === f.frage) letzte = protokolliere(ctx.lang, f.item.key, f.frage, true, letzte);
+    },
     fertig: ({ item, fehler }) => {
       const alt = ctx.stand.get(item.key);
       const neu = nachWiederholung(alt, item.level, fehler, Date.now());
@@ -106,8 +115,29 @@ export function starteWiederholung(ziel, ctx) {
       ctx.nachSpeichern();
     },
     ende: () => zusammenfassung(ziel, ctx, `${erledigt.length} Items wiederholt`, erledigt, {
+      unterzeile: antworten ? `${richtigeAntworten} von ${antworten} Antworten richtig (${Math.round(100 * richtigeAntworten / antworten)} %)` : '',
       nochmal: faellig(ctx.items, ctx.stand, Date.now()).length ? 'Weitere Wiederholungen' : null,
       nochmalAktion: () => starteWiederholung(ziel, ctx),
+    }),
+  });
+}
+
+// ── Nachüben ─────────────────────────────────────────────────────────────────
+
+// Kürzliche Fehler oder Wackelkandidaten noch einmal durchgehen — ohne
+// Einfluss aufs SRS und ohne Protokoll (wie „Extra Study“ bei WaniKani).
+export function starteUeben(ziel, ctx, items, name) {
+  if (!items.length) return ctx.zurueck();
+  const sitzung = neueSitzung(ordne(items));
+  const fertig = [];
+  fragenSchleife(ziel, ctx, sitzung, {
+    titel: () => `${name} · ${sitzung.offeneFragen} übrig`,
+    ohneNachfrage: true,
+    fertig: r => fertig.push(r),
+    ende: () => zusammenfassung(ziel, ctx, `${fertig.length} Items geübt`, fertig, {
+      unterzeile: 'Üben ändert nichts am SRS.',
+      nochmal: 'Nochmal üben',
+      nochmalAktion: () => starteUeben(ziel, ctx, items, name),
     }),
   });
 }
@@ -134,12 +164,12 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
       item: frage.item, frage: frage.frage, lang: ctx.lang, alle: ctx.items,
       modus: einstellung().modus, oben,
       onAntwort: richtig => {
-        opt.zaehle?.(richtig);
+        opt.zaehle?.(richtig, frage);
         const r = sitzung.antwort(richtig);
         if (r.fertig) opt.fertig(r.fertig);
       },
       onDochRichtig: () => {
-        opt.zaehle?.(true);
+        opt.doch?.(frage);
         const r = sitzung.dochRichtig();
         if (r.fertig) opt.fertig(r.fertig);
       },
@@ -147,7 +177,7 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
       onModus: neu => { speichereEinstellungen({ modus: neu }); zeige(); },
     });
     ziel.querySelector('[data-a=ende]').onclick = () => {
-      if (sitzung.angefangen && !confirm('Angefangene Items (eine Frage schon beantwortet) werden nicht gespeichert. Trotzdem aufhören?')) return;
+      if (!opt.ohneNachfrage && sitzung.angefangen && !confirm('Angefangene Items (eine Frage schon beantwortet) werden nicht gespeichert. Trotzdem aufhören?')) return;
       aufraeumen(); ctx.zurueck();
     };
     const ab = ziel.querySelector('[data-a=abschluss]');
@@ -156,12 +186,19 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
   zeige();
 }
 
-function zusammenfassung(ziel, ctx, titel, liste, { nochmal, nochmalAktion }) {
+function zusammenfassung(ziel, ctx, titel, liste, { unterzeile = '', nochmal, nochmalAktion }) {
   setzeTasten(null);
   const gut = liste.filter(x => !x.fehler), schlecht = liste.filter(x => x.fehler);
-  const kachel = x => `<span class="mini typ-${x.item.typ}" title="${e(x.von != null ? STUFEN[x.von].name + ' → ' + STUFEN[x.nach].name : '')}">${e(anzeige(x.item))}</span>`;
+  // Unter jeder Kachel die neue Stufe mit Pfeil — auch auf dem Tablet sichtbar.
+  const kachel = x => {
+    const k = `<span class="mini typ-${x.item.typ}">${e(anzeige(x.item))}</span>`;
+    if (x.von == null) return k;
+    const pfeil = x.nach > x.von ? '<span class="hoch">↑</span>' : x.nach < x.von ? '<span class="runter">↓</span>' : '';
+    return `<span class="mini-box">${k}<small>${pfeil} ${e(STUFEN[x.nach].name)}</small></span>`;
+  };
   ziel.innerHTML = `
     <h1>${e(titel)}</h1>
+    ${unterzeile ? `<p class="leise">${e(unterzeile)}</p>` : ''}
     ${schlecht.length ? `<h2>Mit Fehlern (${schlecht.length})</h2><div class="kacheln">${schlecht.map(kachel).join('')}</div>` : ''}
     ${gut.length ? `<h2>Richtig (${gut.length})</h2><div class="kacheln">${gut.map(kachel).join('')}</div>` : ''}
     <div class="knoepfe" style="margin-top:22px">

@@ -15,14 +15,14 @@ export const SPRACHEN = {
     // Zhuyin ist kein Lernstoff: Kilian kann es lesen. Alle Lesungen werden
     // in Zhuyin angezeigt; Pinyin wird nur als Eingabe angenommen.
     typen: {
-      component: { titel: 'Baustein', fragen: ['bedeutung'] },
-      character: { titel: 'Zeichen',  fragen: ['bedeutung', 'lesung'] },
-      word:      { titel: 'Wort',     fragen: ['bedeutung', 'lesung'] },
+      component: { titel: 'Baustein', mehrzahl: 'Bausteine', fragen: ['bedeutung'] },
+      character: { titel: 'Zeichen',  mehrzahl: 'Zeichen',   fragen: ['bedeutung', 'lesung'] },
+      word:      { titel: 'Wort',     mehrzahl: 'Wörter',    fragen: ['bedeutung', 'lesung'] },
       // Sätze aus den Gesprächen: werden über den Gespräche-Bildschirm gelernt
       // (nicht in den normalen Lektionen), laufen dann im selben SRS mit.
       // Nur Bedeutung, selbst bewertet — eine getippte Übersetzung ließe sich
       // nicht verlässlich prüfen.
-      satz:      { titel: 'Satz',     fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
+      satz:      { titel: 'Satz',     mehrzahl: 'Sätze',     fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
   },
   kurdish: {
@@ -33,8 +33,8 @@ export const SPRACHEN = {
     // Wörter sitzen.
     levelTyp: 'kuwort',
     typen: {
-      alfabe: { titel: 'Buchstabe', fragen: ['lesung'], ohneLevel: true },
-      kuwort: { titel: 'Wort',      fragen: ['bedeutung'] },
+      alfabe: { titel: 'Buchstabe', mehrzahl: 'Buchstaben', fragen: ['lesung'], ohneLevel: true },
+      kuwort: { titel: 'Wort',      mehrzahl: 'Wörter',     fragen: ['bedeutung'] },
     },
   },
 };

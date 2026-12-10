@@ -48,7 +48,7 @@ const rest = (p, opt = {}) => fetch(`${SUPA}/rest/v1/${p}`, {
   ...opt, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json', ...(opt.headers || {}) },
 });
 async function raeumeAuf(uid) {
-  for (const t of ['lernstand', 'lernlevel', 'settings', 'profiles']) await rest(`${t}?user_id=eq.${uid}`, { method: 'DELETE' });
+  for (const t of ['lernstand', 'lernlevel', 'antworten', 'settings', 'profiles']) await rest(`${t}?user_id=eq.${uid}`, { method: 'DELETE' });
 }
 
 function server() {
@@ -163,6 +163,8 @@ try {
   zeilen = await (await rest(`lernstand?user_id=eq.${nutzer.id}&select=item_key,srs`)).json();
   const stufen = zeilen.map(z => z.srs).sort().join(',');
   pruefe(stufen === '1,2,2,2,2', `Stufen nach Wiederholung 1× Fehler → 1, 4× richtig → 2 (${stufen}; falsch war ${falschesItem.trim()})`);
+  const prot = await (await rest(`antworten?user_id=eq.${nutzer.id}&select=richtig`)).json();
+  pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch (${prot.length})`);
 
   console.log('Gespräche');
   await seite.click('[data-a=zurueck]');                 // Zusammenfassung → Überblick

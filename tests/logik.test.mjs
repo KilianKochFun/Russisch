@@ -255,3 +255,95 @@ test('Wiederholungen zählen Fragen: Bedeutung und Lesung einzeln', async () => 
   s.naechste(); s.antwort(true);
   assert.equal(s.offeneFragen, 2);
 });
+
+// ── Statistik für die Widgets ────────────────────────────────────────────────
+
+test('Wochenvorschau: jetzt fällig, heute, morgen; gebrannt zählt nicht', async () => {
+  const { wochenVorschau } = await import('../js/statistik.js');
+  const jetzt = new Date(2026, 11, 10, 10, 0).getTime();
+  const stand = new Map([
+    ['character:休', { srs: 2, started_at: 1, available_at: jetzt - H }],          // 2 Fragen, jetzt fällig
+    ['component:亻', { srs: 3, started_at: 1, available_at: jetzt + 2 * H }],      // heute
+    ['component:一', { srs: 5, started_at: 1, available_at: jetzt + 30 * H }],     // morgen 16 Uhr
+    ['component:木', { srs: 9, started_at: 1, available_at: null }],
+  ]);
+  const v = wochenVorschau(items, stand, jetzt, 7);
+  assert.equal(v.jetztFaellig, 2);
+  assert.deepEqual(v.tage.slice(0, 3).map(t => [t.neu, t.summe]), [[1, 3], [1, 4], [0, 4]]);
+});
+
+test('Verteilung je Typ, Lektionen heute, Sperrgrund, Kachel-Balken', async () => {
+  const { verteilungJeTyp, lektionenHeute, sperrGrund, stufenAnteil } = await import('../js/statistik.js');
+  const jetzt = new Date(2026, 11, 10, 10, 0).getTime();
+  const stand = new Map([
+    ['component:亻', { srs: 5, started_at: jetzt - 2 * H, passed_at: 1 }],
+    ['component:木', { srs: 2, started_at: jetzt - 20 * H }],                       // gestern
+    ['character:一', { srs: 9, started_at: 1, passed_at: 1, burned_at: 1 }],
+  ]);
+  const v = verteilungJeTyp(items, stand, ['component', 'character', 'word']);
+  assert.equal(v.guru.component, 1);
+  assert.equal(v.apprentice.component, 1);
+  assert.equal(v.burned.character, 1);
+  assert.equal(v.apprentice.gesamt + v.guru.gesamt + v.burned.gesamt, 3);
+  assert.equal(lektionenHeute(items, stand, jetzt), 1);
+  assert.deepEqual(sperrGrund(nach('character:休'), stand, 1), { fehlt: ['component:木'] });
+  assert.deepEqual(sperrGrund(nach('character:木'), stand, 1), { level: 2 });
+  assert.equal(sperrGrund(nach('component:一'), stand, 1), null);
+  assert.equal(stufenAnteil({ srs: 2, started_at: 1 }), 0.4);
+  assert.equal(stufenAnteil({ srs: 7, started_at: 1 }), 1);
+  assert.equal(stufenAnteil(undefined), 0);
+});
+
+test('Trefferquote, erledigt, Heatmap aus dem Antwort-Protokoll', async () => {
+  const { tageMap, quote, erledigt, heatmap, tagSchluessel } = await import('../js/statistik.js');
+  const jetzt = new Date(2026, 11, 10, 10, 0).getTime();   // Donnerstag
+  const tag = n => tagSchluessel(new Date(2026, 11, 10 + n, 12).getTime());
+  const tage = tageMap([
+    { tag: tag(0), antworten: 10, richtig: 8 },
+    { tag: tag(-6), antworten: 10, richtig: 10 },     // noch in den 7 Tagen
+    { tag: tag(-7), antworten: 4, richtig: 2 },       // Vorwoche
+    { tag: tag(-15), antworten: 5, richtig: 5 },      // November
+  ]);
+  const q = quote(tage, jetzt);
+  assert.deepEqual(q.jetzt, { antworten: 20, richtig: 18 });
+  assert.equal(q.anteil, 0.9);
+  assert.equal(q.anteilVorher, 0.5);
+  const r = erledigt(tage, jetzt);
+  assert.deepEqual(r, { woche: 18, vorwoche: 2, monat: 20, vormonat: 5, gesamt: 25 });   // 3.12. zählt noch zum Dezember
+  const h = heatmap(tage, new Map([[tag(0), 3]]), jetzt, 26);
+  assert.equal(h.spalten.length, 26);
+  assert.ok(h.spalten.every(s => s.length === 7));
+  const heute = h.spalten.at(-1).find(z => z.schluessel === tag(0));
+  assert.equal(heute.antworten, 10);
+  assert.equal(heute.lektionen, 3);
+  assert.equal(h.spalten.at(-1)[3].schluessel, tag(0));      // Do = 4. Zeile (Mo oben)
+  assert.ok(h.spalten.at(-1)[4].zukunft);
+  assert.equal(h.max, 13);
+});
+
+test('Kürzliche Fehler und Wackelkandidaten', async () => {
+  const { itemMap, kuerzlicheFehler, wackelkandidaten } = await import('../js/statistik.js');
+  const jetzt = Date.UTC(2026, 11, 10, 10);
+  const stand = new Map([
+    ['component:亻', { srs: 3, started_at: 1 }],
+    ['component:木', { srs: 4, started_at: 1 }],
+    ['component:一', { srs: 9, started_at: 1, burned_at: 1 }],
+  ]);
+  const stat = itemMap([
+    { item_key: 'component:亻', richtig: 2, falsch: 3, zuletzt_falsch: new Date(jetzt - 2 * H).toISOString() },
+    { item_key: 'component:木', richtig: 9, falsch: 1, zuletzt_falsch: new Date(jetzt - 30 * H).toISOString() },
+    { item_key: 'component:一', richtig: 1, falsch: 5, zuletzt_falsch: new Date(jetzt - H).toISOString() },
+  ]);
+  assert.deepEqual(kuerzlicheFehler(items, stand, stat, jetzt).map(i => i.key), ['component:一', 'component:亻']);
+  const w = wackelkandidaten(items, stand, stat);
+  assert.deepEqual(w.map(x => x.item.key), ['component:亻']);    // 一 gebrannt, 木 90 %
+  assert.equal(w[0].quote, 0.4);
+});
+
+test('Widget-Liste: unbekannte raus, neue eingeschaltet ans Ende', async () => {
+  const { widgetListe, WIDGETS } = await import('../js/widgets.js');
+  const l = widgetListe([{ id: 'heatmap', an: false }, { id: 'gibtsnicht', an: true }, { id: 'level', an: true }]);
+  assert.deepEqual(l.slice(0, 2), [{ id: 'heatmap', an: false }, { id: 'level', an: true }]);
+  assert.equal(l.length, WIDGETS.length);
+  assert.ok(l.slice(2).every(w => w.an));
+});

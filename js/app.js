@@ -4,9 +4,11 @@ import { escapeHtml as e } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
 import { SPRACHEN, anzeige } from './sprachen.js';
 import { STUFEN } from './srs.js';
-import { lektionen, faellig, fragenZahl, levelFortschritt, neuesLevel, verteilung, vorschau, istFrei } from './freischalten.js';
+import { lektionen, faellig, fragenZahl, neuesLevel, hoechstesLevel } from './freischalten.js';
+import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from './statistik.js';
+import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel } from './widgets.js';
 import * as daten from './daten.js';
-import { starteLektionen, starteWiederholung } from './lernen.js';
+import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
 import { infoHtml } from './info.js';
 import { aufraeumen } from './karte.js';
 import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
@@ -95,7 +97,7 @@ async function zeigeStart() {
       <button data-a="einst">⚙ Einstellungen</button>
     </div>`;
   app.querySelector('[data-a=liste]').onclick = zeigeBestenliste;
-  app.querySelector('[data-a=einst]').onclick = zeigeEinstellungen;
+  app.querySelector('[data-a=einst]').onclick = () => zeigeEinstellungen();
   const box = app.querySelector('#sprachen');
   for (const [lang, s] of Object.entries(SPRACHEN)) {
     const knopf = document.createElement('button');
@@ -104,124 +106,214 @@ async function zeigeStart() {
     knopf.onclick = () => zeigeUeberblick(lang);
     box.append(knopf);
     lade(lang).then(z => {
-      const jetzt = Date.now();
-      knopf.querySelector('[data-z]').textContent =
-        `Level ${z.level} · ${fragenZahl(faellig(z.items, z.stand, jetzt))} Wiederholungen · ${lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length} Lektionen`;
+      const n = zahlen(lang);
+      knopf.querySelector('[data-z]').textContent = `Level ${z.level} · ${n.nWdh} Wiederholungen · ${n.nLekt} Lektionen`;
     }).catch(err => { knopf.querySelector('[data-z]').textContent = err.message; });
   }
 }
 
 // ── Überblick einer Sprache ──────────────────────────────────────────────────
 
+const ansichtLevel = {};   // lang → Level, das das Level-Widget gerade zeigt
+let neuZeichnen = null;    // Timer: Überblick neu zeichnen, sobald etwas fällig wird
+
 async function zeigeUeberblick(lang) {
   aufraeumen();
-  app.innerHTML = '<p class="leise">Lädt …</p>';
+  clearTimeout(neuZeichnen);
+  if (!app.querySelector('.widgets')) app.innerHTML = '<p class="leise">Lädt …</p>';
   let z;
   try { z = await lade(lang); } catch (err) { app.innerHTML = `<p>${e(err.message)}</p><button data-a="z">← Zurück</button>`; app.querySelector('button').onclick = zeigeStart; return; }
   const s = SPRACHEN[lang];
   const jetzt = Date.now();
-  const nLekt = lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length;
-  const nWdh = fragenZahl(faellig(z.items, z.stand, jetzt));   // Fragen, nicht Items
-  const f = levelFortschritt(z.items, z.stand, s.levelTyp, z.level);
-  const v = verteilung(z.items, z.stand);
-  const vs = vorschau(z.items, z.stand, jetzt, 24);
-  const uhr = t => new Date(t).toLocaleTimeString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-
-  // Vorschau als 24 Säulen (eine je Stunde) statt einer langen Liste.
-  const STUNDE = 3600e3;
-  const proStunde = Array(24).fill(0);
-  for (const x of vs) proStunde[Math.min(23, Math.floor((x.zeit - jetzt) / STUNDE))] += x.anzahl;
-  const maxS = Math.max(1, ...proStunde);
-  const in24 = proStunde.reduce((a, b) => a + b, 0);
-  const vorschauHtml = in24 ? `
-    <div class="zeile zwischen leise" style="font-size:.9rem"><span>nächste Stunde: <b>${proStunde[0]}</b></span><span>in 24 h: <b>${in24}</b></span></div>
-    <div class="saeulen">${proStunde.map((n, i) => `<div style="height:${n ? 8 + 92 * n / maxS : 0}%" title="${e(uhr(jetzt + (i + 1) * STUNDE))}: ${n}"></div>`).join('')}</div>
-    <div class="achse"><span>jetzt</span><span>+6 h</span><span>+12 h</span><span>+18 h</span><span>+24 h</span></div>`
-    : '<span class="leise">In den nächsten 24 Stunden kommt nichts dazu.</span>';
-
-  const levelItems = z.items.filter(i => !i.ohneLevel && i.level === z.level);
-  const kachel = i => {
-    const st = z.stand.get(i.key);
-    const frei = istFrei(i, z.stand, z.level);
-    // gesperrt = grau, frei = blass in Typfarbe, gelernt = Typfarbe, gebrannt = dunkel
-    const klasse = st?.burned_at ? 'gebrannt' : st?.started_at ? '' : frei ? 'frei' : 'gesperrt';
-    return `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}"
-      title="${e(st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt')}">${e(anzeige(i))}</button>`;
-  };
-  const gruppe = (typ, titel) => {
-    const l = levelItems.filter(i => i.typ === typ);
-    return l.length ? `<h2>${e(titel)} (${l.length})</h2><div class="kacheln">${l.map(kachel).join('')}</div>` : '';
-  };
+  const { offen, rest, nLekt, nWdh } = zahlen(lang);
+  const max = hoechstesLevel(z.items);
+  if (!ansichtLevel[lang] || ansichtLevel[lang] > max) ansichtLevel[lang] = z.level;
+  const d = { lang, s, items: z.items, stand: z.stand, level: z.level, jetzt, stat: z.stat || null, ansichtLevel: ansichtLevel[lang] };
+  const liste = widgetListe(daten.einstellung().widgets).filter(w => w.an);
+  const limitText = Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>` : '';
 
   app.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button><span class="leise">${e(s.name)}</span></div>
     <h1>Level ${z.level}</h1>
-    <div class="kachel" style="margin-bottom:12px">
-      <div class="zeile zwischen"><span>${e(s.typen[s.levelTyp].titel)} auf Guru</span><span>${f.bestanden} / ${f.noetig} nötig (von ${f.gesamt})</span></div>
-      <div class="balken" style="margin-top:8px"><div style="width:${f.noetig ? Math.min(100, 100 * f.bestanden / f.noetig) : 100}%"></div></div>
+    <div class="widgets" data-lang="${e(lang)}">
+      <section class="kachel widget breit lernen">
+        <div class="zahlen">
+          <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${limitText}</button>
+          <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
+        </div>
+        ${hatGespraeche(z.items) ? '<button class="breit-knopf" data-a="gespraeche">💬 Gespräche nach Bereichen</button>' : ''}
+      </section>
+      ${liste.map(w => widgetHtml(w.id, d)).join('')}
     </div>
-    <div class="zahlen">
-      <button class="zahl lektion kachel" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen</button>
-      <button class="zahl wdh kachel" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
-    </div>
-    ${hatGespraeche(z.items) ? '<div class="knoepfe"><button data-a="gespraeche">💬 Gespräche nach Bereichen</button></div>' : ''}
-    <h2>Nächste 24 Stunden</h2>
-    <div class="kachel">${vorschauHtml}</div>
-    <h2>Stand</h2>
-    <div class="gruppen">
-      ${['apprentice', 'guru', 'master', 'enlightened', 'burned'].map(g => `<div style="background:var(--${g})"><b>${v[g]}</b>${g[0].toUpperCase() + g.slice(1)}</div>`).join('')}
-    </div>
-    ${Object.entries(s.typen).filter(([, t]) => !t.ohneLevel).map(([typ, t]) => gruppe(typ, t.titel)).join('')}
-    <div id="detail"></div>`;
+    <div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button></div>`;
 
-  app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
   const ctx = {
     lang, items: z.items, stand: z.stand, get level() { return z.level; },
     zurueck: () => zeigeUeberblick(lang),
     nachSpeichern: () => pruefeLevel(lang),
+    lektionenRest: () => zahlen(lang).rest,
   };
+  const box = app.querySelector('.widgets');
+  const ersetze = id => { const el = box.querySelector(`[data-w="${id}"]`); if (el) el.outerHTML = widgetHtml(id, d); };
+  app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
   app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx);
   app.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(app, ctx);
   app.querySelector('[data-a=gespraeche]')?.addEventListener('click', () => zeigeGespraeche(app, ctx));
-  app.querySelectorAll('[data-key]').forEach(k => k.onclick = () => {
-    const i = z.items.find(x => x.key === k.dataset.key);
-    const st = z.stand.get(i.key);
-    const gelernt = !!st?.started_at;
-    const naechste = st?.burned_at ? 'gebrannt, kommt nicht mehr' : st?.available_at ? `nächste Wiederholung ${uhr(st.available_at)}`
-      : istFrei(i, z.stand, z.level) ? 'kommt in den Lektionen' : 'noch gesperrt';
-    app.querySelector('#detail').innerHTML = `
-      <div class="kachel detail typ-${i.typ}">
-        <div class="zeile zwischen">
-          <span class="detail-zeichen">${e(anzeige(i))}</span>
-          <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
-        </div>
-        <div class="leise" style="margin:4px 0 12px">${e(naechste)}</div>
-        <div class="info" style="margin:0;padding-top:10px">${infoHtml(i, z.items)}</div>
-      </div>`;
-    app.querySelector('#detail').scrollIntoView({ behavior: 'smooth' });
+  app.querySelector('[data-a=anpassen]').onclick = () => zeigeEinstellungen({ zurueck: () => zeigeUeberblick(lang), springe: 'widgets' });
+  box.addEventListener('click', ev => {
+    const k = ev.target.closest('[data-key]');
+    if (k) return zeigeDetail(lang, k.dataset.key);
+    const a = ev.target.closest('[data-w-a]');
+    if (!a) return;
+    const was = a.dataset.wA;
+    if (was === 'level-' || was === 'level+') {
+      ansichtLevel[lang] = Math.max(1, Math.min(max, ansichtLevel[lang] + (was === 'level+' ? 1 : -1)));
+      d.ansichtLevel = ansichtLevel[lang];
+      ersetze('level');
+    } else if (was === 'tag') {
+      box.querySelector('#tagInfo').textContent = a.title;
+    } else if (was === 'ueben-fehler' && z.stat?.items) {
+      starteUeben(app, ctx, kuerzlicheFehler(z.items, z.stand, z.stat.items, Date.now()), 'Fehler üben');
+    } else if (was === 'ueben-wackel' && z.stat?.items) {
+      starteUeben(app, ctx, wackelkandidaten(z.items, z.stand, z.stat.items).map(x => x.item), 'Wackelkandidaten');
+    }
   });
+
+  // Statistik nachladen (erst die Warteschlange abschicken, damit die eben
+  // gemachte Runde schon mitzählt). Bis dahin stehen die alten Zahlen da.
+  if (liste.some(w => BRAUCHT_STATISTIK.has(w.id))) {
+    daten.abschicken().catch(() => {})
+      .then(() => daten.ladeStatistik(lang))
+      .then(st => { z.stat = st; }, () => { if (!z.stat) z.stat = 'fehler'; })
+      .then(() => {
+        if (!box.isConnected) return;
+        d.stat = z.stat;
+        for (const w of liste) if (BRAUCHT_STATISTIK.has(w.id)) ersetze(w.id);
+      });
+  }
+
+  // Wird während der Überblick offen ist etwas fällig, Zahlen neu zeichnen.
+  const naechster = Math.min(...[...z.stand.values()].filter(x => x.srs >= 1 && x.srs <= 8 && x.available_at > jetzt).map(x => x.available_at));
+  if (Number.isFinite(naechster)) {
+    neuZeichnen = setTimeout(() => {
+      if (box.isConnected && !document.querySelector('.overlay')) zeigeUeberblick(lang);
+    }, Math.min(naechster - jetzt + 1000, 3600e3));
+  }
 }
+
+// Lektionen (mit Tageslimit) und Wiederholungen (Fragen) einer Sprache.
+function zahlen(lang) {
+  const z = zustand[lang], s = SPRACHEN[lang], jetzt = Date.now();
+  const limit = daten.einstellung().tageslimit;
+  const offen = lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length;
+  const rest = limit > 0 ? Math.max(0, limit - lektionenHeute(z.items, z.stand, jetzt)) : Infinity;
+  return { offen, rest, nLekt: Math.min(offen, rest), nWdh: fragenZahl(faellig(z.items, z.stand, jetzt)) };
+}
+
+// Details zu einem Item als Fenster über dem Überblick.
+function zeigeDetail(lang, key) {
+  const z = zustand[lang];
+  const i = z.items.find(x => x.key === key);
+  if (!i) return;
+  const st = z.stand.get(i.key);
+  const gelernt = !!st?.started_at;
+  const uhr = t => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let status, fehlt = '';
+  if (st?.burned_at) status = 'Gebrannt, kommt nicht mehr.';
+  else if (st?.available_at) status = st.available_at <= Date.now() ? 'Jetzt fällig.' : `Nächste Wiederholung: ${uhr(st.available_at)}.`;
+  else {
+    const g = sperrGrund(i, z.stand, z.level);
+    if (!g) status = 'Kommt in den Lektionen.';
+    else if (g.level) status = `Gesperrt: kommt mit Level ${g.level}.`;
+    else {
+      status = 'Gesperrt: Diese müssen erst einmal auf Guru:';
+      const nachKey = new Map(z.items.map(x => [x.key, x]));
+      fehlt = `<div class="kacheln" style="margin:8px 0 4px">${g.fehlt.map(k => nachKey.get(k)).filter(Boolean)
+        .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
+    }
+  }
+  document.querySelector('.overlay')?.remove();
+  const o = document.createElement('div');
+  o.className = 'overlay';
+  o.innerHTML = `
+    <div class="kachel blatt detail typ-${e(i.typ)}" role="dialog" aria-modal="true">
+      <div class="zeile zwischen">
+        <span class="zeile" style="gap:12px"><span class="detail-zeichen">${e(anzeige(i))}</span><span class="leise">${e(SPRACHEN[lang].typen[i.typ].titel)}</span></span>
+        <span class="zeile">
+          <span class="plakette" style="background:var(--${gelernt ? STUFEN[st.srs].gruppe : 'burned'})">${e(gelernt ? STUFEN[st.srs].name : 'nicht gelernt')}</span>
+          <button class="klein rund" data-a="zu" aria-label="Schließen">✕</button>
+        </span>
+      </div>
+      <div class="leise" style="margin:6px 0 4px">${e(status)}</div>${fehlt}
+      <div class="info" style="margin-top:10px">${infoHtml(i, z.items)}</div>
+    </div>`;
+  const zu = () => { o.remove(); removeEventListener('keydown', taste); };
+  const taste = ev => { if (ev.key === 'Escape') zu(); };
+  addEventListener('keydown', taste);
+  o.addEventListener('click', ev => {
+    if (ev.target === o || ev.target.closest('[data-a=zu]')) return zu();
+    const k = ev.target.closest('[data-key]');
+    if (k) { zu(); zeigeDetail(lang, k.dataset.key); }
+  });
+  document.body.append(o);
+  o.querySelector('[data-a=zu]').focus();
+}
+
+// Kommt man zurück in die App (anderes Gerät hat gelernt, Zeit ist vergangen),
+// Stand neu holen — aber nur auf Sprachwahl und Überblick, nie mitten in einer Runde.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !daten.aktuellerNutzer()) return;
+  if (!app.querySelector('.widgets, #sprachen')) return;
+  await daten.abschicken().catch(() => {});
+  for (const lang of Object.keys(zustand)) {
+    try {
+      zustand[lang].stand = await daten.ladeStand(lang);
+      zustand[lang].level = Math.max(zustand[lang].level, await daten.ladeLevel(lang));
+    } catch {}
+  }
+  const box = app.querySelector('.widgets');
+  if (box) zeigeUeberblick(box.dataset.lang);
+  else if (app.querySelector('#sprachen')) zeigeStart();
+});
 
 // ── Einstellungen ────────────────────────────────────────────────────────────
 
-async function zeigeEinstellungen() {
+// opt: { zurueck (Standard: Sprachwahl), springe: 'widgets' }
+async function zeigeEinstellungen(opt = {}) {
   aufraeumen();
+  const zurueck = opt.zurueck || zeigeStart;
   const ein = daten.einstellung();
   const name = await daten.eigenerName().catch(() => '');
-  const pedalZeile = (k, nr, titel) => `
-    <div class="pedal-zeile"><span class="leise">Pedal ${nr}</span><span>${e(titel)}</span>
+  const widgets = widgetListe(ein.widgets);
+  const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
+  const pedalZeile = (k, nr, text) => `
+    <div class="pedal-zeile"><span class="leise">Pedal ${nr}</span><span>${e(text)}</span>
       <button class="taste-knopf" data-pedal="${k}" title="Antippen, dann das Pedal drücken">${e(ein.pedal[k].toUpperCase())}</button></div>`;
   app.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
+    <div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
     <h1>Einstellungen</h1>
     <div class="kachel" style="display:grid;gap:14px">
       <label>Eingabe auf den Karten
         <select name="modus"><option value="tippen">Tippen</option><option value="pedal">Pedal (selbst bewerten)</option></select></label>
       <label>Neue Items pro Lektion
         <input type="number" name="paket" min="1" max="20" value="${ein.paket}"></label>
+      <label>Höchstens neue Lektionen pro Tag (0 = kein Limit)
+        <input type="number" name="tageslimit" min="0" max="500" value="${ein.tageslimit || 0}"></label>
       <label>Reihenfolge der Wiederholungen
         <select name="reihenfolge"><option value="gemischt">gemischt</option><option value="niedrig-zuerst">niedrige Level zuerst</option></select></label>
       <label class="zeile"><input type="checkbox" name="audioAuto" ${ein.audioAuto ? 'checked' : ''}> Aussprache automatisch abspielen</label>
+    </div>
+    <h2 id="widgets">Überblick</h2>
+    <div class="kachel" style="display:grid;gap:6px">
+      ${widgets.map((w, n) => `
+        <div class="widget-zeile">
+          <label class="zeile"><input type="checkbox" data-w-an="${w.id}" ${w.an ? 'checked' : ''}> ${e(titel[w.id])}</label>
+          <span class="zeile" style="gap:6px">
+            <button class="klein" data-w-hoch="${n}" ${n === 0 ? 'disabled' : ''} aria-label="nach oben">↑</button>
+            <button class="klein" data-w-runter="${n}" ${n === widgets.length - 1 ? 'disabled' : ''} aria-label="nach unten">↓</button>
+          </span>
+        </div>`).join('')}
+      <div class="leise klein-text">„Lernen“ (Lektionen, Wiederholungen, Gespräche) steht immer oben. Gilt auf allen Geräten.</div>
     </div>
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
@@ -234,12 +326,20 @@ async function zeigeEinstellungen() {
     <div class="kachel zeile"><input type="text" name="name" maxlength="24" placeholder="Anzeigename" value="${e(name)}" style="flex:1">
       <button data-a="name">Speichern</button></div>
     <div class="knoepfe" style="margin-top:22px"><button data-a="logout">Abmelden</button></div>`;
+  const neu = () => zeigeEinstellungen({ ...opt, springe: null });
   app.querySelector('[name=modus]').value = ein.modus;
   app.querySelector('[name=reihenfolge]').value = ein.reihenfolge;
-  app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+  app.querySelector('[data-a=zurueck]').onclick = zurueck;
   for (const n of ['modus', 'reihenfolge']) app.querySelector(`[name=${n}]`).onchange = ev => daten.speichereEinstellungen({ [n]: ev.target.value });
   app.querySelector('[name=paket]').onchange = ev => daten.speichereEinstellungen({ paket: Math.max(1, Math.min(20, Number(ev.target.value) || 5)) });
+  app.querySelector('[name=tageslimit]').onchange = ev => daten.speichereEinstellungen({ tageslimit: Math.max(0, Math.min(500, Math.floor(Number(ev.target.value)) || 0)) });
   app.querySelector('[name=audioAuto]').onchange = ev => daten.speichereEinstellungen({ audioAuto: ev.target.checked });
+  const speichereWidgets = l => { daten.speichereEinstellungen({ widgets: l }); neu(); };
+  app.querySelectorAll('[data-w-an]').forEach(k => k.onchange = () =>
+    speichereWidgets(widgets.map(w => w.id === k.dataset.wAn ? { ...w, an: k.checked } : w)));
+  const tausche = (a, b) => { const l = [...widgets]; [l[a], l[b]] = [l[b], l[a]]; speichereWidgets(l); };
+  app.querySelectorAll('[data-w-hoch]').forEach(k => k.onclick = () => tausche(+k.dataset.wHoch, +k.dataset.wHoch - 1));
+  app.querySelectorAll('[data-w-runter]').forEach(k => k.onclick = () => tausche(+k.dataset.wRunter, +k.dataset.wRunter + 1));
   app.querySelector('[data-a=name]').onclick = async () => {
     try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(err.message); }
   };
@@ -254,10 +354,11 @@ async function zeigeEinstellungen() {
       removeEventListener('keydown', fang, true);
       const taste = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
       daten.speichereEinstellungen({ pedal: { ...daten.einstellung().pedal, [k.dataset.pedal]: taste } });
-      zeigeEinstellungen();
+      neu();
     };
     addEventListener('keydown', fang, true);
   });
+  if (opt.springe) app.querySelector('#' + opt.springe)?.scrollIntoView();
 }
 
 // ── Bestenliste ──────────────────────────────────────────────────────────────

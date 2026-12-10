@@ -41,6 +41,23 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
   (richtig, anhören/doch richtig, falsch). Pedale gibt es NUR auf den Karten
   und in der Lektion; alles andere ist Touch.
 
+## Überblick (Widgets)
+
+Nach dem WaniKani-Dashboard, anpassbar unter Einstellungen → Überblick
+(`widgets: [{ id, an }]` in `settings.data.app2`, auf allen Geräten gleich;
+„Lernen“ steht immer oben). `js/widgets.js` zeichnet, `js/statistik.js`
+rechnet (rein, getestet).
+- Ohne Protokoll: Level-Fortschritt je Typ mit Levelwahl, nächste 24 h,
+  Wochenvorschau, Verteilung je Typ, kürzlich gelernt/gebrannt.
+- Aus dem Antwort-Protokoll (`antworten`): Trefferquote 7 Tage, erledigt
+  (7 Tage/Monat/gesamt = richtig beantwortete Fragen), Lerntage-Heatmap,
+  kürzliche Fehler (24 h) und Wackelkandidaten (< 75 %, ≥ 4 Antworten) — beide
+  mit „Nachüben“ ohne Einfluss aufs SRS.
+- Tageslimit für neue Lektionen (`tageslimit`, 0 = aus); gilt nicht für Sätze.
+- Item-Details als Fenster; gesperrte Items nennen, was fehlt.
+- Der Überblick zeichnet sich neu, sobald etwas fällig wird, und holt beim
+  Zurückkehren in die App den Stand neu (nie mitten in einer Runde).
+
 ## Gespräche nach Bereichen
 
 Kilians Plan: bis April/Mai 2027 in Taiwan ganz einfach reden können,
@@ -72,6 +89,8 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 | `js/lernen.js` | Lektionen und Wiederholungen |
 | `js/app.js` | Login, Sprachwahl, Überblick, Einstellungen, Bestenliste |
 | `js/gespraeche.js` | Gespräche nach Bereichen |
+| `js/widgets.js` | Widgets des Überblicks |
+| `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
@@ -86,6 +105,11 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
   ew/jin/mêr/roj doppelt vorkommen).
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.
+- `antworten` — eine Zeile je beantworteter Frage einer Wiederholung (id von
+  der App, damit Offline-Wiederholungen nicht doppelt zählen; „Doch richtig“
+  überschreibt dieselbe Zeile). Auswertung über `antwort_tage(lang, tz)` und
+  `antwort_items(lang)` (security invoker, RLS). Migration
+  `20261210180000_antworten.sql`.
 - `settings.data.app2` — Einstellungen. `profiles` — Anzeigename.
 - `rangliste()` — Bestenliste, security definer, nur Summen.
 - `ping()` — schreibt einen Zeitstempel; hält das Projekt wach
