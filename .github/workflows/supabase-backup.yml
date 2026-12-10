@@ -1,0 +1,65 @@
+name: Supabase Backup
+# Wöchentlicher pg_dump in ein PRIVATES Backup-Repo (wie bei valentinsticker.de).
+# Der Dump enthält die privaten Lerninhalte — das Backup-Repo darf nie
+# öffentlich sein.
+#
+# Einmal einrichten (Repo → Settings → Secrets and variables → Actions):
+#   Secret   SUPABASE_DB_PASSWORD  Datenbank-Passwort des Supabase-Projekts
+#   Secret   BACKUP_REPO_PAT       fine-grained Token mit „Contents: Read and write“ nur aufs Backup-Repo
+#   Variable BACKUP_REPO           z. B. KilianKochFun/lernen-backups
+#   Variable SUPABASE_PROJECT_REF  Subdomain aus der Supabase-URL
+# Fehlt etwas davon, überspringt der Lauf das Backup, statt rot zu werden.
+
+on:
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    env:
+      HAT_ALLES: ${{ secrets.SUPABASE_DB_PASSWORD != '' && secrets.BACKUP_REPO_PAT != '' && vars.BACKUP_REPO != '' && vars.SUPABASE_PROJECT_REF != '' }}
+    steps:
+      - name: Einrichtung prüfen
+        if: env.HAT_ALLES != 'true'
+        run: echo "::warning::Backup übersprungen — Secrets/Variablen fehlen (siehe Kopf dieser Datei)."
+
+      - name: Checkout Backup-Repo
+        if: env.HAT_ALLES == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.BACKUP_REPO }}
+          token: ${{ secrets.BACKUP_REPO_PAT }}
+
+      - name: Postgres-Client 17 installieren
+        if: env.HAT_ALLES == 'true'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump erstellen
+        if: env.HAT_ALLES == 'true'
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PGSSLMODE: require
+        run: |
+          pg_dump -h aws-0-eu-central-1.pooler.supabase.com -p 5432 \
+            -U "postgres.${PROJECT_REF}" -d postgres -Fc --no-owner --no-privileges \
+            -f "backup-$(date -u +%Y-%m-%d).dump"
+
+      - name: Commit + Push
+        if: env.HAT_ALLES == 'true'
+        run: |
+          git config user.name  "lernen-backup-bot"
+          git config user.email "backup@lernen.local"
+          git add backup-*.dump
+          git diff --cached --quiet && { echo "Nichts zu committen"; exit 0; }
+          git commit -m "Backup $(date -u +%Y-%m-%d)"
+          git push

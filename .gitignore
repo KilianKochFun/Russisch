@@ -9,3 +9,4 @@ __pycache__/
 supabase/.temp/
 content-private/
 tests/bilder/
+.claude/

@@ -1,0 +1,195 @@
+// Eine Lernkarte: zeigt eine Frage (Bedeutung oder Lesung) zu einem Item und
+// nimmt die Antwort entgegen — getippt oder per Pedal selbst bewertet.
+//
+// Der Knopf oben rechts wechselt zwischen den Modi, ohne dass die Frage
+// verbraucht wird. Tastatur: Im Tippmodus Enter = abschicken/weiter. Im
+// Pedalmodus die drei belegten Tasten (richtig, anhören, falsch); vorn deckt
+// jede davon auf.
+
+import { escapeHtml as e } from './html.js';
+import { SPRACHEN, FRAGE_TITEL, anzeige } from './sprachen.js';
+import { pruefe, erwartet } from './pruefen.js';
+import { silben, zhuyinText } from './zhuyin.js';
+import { infoHtml, audioText } from './info.js';
+import { spiele, stopp } from './audio.js';
+import { einstellung } from './daten.js';
+
+let tastenHandler = null;
+addEventListener('keydown', ev => { if (tastenHandler) tastenHandler(ev); });
+export function tastenAus() { tastenHandler = null; }
+
+const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
+
+function vorderseite(item, lang, frage, kopfRechts) {
+  const typTitel = SPRACHEN[lang].typen[item.typ].titel;
+  const text = anzeige(item);
+  const klasse = /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';
+  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : item.typ === 'zhuyin' ? 'Laut' : FRAGE_TITEL[frage];
+  return `
+    <div class="vorn">
+      <span class="typ">${e(typTitel)}</span>
+      <div style="position:absolute;right:10px;top:8px">${kopfRechts}</div>
+      <div class="zeichen ${klasse}">${e(text)}</div>
+    </div>
+    <div class="frage ${frage}">${e(frageTitel)}?</div>`;
+}
+
+// opt: { item, frage, lang, alle, modus, oben (HTML über der Karte),
+//        onAntwort(richtig) → { fertig? }, onDochRichtig(), onWeiter(), onModus(neu) }
+export function zeigeKarte(ziel, opt) {
+  const { item, frage, lang, alle } = opt;
+  const ein = einstellung();
+  const modus = opt.modus;
+  const modusKnopf = `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
+  const ton = audioText(item, lang);
+  const sprich = () => ton && spiele(ton, SPRACHEN[lang].audio);
+  let beantwortet = false;
+
+  const loesungHtml = () => `
+    <div class="loesung">${e(erwartet(item, frage))}</div>
+    <div class="info">${infoHtml(item, alle)}</div>`;
+
+  ziel.innerHTML = `
+    ${opt.oben || ''}
+    <div class="karte typ-${item.typ}">
+      ${vorderseite(item, lang, frage, modusKnopf)}
+      <div class="antwort" id="antwort"></div>
+    </div>`;
+  const feld = ziel.querySelector('#antwort');
+  const modusKnopfEl = ziel.querySelector('[data-a=modus]');
+  modusKnopfEl.onclick = () => { if (!beantwortet) opt.onModus(modus === 'tippen' ? 'pedal' : 'tippen'); };
+  // Nach der Antwort ist die Frage verbraucht — Umschalten erst wieder auf der nächsten Karte.
+  const antworten = richtig => { beantwortet = true; modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
+
+  if (modus === 'tippen') tippmodus(); else pedalmodus();
+
+  // ── Tippen ────────────────────────────────────────────────────────────────
+  function tippmodus() {
+    feld.innerHTML = `
+      <input type="text" id="eingabe" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             placeholder="${frage === 'bedeutung' ? 'Bedeutung …' : istMandarinLesung(item, frage) ? 'Pinyin mit Tonzahl, z. B. ni3' : 'Lesung …'}">
+      <div class="vorschau-zy" id="vorschau"></div>
+      <div class="hinweis" id="hinweis"></div>
+      <div id="danach"></div>
+      <div class="knoepfe" id="knoepfe"><button class="haupt" data-a="los">Prüfen ↵</button></div>`;
+    const eingabe = feld.querySelector('#eingabe');
+    const hinweis = feld.querySelector('#hinweis');
+    const vorschau = feld.querySelector('#vorschau');
+    setTimeout(() => eingabe.focus(), 30);
+
+    eingabe.oninput = () => {
+      hinweis.textContent = '';
+      if (istMandarinLesung(item, frage)) {
+        const s = silben(eingabe.value);
+        vorschau.textContent = s && !/[ㄅ-ㄩ]/.test(eingabe.value) ? zhuyinText(s) : '';
+      }
+    };
+
+    const abschicken = () => {
+      if (beantwortet) return opt.onWeiter();
+      const r = pruefe(item, frage, eingabe.value);
+      if (r.ergebnis === 'leer' || r.ergebnis === 'warnung') {
+        hinweis.textContent = r.hinweis || '';
+        feld.classList.remove('wackeln'); void feld.offsetWidth; feld.classList.add('wackeln');
+        eingabe.focus();
+        return;
+      }
+      const richtig = r.ergebnis === 'richtig';
+      eingabe.readOnly = true;
+      feld.classList.add(richtig ? 'richtig' : 'falsch');
+      hinweis.textContent = r.hinweis || '';
+      antworten(richtig);
+      if (frage === 'lesung' && ein.audioAuto) sprich();
+      const danach = feld.querySelector('#danach');
+      if (!richtig) danach.innerHTML = loesungHtml();
+      feld.querySelector('#knoepfe').innerHTML = `
+        ${richtig ? '<button data-a="info">Info</button>' : '<button data-a="doch" title="Tippfehler o. Ä.: doch als richtig zählen">Doch richtig</button>'}
+        ${ton ? '<button data-a="hoeren">🔊</button>' : ''}
+        <button class="haupt" data-a="los">Weiter ↵</button>`;
+      verdrahte();
+    };
+
+    function verdrahte() {
+      feld.querySelectorAll('[data-a]').forEach(k => {
+        k.onclick = () => {
+          const a = k.dataset.a;
+          if (a === 'los') abschicken();
+          else if (a === 'hoeren') sprich();
+          else if (a === 'info') { feld.querySelector('#danach').innerHTML = loesungHtml(); k.remove(); }
+          else if (a === 'doch') {
+            opt.onDochRichtig();
+            feld.classList.remove('falsch'); feld.classList.add('richtig');
+            k.remove();
+          }
+        };
+      });
+    }
+    verdrahte();
+
+    tastenHandler = ev => {
+      if (ev.key === 'Enter') { ev.preventDefault(); abschicken(); }
+    };
+  }
+
+  // ── Pedal ─────────────────────────────────────────────────────────────────
+  function pedalmodus() {
+    const p = ein.pedal;
+    const taste = k => `<span class="taste">${e(p[k].toUpperCase())}</span>`;
+    feld.innerHTML = `
+      <div class="knoepfe"><button class="haupt" data-a="auf">Aufdecken ${taste('richtig')}</button></div>`;
+    let aufgedeckt = false;
+    let wartetNachFalsch = false;
+
+    const aufdecken = () => {
+      aufgedeckt = true;
+      if (frage === 'lesung' && ein.audioAuto) sprich();
+      feld.innerHTML = `${loesungHtml()}
+        <div class="knoepfe">
+          <button class="ok" data-a="ja">Richtig ${taste('richtig')}</button>
+          ${ton ? `<button data-a="hoeren">Anhören ${taste('anhoeren')}</button>` : ''}
+          <button class="nein" data-a="nein">Falsch ${taste('falsch')}</button>
+        </div>`;
+      verdrahte();
+    };
+    const bewerte = richtig => {
+      if (beantwortet) return;
+      antworten(richtig);
+      if (richtig) return opt.onWeiter();
+      // Falsch: kurz stehen lassen, damit ein Fehlgriff korrigierbar ist.
+      wartetNachFalsch = true;
+      feld.querySelector('.knoepfe').innerHTML = `
+        <button data-a="doch">Doch richtig ${taste('anhoeren')}</button>
+        <button class="haupt" data-a="weiter">Weiter ${taste('richtig')}</button>`;
+      verdrahte();
+    };
+    const doch = () => { opt.onDochRichtig(); opt.onWeiter(); };
+
+    function verdrahte() {
+      feld.querySelectorAll('[data-a]').forEach(k => {
+        k.onclick = () => ({
+          auf: aufdecken, ja: () => bewerte(true), nein: () => bewerte(false),
+          hoeren: sprich, doch, weiter: () => opt.onWeiter(),
+        })[k.dataset.a]();
+      });
+    }
+    verdrahte();
+
+    tastenHandler = ev => {
+      const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+      const welche = Object.keys(p).find(n => p[n] === k);
+      const enter = ev.key === 'Enter' || ev.key === ' ';
+      if (!welche && !enter) return;
+      ev.preventDefault();
+      if (wartetNachFalsch) {
+        if (welche === 'anhoeren') doch(); else opt.onWeiter();
+        return;
+      }
+      if (!aufgedeckt) { if (welche === 'anhoeren') return; aufdecken(); return; }
+      if (welche === 'richtig' || enter) bewerte(true);
+      else if (welche === 'falsch') bewerte(false);
+      else if (welche === 'anhoeren') sprich();
+    };
+  }
+}
+
+export function aufraeumen() { tastenHandler = null; stopp(); }

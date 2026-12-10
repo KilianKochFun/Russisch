@@ -1,0 +1,214 @@
+// Alles, was mit Supabase redet: Inhalte, Lernstand, Level, Einstellungen.
+//
+// Lernstand wird sofort lokal gespeichert und in einer Warteschlange
+// (localStorage) an Supabase geschickt. Ohne Netz bleibt sie liegen und geht
+// beim nächsten Mal raus. Zeitstempel sind in der App Millisekunden, in der
+// Datenbank timestamptz.
+
+import { supabase } from './supabase.js';
+import { baueItems } from './sprachen.js';
+
+let nutzer = null;                       // { id, email }
+export function setzeNutzer(u) { nutzer = u; }
+export function aktuellerNutzer() { return nutzer; }
+
+const ls = {
+  lies(k, sonst) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : sonst; } catch { return sonst; } },
+  schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+const ms = t => (t == null ? null : Date.parse(t));
+const iso = t => (t == null ? null : new Date(t).toISOString());
+
+// ── Inhalte ──────────────────────────────────────────────────────────────────
+
+const itemCache = {};
+
+export async function ladeItems(lang) {
+  if (itemCache[lang]) return itemCache[lang];
+  let zeilen = [];
+  try {
+    for (let von = 0; ; von += 1000) {
+      const { data, error } = await supabase.from('vocab_items')
+        .select('item_type, level, position, data')
+        .eq('language', lang)
+        .order('level').order('item_type').order('position')
+        .range(von, von + 999);
+      if (error) throw error;
+      zeilen.push(...data);
+      if (data.length < 1000) break;
+    }
+    ls.schreib('items:' + lang, zeilen);
+  } catch (e) {
+    zeilen = ls.lies('items:' + lang, null);
+    if (!zeilen) throw new Error('Inhalte nicht geladen: ' + (e.message || e));
+  }
+  return (itemCache[lang] = baueItems(lang, zeilen));
+}
+
+// ── Lernstand ────────────────────────────────────────────────────────────────
+
+const standSchluessel = lang => `stand:${nutzer.id}:${lang}`;
+
+function ausZeile(z) {
+  return {
+    srs: z.srs,
+    started_at: ms(z.started_at), passed_at: ms(z.passed_at),
+    burned_at: ms(z.burned_at), available_at: ms(z.available_at),
+  };
+}
+
+export async function ladeStand(lang) {
+  let stand;
+  try {
+    const zeilen = [];
+    for (let von = 0; ; von += 1000) {
+      const { data, error } = await supabase.from('lernstand')
+        .select('item_key, srs, started_at, passed_at, burned_at, available_at')
+        .eq('lang', lang).eq('user_id', nutzer.id)
+        .range(von, von + 999);
+      if (error) throw error;
+      zeilen.push(...data);
+      if (data.length < 1000) break;
+    }
+    stand = new Map(zeilen.map(z => [z.item_key, ausZeile(z)]));
+  } catch (e) {
+    const lokal = ls.lies(standSchluessel(lang), null);
+    if (!lokal) throw new Error('Lernstand nicht geladen: ' + (e.message || e));
+    stand = new Map(lokal);
+  }
+  // Was noch in der Warteschlange steht, ist neuer als der Server.
+  for (const w of ls.lies('warteschlange', [])) {
+    if (w.tabelle === 'lernstand' && w.zeile.lang === lang && w.zeile.user_id === nutzer.id) {
+      stand.set(w.zeile.item_key, ausZeile(w.zeile));
+    }
+  }
+  ls.schreib(standSchluessel(lang), [...stand]);
+  return stand;
+}
+
+export function speichereZustand(lang, stand, key, zustand) {
+  stand.set(key, zustand);
+  ls.schreib(standSchluessel(lang), [...stand]);
+  einreihen('lernstand', {
+    user_id: nutzer.id, lang, item_key: key, srs: zustand.srs,
+    started_at: iso(zustand.started_at), passed_at: iso(zustand.passed_at),
+    burned_at: iso(zustand.burned_at), available_at: iso(zustand.available_at),
+    updated_at: new Date().toISOString(),
+  });
+}
+
+// ── Level ────────────────────────────────────────────────────────────────────
+
+export async function ladeLevel(lang) {
+  const lokal = ls.lies(`level:${nutzer.id}:${lang}`, 1);
+  try {
+    const { data, error } = await supabase.from('lernlevel').select('level')
+      .eq('user_id', nutzer.id).eq('lang', lang).maybeSingle();
+    if (error) throw error;
+    return Math.max(data?.level ?? 1, lokal);
+  } catch { return lokal; }
+}
+
+export function speichereLevel(lang, level) {
+  ls.schreib(`level:${nutzer.id}:${lang}`, level);
+  einreihen('lernlevel', { user_id: nutzer.id, lang, level, updated_at: new Date().toISOString() });
+}
+
+// ── Einstellungen ────────────────────────────────────────────────────────────
+
+export const STANDARD = {
+  modus: 'tippen',                                   // 'tippen' | 'pedal'
+  pedal: { richtig: 'a', anhoeren: 'b', falsch: 'c' },
+  paket: 5,                                          // Lektionen pro Paket
+  reihenfolge: 'gemischt',                           // | 'niedrig-zuerst'
+  audioAuto: true,
+};
+
+let einstellungen = null;
+
+export async function ladeEinstellungen() {
+  const lokal = ls.lies('einstellungen:' + nutzer.id, null);
+  try {
+    const { data } = await supabase.from('settings').select('data').eq('user_id', nutzer.id).maybeSingle();
+    einstellungen = { ...STANDARD, ...(data?.data?.app2 || lokal || {}) };
+  } catch { einstellungen = { ...STANDARD, ...(lokal || {}) }; }
+  return einstellungen;
+}
+
+export function einstellung() { return einstellungen || STANDARD; }
+
+export async function speichereEinstellungen(neu) {
+  einstellungen = { ...einstellung(), ...neu };
+  ls.schreib('einstellungen:' + nutzer.id, einstellungen);
+  try {
+    // settings.data enthält noch Felder der alten App; nur app2 ersetzen.
+    const { data } = await supabase.from('settings').select('data').eq('user_id', nutzer.id).maybeSingle();
+    await supabase.from('settings').upsert({
+      user_id: nutzer.id, data: { ...(data?.data || {}), app2: einstellungen }, updated_at: new Date().toISOString(),
+    });
+  } catch {}
+}
+
+// ── Bestenliste und Name ─────────────────────────────────────────────────────
+
+export async function rangliste() {
+  const { data, error } = await supabase.rpc('rangliste');
+  if (error) throw error;
+  return data;
+}
+
+export async function eigenerName() {
+  const { data } = await supabase.from('profiles').select('name').eq('user_id', nutzer.id).maybeSingle();
+  return data?.name || '';
+}
+
+export async function setzeName(name) {
+  const { error } = await supabase.from('profiles').upsert({ user_id: nutzer.id, name: name.trim(), updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+// ── Warteschlange ────────────────────────────────────────────────────────────
+
+const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'] };
+let timer = null;
+const beobachter = new Set();
+export function beiSyncAenderung(f) { beobachter.add(f); }
+function melde() { const n = ls.lies('warteschlange', []).length; beobachter.forEach(f => f(n)); }
+
+function einreihen(tabelle, zeile) {
+  const id = SCHLUESSEL[tabelle].map(k => zeile[k]).join('|');
+  const liste = ls.lies('warteschlange', []).filter(w => !(w.tabelle === tabelle && w.id === id));
+  liste.push({ tabelle, id, zeile });
+  ls.schreib('warteschlange', liste);
+  melde();
+  clearTimeout(timer);
+  timer = setTimeout(abschicken, 800);
+}
+
+let laeuft = false;
+export async function abschicken() {
+  if (laeuft || !navigator.onLine) return;
+  laeuft = true;
+  try {
+    const liste = ls.lies('warteschlange', []);
+    for (const tabelle of Object.keys(SCHLUESSEL)) {
+      const teil = liste.filter(w => w.tabelle === tabelle);
+      if (!teil.length) continue;
+      const { error } = await supabase.from(tabelle)
+        .upsert(teil.map(w => w.zeile), { onConflict: SCHLUESSEL[tabelle].join(',') });
+      if (error) { console.warn('Speichern fehlgeschlagen:', error.message); continue; }
+      // Nur entfernen, was inzwischen nicht neu eingereiht wurde.
+      const jetzt = ls.lies('warteschlange', []);
+      ls.schreib('warteschlange', jetzt.filter(w => !teil.some(t => t.tabelle === w.tabelle && t.id === w.id && t.zeile.updated_at === w.zeile.updated_at)));
+    }
+  } finally {
+    laeuft = false;
+    melde();
+  }
+}
+
+export function offeneAenderungen() { return ls.lies('warteschlange', []).length; }
+
+addEventListener('online', abschicken);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') abschicken(); });

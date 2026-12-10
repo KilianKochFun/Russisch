@@ -1,21 +1,27 @@
 name: Supabase Keep-Alive
-# Supabase Free pausiert ein Projekt nach ~1 Woche ohne Datenbankzugriff —
-# dann steht die App, und der Hostname löst nicht einmal mehr auf.
-# Dieser Ping stellt zweimal pro Woche eine echte Abfrage an Postgres.
+# Supabase Free pausiert ein Projekt nach rund einer Woche ohne Aktivität.
+#
+# Der alte Ping las anonym aus vocab_items und bekam wegen RLS null Zeilen —
+# das Projekt wurde trotzdem pausiert (Oktober/November 2026). Jetzt ruft der
+# Ping die Funktion public.ping() auf, die einen Zeitstempel SCHREIBT
+# (supabase/migrations/20261210120000_lernstand.sql).
 #
 # Kein Secret nötig: URL und Publishable Key stehen ohnehin öffentlich in
-# js/config.js und werden von dort gelesen — eine Stelle, nicht zwei.
-# Ohne Anmeldung liefert die Abfrage dank RLS null Zeilen; gezählt wird
-# trotzdem, denn die Abfrage läuft in der Datenbank.
+# js/config.js. Wird der Lauf rot, ist das Projekt schon pausiert und muss im
+# Supabase-Dashboard von Hand wiederhergestellt werden.
 #
-# Wird der Lauf rot, ist das Projekt schon pausiert: GitHub schickt dann eine
-# Mail, und das Projekt muss im Supabase-Dashboard von Hand wiederhergestellt
-# werden — ein Ping weckt es nicht auf.
+# Zweiter Schritt: GitHub schaltet geplante Abläufe in öffentlichen Repos nach
+# 60 Tagen ohne Push ab. Der Ablauf schaltet sich deshalb bei jedem Lauf
+# selbst wieder ein, das setzt die Frist zurück.
 
 on:
   schedule:
     - cron: '0 6 * * 1,4'
   workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
 
 jobs:
   ping:
@@ -26,10 +32,15 @@ jobs:
           sparse-checkout: js/config.js
           sparse-checkout-cone-mode: false
 
-      - name: Ping Supabase
+      - name: Ping Supabase (schreibt einen Zeitstempel)
         run: |
           URL=$(grep -oP "SUPABASE_URL = '\K[^']+" js/config.js)
           KEY=$(grep -oP "SUPABASE_ANON_KEY = '\K[^']+" js/config.js)
-          curl -sSf --retry 3 --retry-delay 10 \
-            -H "apikey: $KEY" \
-            "$URL/rest/v1/vocab_items?select=id&limit=1"
+          curl -sSf --retry 3 --retry-delay 10 -X POST \
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}' \
+            "$URL/rest/v1/rpc/ping"
+
+      - name: Ablauf aktiv halten (60-Tage-Regel)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/supabase-keep-alive.yml/enable"

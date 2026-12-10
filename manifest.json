@@ -1,11 +1,11 @@
 {
-  "name": "Kilian lernt Sprachen",
+  "name": "Sprachen lernen",
   "short_name": "Sprachen",
-  "description": "Vokabeltrainer: Russisch, Mandarin (Taiwan), Japanisch, Koreanisch, Spanisch",
+  "description": "Mandarin (Taiwan) und Kurdisch nach dem WaniKani-System",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
-  "background_color": "#0d0d0d",
+  "background_color": "#121212",
   "theme_color": "#7c93ff",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
