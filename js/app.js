@@ -221,7 +221,6 @@ async function zeigeEinstellungen() {
         <input type="number" name="paket" min="1" max="20" value="${ein.paket}"></label>
       <label>Reihenfolge der Wiederholungen
         <select name="reihenfolge"><option value="gemischt">gemischt</option><option value="niedrig-zuerst">niedrige Level zuerst</option></select></label>
-      <label class="zeile"><input type="checkbox" name="nacheinander" ${ein.nacheinander ? 'checked' : ''}> Bedeutung und Lesung direkt hintereinander</label>
       <label class="zeile"><input type="checkbox" name="audioAuto" ${ein.audioAuto ? 'checked' : ''}> Aussprache automatisch abspielen</label>
     </div>
     <h2>Pedal-Tasten</h2>
@@ -241,7 +240,6 @@ async function zeigeEinstellungen() {
   for (const n of ['modus', 'reihenfolge']) app.querySelector(`[name=${n}]`).onchange = ev => daten.speichereEinstellungen({ [n]: ev.target.value });
   app.querySelector('[name=paket]').onchange = ev => daten.speichereEinstellungen({ paket: Math.max(1, Math.min(20, Number(ev.target.value) || 5)) });
   app.querySelector('[name=audioAuto]').onchange = ev => daten.speichereEinstellungen({ audioAuto: ev.target.checked });
-  app.querySelector('[name=nacheinander]').onchange = ev => daten.speichereEinstellungen({ nacheinander: ev.target.checked });
   app.querySelector('[data-a=name]').onclick = async () => {
     try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(err.message); }
   };

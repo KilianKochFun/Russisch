@@ -123,7 +123,6 @@ export const STANDARD = {
   paket: 5,                                          // Lektionen pro Paket
   reihenfolge: 'gemischt',                           // | 'niedrig-zuerst'
   audioAuto: true,
-  nacheinander: true,                                // Bedeutung und Lesung direkt hintereinander
 };
 
 let einstellungen = null;

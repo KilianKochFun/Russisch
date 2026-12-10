@@ -233,21 +233,3 @@ test('Sätze: eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung
   assert.ok(s[0].selbstBewerten && s[0].eigeneLektionen && s[0].ohneLevel);
   assert.deepEqual(lektionen(s, new Map(), 1, ['satz']), []);
 });
-
-test('Sitzung „nacheinander“: Bedeutung und Lesung direkt hintereinander, auch nach einem Fehler', () => {
-  const zwei = items.filter(i => i.fragen.length === 2).slice(0, 3);
-  let z = 0; const zufall = () => (z++ % 3) / 3;
-  const s = neueSitzung(zwei, { nacheinander: true, zufall });
-  const folge = [];
-  let q, n = 0;
-  while ((q = s.naechste())) { folge.push(q); s.antwort(n++ !== 2); }   // dritte Antwort falsch
-  // Taucht ein Item zum ersten Mal auf, ist die nächste Frage seine andere.
-  const gesehen = new Set();
-  folge.forEach((f, k) => {
-    if (gesehen.has(f.item)) return;
-    gesehen.add(f.item);
-    assert.equal(folge[k + 1].item, f.item);
-    assert.notEqual(folge[k + 1].frage, f.frage);
-  });
-  assert.equal(folge.length, 7);                    // 3 Items × 2 Fragen + 1 Wiederholung der falschen
-});

@@ -3,7 +3,7 @@
 // Hintergrund aktualisieren (Änderungen greifen beim nächsten Start).
 // Supabase-Aufrufe werden nie gecacht; die Aufnahmen liegen in `audio-v1`
 // (füllt js/audio.js) und überleben jedes Update.
-const VERSION = 'lernen-v4';
+const VERSION = 'lernen-v3';
 
 const SHELL = [
   '.', 'index.html', 'manifest.json', 'icon.svg', 'favicon.ico',
