@@ -27,6 +27,20 @@ function verweis(i, text = '') {
 }
 const bedeutungVon = i => i.d.de || i.d.name || i.d.meaning || '';
 
+// Alle Beispielsätze eines Items: Gespräche und eigene (mit Deutsch) zuerst,
+// dann das Wörterbuch des Bildungsministeriums (ohne Übersetzung).
+function beispielListe(item, alle) {
+  const d = item.d, text = d.zeichen;
+  if (!text) return [];
+  const ges = alle.filter(i => i.typ === 'satz' && i.d.zh.includes(text)).slice(0, 6)
+    .map(s => ({ zh: s.d.zh, zhuyin: s.d.zhuyin, de: s.d.de, quelle: `aus deinem Gespräch „${e(s.d.titel || '')}“`, art: 'gespraech' }));
+  const eig = (d.eigene_beispiele || []).map(s => ({ ...s, quelle: 'selbst geschrieben, nicht aus dem Wörterbuch', art: 'eigen' }));
+  const moe = (d.beispiele || []).map(s => ({ zh: s, quelle: `aus ${MOE_LINK}`, art: 'moe' }));
+  return [...ges, ...eig, ...moe];
+}
+const satzHtml = s => `<div class="is-satz${s.art === 'eigen' ? ' eigen' : ''}"><div>${cjk(s.zh)} <button class="klein" data-spiel="${e(s.zh)}" aria-label="Anhören">🔊</button></div>
+  ${s.zhuyin ? `<div class="cjk leise">${e(s.zhuyin)}</div>` : ''}${s.de ? `<div class="leise">${e(s.de)}</div>` : ''}<div class="leise klein-text">${s.quelle}</div></div>`;
+
 // Welche Reiter ein Item hat.
 function reiterFuer(item) {
   switch (item.typ) {
@@ -115,7 +129,9 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Englisch', item.typ === 'kuwort' ? e(d.gloss || '') : '')}
           ${zeile('Aussprache', item.typ === 'kuwort' ? e(d.aussprache || '') : '')}
           ${zeile('TOCFL', d.tocfl ? `Band ${e(d.tocfl)}` : '')}
-        </dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
+        </dl>${(item.typ === 'word' || item.typ === 'character') && beispielListe(item, alle).length
+          ? `<h3 class="is-zwischen">Beispiel</h3>${beispielListe(item, alle).slice(0, 2).map(satzHtml).join('')}` : ''}
+        ${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
       }
       case 'lesung':
         return `<div class="is-lesung">${cjk(d.zhuyin || '')}${ton ? ' <button class="klein" data-a="hoeren">🔊 Anhören</button>' : ''}</div>
@@ -128,16 +144,10 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
       }
       case 'kontext': {
         if (item.typ === 'satz') return `<dl>${zeile('Gespräch', e(d.titel || ''))}${zeile('Wer', d.rolle === 'du' ? 'du sagst das' : e(d.rolle || ''))}</dl>`;
-        // Nur sicher taiwanische Sätze: Wörterbuch des Bildungsministeriums (unverändert,
-        // ohne Übersetzung) und die eigenen Gesprächssätze.
-        const saetze = alle.filter(i => i.typ === 'satz' && i.d.zh.includes(d.zeichen)).slice(0, 6);
-        const bsp = (d.beispiele || []).map(s => `<div class="is-satz"><div>${cjk(s)} <button class="klein" data-spiel="${e(s)}" aria-label="Anhören">🔊</button></div>
-          <div class="leise klein-text">aus ${MOE_LINK}</div></div>`).join('');
-        const ges = saetze.map(s => `<div class="is-satz"><div>${cjk(s.d.zh)} <button class="klein" data-spiel="${e(s.d.zh)}" aria-label="Anhören">🔊</button></div>
-          <div class="cjk leise">${e(s.d.zhuyin || '')}</div><div class="leise">${e(s.d.de)}</div><div class="leise klein-text">aus deinem Gespräch „${e(s.d.titel || '')}“</div></div>`).join('');
-        const eig = (d.eigene_beispiele || []).map(s => `<div class="is-satz eigen"><div>${cjk(s.zh)} <button class="klein" data-spiel="${e(s.zh)}" aria-label="Anhören">🔊</button></div>
-          <div class="cjk leise">${e(s.zhuyin || '')}</div><div class="leise">${e(s.de || '')}</div><div class="leise klein-text">selbst geschrieben, nicht aus dem Wörterbuch</div></div>`).join('');
-        return bsp || ges || eig ? bsp + ges + eig : '<p class="leise">Noch kein Beispielsatz.</p>';
+        // Nur sicher taiwanische Sätze: Gespräche, eigene (markiert) und das Wörterbuch
+        // des Bildungsministeriums (unverändert, ohne Übersetzung).
+        const liste = beispielListe(item, alle);
+        return liste.length ? liste.map(satzHtml).join('') : '<p class="leise">Noch kein Beispielsatz.</p>';
       }
       case 'aussprache':
         return `<dl>${zeile('klingt wie', e(d.de))}${zeile('Merke', e(d.merk || ''))}${zeile('Beispiel', (d.bsp || []).map(b => `${e(b[0])} [${e(b[1])}] ${e(b[2] || '')}`).join(' · '))}</dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke')}`;

@@ -45,7 +45,12 @@ export function infoHtml(item, alle = []) {
         const woerter = alle.filter(i => i.typ === 'word' && i.voraus.includes(item.key) && i.d.zeichen !== d.zeichen).slice(0, 6);
         if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span data-key="${e(w.key)}" class="verweis"><span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}</span>`).join(' · '));
       }
-      if (d.beispiele?.length) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiele[0])}</span> <span class="leise klein-text">(教育部《國語辭典簡編本》)</span>`);
+      // Beispiel mit Übersetzung bevorzugt: Gespräch, eigener Satz, sonst Wörterbuch (ohne Deutsch)
+      const ges = alle.find(i => i.typ === 'satz' && i.d.zh.includes(d.zeichen));
+      const eig = d.eigene_beispiele?.[0];
+      if (ges) html += zeile('Beispiel', `<span class="cjk">${e(ges.d.zh)}</span> — ${e(ges.d.de)}`);
+      else if (eig) html += zeile('Beispiel', `<span class="cjk">${e(eig.zh)}</span> — ${e(eig.de)} <span class="leise klein-text">(selbst geschrieben)</span>`);
+      else if (d.beispiele?.length) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiele[0])}</span> <span class="leise klein-text">(教育部《國語辭典簡編本》)</span>`);
       break;
     }
     case 'alfabe':
