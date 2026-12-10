@@ -42,8 +42,9 @@ addEventListener('ton-status', ev => {
   const text = ev.detail.text;
   tonTimer = setTimeout(() => {
     // Gehört der Ton zu einem Satz-Knopf, dreht nur der; sonst die Knöpfe des Items.
-    const satz = [...document.querySelectorAll('[data-spiel], [data-ton-text]')].filter(k => (k.dataset.spiel ?? k.dataset.tonText) === text);
-    const knoepfe = satz.length ? satz : [...document.querySelectorAll('[data-a=hoeren], .is-ton')];
+    // Nur echte Knöpfe, nicht das große Zeichen (das man auch zum Anhören antippen kann).
+    const satz = [...document.querySelectorAll('button[data-spiel], button[data-ton-text]')].filter(k => (k.dataset.spiel ?? k.dataset.tonText) === text);
+    const knoepfe = satz.length ? satz : [...document.querySelectorAll('button[data-a=hoeren], button.is-ton')];
     for (const k of knoepfe) {
       k.classList.add('ton-laedt');
       k.setAttribute('aria-busy', 'true');
