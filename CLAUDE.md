@@ -113,8 +113,9 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
   laufen aber in den Wiederholungen mit. Nur Frage „Bedeutung“, immer selbst
   bewertet; der Satz wird beim Aufdecken der Karte gleich vorgespielt.
 - Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit. Das Skript holt die
-  MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung — nur
-  Kilian startet es, nicht die KI.
+  MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung. Kilian
+  erlaubt ausdrücklich (10.12.2026), dass die KI es nach neuen Inhalten selbst
+  startet (`node scripts/audio_zh.js`, nur Fehlende, 1 Anfrage/s).
 
 ## Dateien
 
