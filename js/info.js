@@ -45,7 +45,7 @@ export function infoHtml(item, alle = []) {
         const woerter = alle.filter(i => i.typ === 'word' && i.voraus.includes(item.key) && i.d.zeichen !== d.zeichen).slice(0, 6);
         if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span data-key="${e(w.key)}" class="verweis"><span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}</span>`).join(' · '));
       }
-      if (d.beispiel_de?.zh) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiel_de.zh)}</span> — ${e(d.beispiel_de.de)}`);
+      if (d.beispiele?.length) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiele[0])}</span> <span class="leise klein-text">(教育部《國語辭典簡編本》)</span>`);
       break;
     }
     case 'alfabe':
@@ -70,7 +70,7 @@ export function infoHtml(item, alle = []) {
 // Text, den die Aufnahme sprechen soll (Mandarin: Zeichen, Wörter, Sätze).
 export function audioText(item, lang) {
   if (!SPRACHEN[lang].audio) return null;
-  if (item.typ === 'character' || item.typ === 'word') return item.d.zeichen;
+  if (item.typ === 'character' || item.typ === 'word') return item.d.ton ? { datei: item.d.ton, text: item.d.zeichen } : item.d.zeichen;
   if (item.typ === 'satz') return item.d.zh;
   return null;
 }

@@ -18,6 +18,8 @@ const zeile = (titel, wert) => (wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : 
 const cjk = t => `<span class="cjk">${e(t)}</span>`;
 const datum = t => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const prozent = x => (x == null ? '–' : `${Math.round(100 * x)} %`);
+// Quellenangabe, wie die Lizenz (CC BY-ND 3.0 TW) sie verlangt, mit den Nutzungsbedingungen.
+const MOE_LINK = '中華民國教育部《國語辭典簡編本》（版本編號：2014_20260929） <a href="https://dict.concised.moe.edu.tw/" target="_blank" rel="noopener">dict.concised.moe.edu.tw</a> · <a href="quellen/conciseddict_10312.pdf" target="_blank" rel="noopener">Nutzungsbedingungen</a>';
 
 // Eine anklickbare Item-Zeile (Kachel + Text), öffnet das Item.
 function verweis(i, text = '') {
@@ -29,7 +31,7 @@ const bedeutungVon = i => i.d.de || i.d.name || i.d.meaning || '';
 function reiterFuer(item) {
   switch (item.typ) {
     case 'component': return [['name', 'Name'], ['steckt', 'Steckt in'], ['fortschritt', 'Fortschritt']];
-    case 'character': return [['bausteine', 'Bausteine'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['woerter', 'In Wörtern'], ['fortschritt', 'Fortschritt']];
+    case 'character': return [['bausteine', 'Bausteine'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['woerter', 'In Wörtern'], ['kontext', 'Kontext'], ['fortschritt', 'Fortschritt']];
     case 'word':      return [['zeichen', 'Zeichen'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['kontext', 'Kontext'], ['fortschritt', 'Fortschritt']];
     case 'satz':      return [['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['kontext', 'Gespräch'], ['fortschritt', 'Fortschritt']];
     case 'alfabe':    return [['aussprache', 'Aussprache'], ['fortschritt', 'Fortschritt']];
@@ -126,11 +128,14 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
       }
       case 'kontext': {
         if (item.typ === 'satz') return `<dl>${zeile('Gespräch', e(d.titel || ''))}${zeile('Wer', d.rolle === 'du' ? 'du sagst das' : e(d.rolle || ''))}</dl>`;
-        const saetze = alle.filter(i => i.typ === 'satz' && i.d.zh.includes(d.zeichen));
-        const bsp = d.beispiel_de?.zh ? `<div class="is-satz"><div>${cjk(d.beispiel_de.zh)}</div><div class="leise">${e(d.beispiel_de.de)}</div><div class="leise klein-text">Beispiel aus HanDeDict</div></div>` : '';
+        // Nur sicher taiwanische Sätze: Wörterbuch des Bildungsministeriums (unverändert,
+        // ohne Übersetzung) und die eigenen Gesprächssätze.
+        const saetze = alle.filter(i => i.typ === 'satz' && i.d.zh.includes(d.zeichen)).slice(0, 6);
+        const bsp = (d.beispiele || []).map(s => `<div class="is-satz"><div>${cjk(s)} <button class="klein" data-spiel="${e(s)}" aria-label="Anhören">🔊</button></div>
+          <div class="leise klein-text">aus ${MOE_LINK}</div></div>`).join('');
         const ges = saetze.map(s => `<div class="is-satz"><div>${cjk(s.d.zh)} <button class="klein" data-spiel="${e(s.d.zh)}" aria-label="Anhören">🔊</button></div>
           <div class="cjk leise">${e(s.d.zhuyin || '')}</div><div class="leise">${e(s.d.de)}</div><div class="leise klein-text">aus deinem Gespräch „${e(s.d.titel || '')}“</div></div>`).join('');
-        return bsp || ges ? bsp + ges : '<p class="leise">Noch kein Beispielsatz.</p>';
+        return bsp || ges ? bsp + ges : '<p class="leise">Noch kein Beispielsatz: Das Wörterbuch des Bildungsministeriums hat dazu keinen, und in deinen Gesprächen kommt es nicht vor.</p>';
       }
       case 'aussprache':
         return `<dl>${zeile('klingt wie', e(d.de))}${zeile('Merke', e(d.merk || ''))}${zeile('Beispiel', (d.bsp || []).map(b => `${e(b[0])} [${e(b[1])}] ${e(b[2] || '')}`).join(' · '))}</dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke')}`;

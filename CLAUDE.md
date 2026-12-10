@@ -87,6 +87,15 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   zeichen (mit TOCFL-Wort) und TOCFL Band 1, dann Band 2; Wortpartner
   (什麼, 意思) im selben Level; ≤ 20 Zeichen und ≤ 25 neue Bausteine je Level.
 - Wörter: TOCFL-Wortliste, sobald alle Zeichen gelernt sind.
+- **Nur sicher Taiwan:** Beispielsätze ausschließlich aus 教育部《國語辭典簡編本》
+  (content-private/moe/, CC BY-ND 3.0 TW: unverändert, Quellenangabe mit
+  Version, Nutzungsbedingungen liegen in `quellen/`), nur ganze Sätze aus dem
+  Eintrag mit unserer Lesung; dazu die eigenen Gesprächssätze. Keine
+  HanDeDict-/Tatoeba-Sätze (Festland). Übersetzungen fehlen dort — später
+  ggf. von Hand mit Kilian.
+- Ton: Zeichen und Ein-Zeichen-Wörter spielen die CNS-Silbenaufnahme ihrer
+  Lesung (`ton/silben/`, `data.ton`); mehrsilbige Wörter und Sätze die
+  zh-TW-Aufnahmen aus `scripts/audio_zh.js`, sonst die Gerätestimme.
 - Stand 10.12.2026: Level 1–5 hochgeladen. Ab Level 6 fehlen noch Namen für
   16 Bausteine (das Skript bricht ab und listet sie).
 

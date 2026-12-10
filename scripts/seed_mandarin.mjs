@@ -12,6 +12,10 @@
 //   cedict.txt, handedict.u8  Bedeutungen (en/de), Lesungen
 //   tocfl-1…4.csv     TOCFL-Wortliste (Wörter, Zhuyin, Pinyin)
 //   wk-levels.js, wk-radicals-11-60.txt  WaniKani-Namen (privat, © Tofugu)
+//   moe/dict_concised_<Version>.xlsx  教育部《國語辭典簡編本》 (Taiwan, CC BY-ND 3.0 TW):
+//               Beispielsätze (unverändert, nur ganze Sätze, Eintrag mit unserer Lesung)
+//   cns/ton/    CNS11643 Silbenaufnahmen (Voice.zip → female.zip): Ton für Zeichen
+//               und Ein-Zeichen-Wörter in genau der gelernten Lesung
 //
 // Regeln (mit Kilian festgelegt, Dezember 2026):
 // - Bausteine = Taiwan-Norm (CNS). Varianten derselben Form sind EIN Baustein.
@@ -33,6 +37,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -124,6 +129,70 @@ const gData = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/gespra
 const saetze = (gData.bereiche || gData).flatMap(b => b.zeilen);
 const inGespraech = w => saetze.some(s => s.zh.includes(w));
 
+// ── Taiwan: Beispielsätze und Silbenaufnahmen ────────────────────────────────
+
+const MOE_VERSION = '2014_20260929';
+export const MOE_QUELLE = `中華民國教育部《國語辭典簡編本》（版本編號：${MOE_VERSION}）`;
+// xlsx ist ein Zip mit XML: entpacken, Tabelle 1 lesen, erste Zeile = Spaltennamen.
+function leseXlsx(datei) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xlsx-'));
+  execFileSync('unzip', ['-o', '-q', datei, '-d', tmp]);
+  const dec = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
+  const ss = [...fs.readFileSync(path.join(tmp, 'xl/sharedStrings.xml'), 'utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)]
+    .map(m => dec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')));
+  const spalte = ref => { let n = 0; for (const c of ref.match(/^[A-Z]+/)[0]) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
+  const zeilen = [];
+  for (const r of fs.readFileSync(path.join(tmp, 'xl/worksheets/sheet1.xml'), 'utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const z = [];
+    for (const c of r[1].matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const v = (c[3] || '').match(/<v>([\s\S]*?)<\/v>/)?.[1];
+      z[spalte(c[1])] = /t="s"/.test(c[2]) ? ss[+v] : v != null ? dec(v) : '';
+    }
+    zeilen.push(z);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  return zeilen.slice(1).map(z => Object.fromEntries(zeilen[0].map((k, i) => [k, z[i] ?? ''])));
+}
+const zyNorm = s => String(s || '').replace(/[\s　]+/g, ' ').trim();
+const moe = new Map();
+for (const e of leseXlsx(path.join(CP, 'moe', `dict_concised_${MOE_VERSION}.xlsx`))) {
+  const k = e['字詞名'].trim();
+  if (!moe.has(k)) moe.set(k, []);
+  moe.get(k).push(e);
+}
+// Ganze Beispielsätze (enden auf 。！？) aus dem Eintrag mit unserer Lesung,
+// unverändert (Lizenz: keine Änderung), die kürzesten zuerst.
+function moeBeispiele(wort, zhuyin) {
+  const eintraege = moe.get(wort) || [];
+  const passend = eintraege.filter(e => zyNorm(e['注音一式']) === zyNorm(zhuyin));
+  const saetze = [];
+  for (const e of passend.length ? passend : eintraege.length === 1 ? eintraege : []) {
+    for (const zeile of String(e['釋義']).replace(/_x000D_/g, '').split(/\r?\n/)) {
+      for (const m of zeile.matchAll(/\[例\]([^\[]*)/g)) {
+        for (const teil of m[1].split(/　+|\(\d+\)/)) {
+          const s = teil.replace(/◎/g, '').trim();
+          if (/[。！？]$/.test(s) && [...s].length >= 5 && s.includes(wort)) saetze.push(s);
+        }
+      }
+    }
+  }
+  return [...new Set(saetze)].sort((a, b) => [...a].length - [...b].length).slice(0, 3);
+}
+// Zhuyin einer Silbe → Aufnahme (CNS, Frauenstimme). Tabelle aus der Beschreibung.
+const silbenDatei = new Map();
+for (const z of lies('cns/ton/全字庫音檔說明文件.txt').split(/\r?\n/)) {
+  const [zy, py] = z.split('\t');
+  if (zy && py && /^[a-zv]+[1-5]?$/.test(py.trim())) silbenDatei.set(zy.trim(), py.trim());
+}
+function tonDatei(zhuyin) {
+  const zy = zyNorm(zhuyin);
+  if (!zy || zy.includes(' ')) return null;              // nur einzelne Silben
+  const py = silbenDatei.get(zy);
+  if (!py) return null;
+  const mp3 = path.join(CP, 'cns', 'ton', `F_${py}.mp3`), wav = path.join(CP, 'cns', 'ton', `F_${py}.wav`);
+  return fs.existsSync(mp3) ? { quelle: mp3, name: `F_${py}.mp3` } : fs.existsSync(wav) ? { quelle: wav, name: `F_${py}.mp3`, wandeln: true } : null;
+}
+
 // ── Bausteine benennen ───────────────────────────────────────────────────────
 
 // Unicode-Vertreter: ein Zeichen, das NUR aus diesem Baustein besteht
@@ -212,7 +281,7 @@ function bedeutung(z, pinyin) {
   const passend = en.find(e => !pinyin || e.py === pinyin) || en[0];
   const defs = (passend?.defs || []).filter(d => !/^CL:|^variant of/i.test(d));
   return {
-    de: DE_FIX[z] || de.de || defs[0] || '', defs_de: de.defs_de || [], beispiel_de: de.beispiel_de || null,
+    de: DE_FIX[z] || de.de || defs[0] || '', defs_de: de.defs_de || [],   // keine HanDeDict-Beispiele: nicht sicher Taiwan
     meaning: defs[0] || '', defs,
   };
 }
@@ -323,6 +392,9 @@ for (const id of new Set([...komp.values()].flat())) {
 const rows = [];
 const fehlerListe = [];
 const bilderNoetig = new Set();
+const toeneNoetig = new Map();   // Name → Quelle
+const tonFuer = zy => { const t = tonDatei(zy); if (!t) return null; toeneNoetig.set(t.name, t); return `ton/silben/${t.name}`; };
+let mitBeispiel = 0; const zaehlTyp = {};
 for (const lv of level) {
   lv.bausteine.forEach((b, position) => {
     if (!b.name) fehlerListe.push(`Level ${lv.L}: Baustein ${b.key} hat keinen Namen`);
@@ -339,13 +411,17 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
+      ton: tonFuer(les.zhuyin), beispiele: moeBeispiele(x.c, les.zhuyin),
     } });
+    if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
   lv.woerter.forEach((w, position) => {
     const bed = bedeutung(w.w, null);
     rows.push({ language: 'chinese-tw', item_type: 'word', level: lv.L, position, data: {
       zeichen: w.w, zhuyin: w.zy, pinyin: w.py, ...bed, tocfl: w.band,
+      ton: [...w.w].length === 1 ? tonFuer(w.zy) : null, beispiele: moeBeispiele(w.w, w.zy),
     } });
+    if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
 }
 
@@ -359,8 +435,14 @@ for (const lv of level) {
   console.log(`Level ${String(lv.L).padStart(2)}: ${lv.bausteine.length} Bausteine, ${lv.zeichen.length} Zeichen ${lv.zeichen.map(x => x.c).join('')}, ${lv.woerter.length} Wörter · lesbar ${jetzt}/${saetze.length} Sätze`);
   lesbar = jetzt;
 }
-console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder`);
+console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · ${toeneNoetig.size} Silbenaufnahmen · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
 if (fehlerListe.length) { console.error(fehlerListe.join('\n')); process.exit(1); }
+if (args.includes('--diag')) {
+  for (const r of rows.filter(r => r.item_type !== 'component' && !r.data.beispiele.length)) {
+    const e = moe.get(r.data.zeichen) || [];
+    console.log('ohne Satz:', r.data.zeichen, r.data.zhuyin, '| MOE:', e.map(x => zyNorm(x['注音一式']) + (String(x['釋義']).includes('[例]') ? ' [例]' : '')).join(' ; ') || '— kein Eintrag');
+  }
+}
 if (TROCKEN) process.exit(0);
 
 // ── Bilder: transparent, 96 px, nach bilder/bausteine/ ───────────────────────
@@ -370,6 +452,16 @@ for (const id of bilderNoetig) {
   const aus = path.join(ziel, `${id}.png`);
   if (fs.existsSync(aus)) continue;
   execFileSync('magick', [path.join(CP, 'cns', 'bilder', `${id}.png`), '-fuzz', '20%', '-transparent', 'white', '-resize', '96x96', '-strip', aus]);
+}
+
+// ── Silbenaufnahmen nach ton/silben/ (WAV → MP3) ─────────────────────────────
+const tonZiel = path.join(WURZEL, 'ton', 'silben');
+fs.mkdirSync(tonZiel, { recursive: true });
+for (const t of toeneNoetig.values()) {
+  const aus = path.join(tonZiel, t.name);
+  if (fs.existsSync(aus)) continue;
+  if (t.wandeln) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', t.quelle, '-ac', '1', '-b:a', '64k', aus]);
+  else fs.copyFileSync(t.quelle, aus);
 }
 
 // ── Hochladen ────────────────────────────────────────────────────────────────

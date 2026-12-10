@@ -33,6 +33,16 @@ export function stopp() {
   if ('speechSynthesis' in globalThis) speechSynthesis.cancel();
 }
 
+async function spieleDatei(url, bisEnde, meiner) {
+  const a = new Audio(url);
+  aktuell = a;
+  const ende = new Promise(r => { a.addEventListener('ended', r, { once: true }); a.addEventListener('pause', r, { once: true }); a.addEventListener('error', r, { once: true }); });
+  try { await a.play(); } catch { return false; }
+  if (meiner !== auftrag) return false;
+  if (bisEnde) await ende;
+  return true;
+}
+
 // ── Ersatz: Stimme des Geräts ────────────────────────────────────────────────
 // getVoices() ist beim ersten Aufruf oft noch leer; dann kurz auf
 // „voiceschanged“ warten.
@@ -72,10 +82,19 @@ export const hatGeraeteStimme = async sprache => 'speechSynthesis' in globalThis
 
 // Gibt true zurück, sobald die Aufnahme läuft (bisEnde: sobald sie zu Ende
 // ist), false, wenn es keine gibt oder sie nicht abspielt.
-export async function spiele(text, sprache, { bisEnde = false } = {}) {
-  if (!text || !sprache) return false;
+// `ton` ist ein Text oder { datei, text }: datei = eigene Aufnahme im Repo
+// (CNS-Silbe, genau die gelernte Lesung), text = Ersatz, falls sie nicht lädt.
+export async function spiele(ton, sprache, { bisEnde = false } = {}) {
+  if (!ton || !sprache) return false;
   stopp();
   const meiner = auftrag;
+  if (typeof ton === 'object') {
+    if (ton.datei && await spieleDatei(ton.datei, bisEnde, meiner)) return true;
+    if (meiner !== auftrag) return false;
+    ton = ton.text;
+    if (!ton) return false;
+  }
+  const text = ton;
   const p = pfad(sprache, text.trim());
   if (fehlt.has(p)) return sprichMitGeraet(text.trim(), sprache, bisEnde, meiner);
   let blob;
