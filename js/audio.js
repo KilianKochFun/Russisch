@@ -65,9 +65,10 @@ async function geraeteStimme(sprache) {
     || null;
 }
 async function sprichMitGeraet(text, sprache, bisEnde, meiner) {
-  if (!('speechSynthesis' in globalThis)) return false;
+  if (!('speechSynthesis' in globalThis)) { globalThis.dispatchEvent?.(new CustomEvent('ton-fehlt')); return false; }
   const v = await geraeteStimme(sprache);
-  if (!v || meiner !== auftrag) return false;
+  if (!v) { globalThis.dispatchEvent?.(new CustomEvent('ton-fehlt')); return false; }
+  if (meiner !== auftrag) return false;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = v; u.lang = v.lang; u.rate = 0.85;
   const ende = new Promise(r => { u.onend = u.onerror = () => r(); });

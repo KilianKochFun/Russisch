@@ -17,7 +17,27 @@ import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
 const app = document.getElementById('app');
 const zustand = {};   // lang → { items, stand, level }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Nach einem Update übernimmt der neue Service Worker sofort (skipWaiting).
+  // Dann einmal neu laden, damit nicht die alte Version aus dem Cache weiterläuft
+  // — aber nie mitten in einer Lektion oder Wiederholung.
+  const hatteAlten = !!navigator.serviceWorker.controller;
+  let neuGeladen = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hatteAlten || neuGeladen) return;
+    if (document.querySelector('#app .widgets, #app #sprachen, #app form#f')) { neuGeladen = true; location.reload(); }
+    else toast('Neue Version da — nach dieser Runde einmal neu laden.', 6000);
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Kein Ton möglich (keine Aufnahme und keine chinesische Gerätestimme): sagen statt still bleiben.
+let tonHinweisZeit = 0;
+addEventListener('ton-fehlt', () => {
+  if (Date.now() - tonHinweisZeit < 15000) return;
+  tonHinweisZeit = Date.now();
+  toast('Kein Ton: Dafür gibt es noch keine Aufnahme, und dieser Browser hat keine chinesische Stimme.', 5000);
+});
 
 function toast(text, ms = 3000) {
   const t = document.createElement('div');
