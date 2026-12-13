@@ -18,7 +18,8 @@
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
 import { spiele, stopp, vorladen } from './audio.js';
-import { starteLektionen } from './lernen.js';
+import { starteLektionen, starteWiederholung } from './lernen.js';
+import { faellig } from './freischalten.js';
 import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
@@ -105,15 +106,29 @@ async function zeigeLevel(ziel, ctx, nr) {
     : !p.geschafft ? `Noch <b>${ERFOLGE_NOETIG - p.erfolge}</b> ${ERFOLGE_NOETIG - p.erfolge === 1 ? 'Gespräch' : 'Gespräche'} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`
     : 'Geschafft — üben kannst du jederzeit weiter.';
   const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
-  // Jeder Abschnitt hat seinen Knopf rechts in der Überschrift — nur, wenn er
-  // geht; sonst steht da, worauf er wartet.
-  const abschnitt = (titel, knopf) => `<div class="level-abschnitt"><h4>${titel}</h4>${knopf}</div>`;
+  // Muster und Wörter sind normale Karten: oben Lektionen und Wiederholungen
+  // wie auf der Startseite (nur dieses Level). Der Dialog hat seinen eigenen Block.
+  const levelItems = ctx.items.filter(i => (i.typ === 'muster' || i.typ === 'gwort') && i.d.bereich === nr);
+  const neu = () => {
+    const q = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
+    return [...q.muster.neu, ...(q.woerterFrei ? q.woerter.neu : [])];
+  };
+  const nLekt = neu().length;
+  const nWdh = faellig(levelItems, ctx.stand, Date.now()).length;
+  const lektHinweis = !p.woerterFrei ? `<small>Wörter kommen nach ${p.muster.noetig} Mustern auf Guru</small>` : '';
+  const abschnitt = (titel, rechts = '') => `<div class="level-abschnitt"><h4>${titel}</h4>${rechts}</div>`;
   const wartet = text => `<span class="leise klein-text">🔒 ${text}</span>`;
   ziel.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button>
       ${b.schema ? '<button class="klein" data-a="schema">📋 Muster &amp; Kontext</button>' : ''}</div>
     <h1>Level ${nr} · ${e(b.titel)}</h1>
     <p class="leise">${e(b.situation)}</p>
+    <section class="kachel widget breit lernen level-lernen">
+      <div class="zahlen">
+        <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${lektHinweis}</button>
+        <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
+      </div>
+    </section>
     <section class="kachel widget level-seite">
       <div class="kaesten">
         ${kasten('muster', '句型 Muster', p.muster.guru, p.muster.gesamt, false)}
@@ -121,12 +136,14 @@ async function zeigeLevel(ziel, ctx, nr) {
         ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG, !p.dialogFrei)}
       </div>
       <p class="klein-text">${status}</p>
-      ${abschnitt('句型 Muster', p.muster.neu.length ? `<button class="klein haupt" data-lernen="muster">Lernen (${p.muster.neu.length})</button>` : '')}
+      ${abschnitt('句型 Muster')}
       <div class="kacheln">${liste('muster').map(i => kachel(i, true)).join('')}</div>
-      ${abschnitt('生詞 Wörter', !p.woerterFrei ? wartet('nach den Mustern')
-        : p.woerter.neu.length ? `<button class="klein haupt" data-lernen="gwort">Lernen (${p.woerter.neu.length})</button>` : '')}
+      ${abschnitt('生詞 Wörter', p.woerterFrei ? '' : wartet('nach den Mustern'))}
       <div class="kacheln">${liste('gwort').map(i => kachel(i, p.woerterFrei)).join('')}</div>
-      ${abschnitt('對話 Dialog', p.dialogFrei ? '<button class="klein haupt" data-a="chat">▶ Gespräch starten</button>' : wartet('nach den Wörtern'))}
+    </section>
+    <section class="kachel widget level-seite">
+      ${abschnitt('對話 Dialog', p.dialogFrei ? '' : wartet('nach den Wörtern'))}
+      ${p.dialogFrei ? '<button class="haupt breit-knopf level-dialog-knopf" data-a="chat">▶ Gespräch starten</button>' : ''}
       <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
       ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
         ${b.szenen.map(s => `<button class="klein" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}
@@ -137,14 +154,10 @@ async function zeigeLevel(ziel, ctx, nr) {
   ziel.querySelector('[data-a=schema]')?.addEventListener('click', () => zeigeSchema(ziel, hier, b));
   ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, hier, b, k.dataset.szene));
   ziel.querySelectorAll('.kacheln [data-key]').forEach(k => k.onclick = () => ctx.oeffne?.(k.dataset.key));
-  // Lektionen: die noch nicht gelernten Muster bzw. Wörter dieses Levels (immer frisch gerechnet)
-  ziel.querySelectorAll('[data-lernen]').forEach(k => k.onclick = () => {
-    const typ = k.dataset.lernen;
-    starteLektionen(ziel, hier, () => {
-      const q = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
-      return typ === 'muster' ? q.muster.neu : q.woerterFrei ? q.woerter.neu : [];
-    });
-  });
+  // Lektionen: erst die Muster, dann (wenn frei) die Wörter — immer frisch gerechnet.
+  ziel.querySelector('[data-a=lekt]').onclick = () => starteLektionen(ziel, hier, neu);
+  // Wiederholungen: nur die fälligen Karten dieses Levels (laufen auch in den normalen mit).
+  ziel.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(ziel, { ...hier, items: levelItems });
 }
 
 // ── Gespräch als Chat ────────────────────────────────────────────────────────

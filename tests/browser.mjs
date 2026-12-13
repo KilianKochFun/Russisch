@@ -225,7 +225,8 @@ try {
   await seite.waitForSelector('.level-seite');
   pruefe(await seite.locator('.level-seite .kasten').count() === 3 && await seite.locator('.level-seite .mini.typ-muster').count() === 8 && await seite.locator('.level-seite .mini.typ-gwort.gesperrt').count() === 16,
     'Level-Seite: 3 Kästen, 8 Muster-Kacheln, 16 gesperrte Wort-Kacheln');
-  pruefe(await seite.isVisible('[data-lernen="muster"]') && !(await seite.isVisible('[data-lernen="gwort"]')) && !(await seite.isVisible('[data-a=chat]')), 'Level 1: nur „Muster lernen“, Wörter und Dialog zu');
+  pruefe(await seite.textContent('[data-a=lekt] b') === '8' && !(await seite.isEnabled('[data-a=wdh]')) && !(await seite.isVisible('[data-a=chat]')),
+    'Level 1: oben 8 Lektionen (Muster), keine Wiederholungen, Dialog zu');
   await bild('11b-level');
 
   // Schema-Blatt
@@ -238,7 +239,7 @@ try {
   await seite.click('[data-a=zurueck]');
 
   // Muster lernen: Karten vorn Deutsch, gefragt Mandarin
-  await seite.click('[data-lernen="muster"]');
+  await seite.click('[data-a=lekt]');
   await seite.waitForSelector('[data-a=quiz]');
   await seite.click('[data-a=quiz]');
   await seite.waitForSelector('[data-a=auf]');
@@ -251,12 +252,8 @@ try {
   const muster = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.muster:*&select=item_key,srs`)).json();
   pruefe(muster.length === 5 && muster.every(z => z.srs === 1), `5 Muster gelernt (${muster.length})`);
 
-  // Guru simulieren: erst alle Muster → Wörter frei, dann alle Wörter → Dialog frei
-  const daten = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche.find(b => b.nr === 1);
-  const guru = async keys => {
-    const jetzt = new Date().toISOString(), spaeter = new Date(Date.now() + 99 * 3600e3).toISOString();
-    await rest('lernstand?on_conflict=user_id,lang,item_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify(keys.map(k => ({ user_id: nutzer.id, lang: 'chinese-tw', item_key: k, srs: 5, started_at: jetzt, passed_at: jetzt, available_at: spaeter }))) });
+  // Neu laden und zur Level-Seite (nach Änderungen am Lernstand von außen)
+  const zumLevel = async () => {
     await seite.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('stand:')).forEach(k => localStorage.removeItem(k)));
     await seite.reload();
     await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
@@ -266,8 +263,29 @@ try {
     await seite.click('[data-level="1"]');
     await seite.waitForSelector('.level-seite');
   };
+  // Wiederholungen der Level-Karten: oben wie auf der Startseite
+  await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.muster:*`, { method: 'PATCH', body: JSON.stringify({ available_at: new Date(Date.now() - 3600e3).toISOString() }) });
+  await zumLevel();
+  pruefe(await seite.textContent('[data-a=wdh] b') === '5' && await seite.textContent('[data-a=lekt] b') === '3', 'Level-Seite: 5 Wiederholungen, noch 3 Lektionen');
+  await seite.click('[data-a=wdh]');
+  await seite.waitForSelector('.karte .frage');
+  await pedalBis('Items wiederholt');
+  pruefe(await seite.isVisible('h1:has-text("5 Items wiederholt")'), 'Wiederholung nur mit den Karten des Levels');
+  await seite.keyboard.press('a');                       // Zusammenfassung → zurück (Pedal A, links)
+  await seite.waitForSelector('.level-seite');
+  pruefe(true, 'Zusammenfassung führt zurück zur Level-Seite');
+  await seite.waitForTimeout(2500);                      // Warteschlange abschicken lassen, sonst überschreibt sie gleich das Guru
+
+  // Guru simulieren: erst alle Muster → Wörter frei, dann alle Wörter → Dialog frei
+  const daten = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche.find(b => b.nr === 1);
+  const guru = async keys => {
+    const jetzt = new Date().toISOString(), spaeter = new Date(Date.now() + 99 * 3600e3).toISOString();
+    await rest('lernstand?on_conflict=user_id,lang,item_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(keys.map(k => ({ user_id: nutzer.id, lang: 'chinese-tw', item_key: k, srs: 5, started_at: jetzt, passed_at: jetzt, available_at: spaeter }))) });
+    await zumLevel();
+  };
   await guru(daten.schema.muster.map(m => 'muster:' + m.zh));
-  pruefe(await seite.isVisible('[data-lernen="gwort"]') && !(await seite.isVisible('[data-a=chat]')) && await seite.locator('.level-seite .mini.typ-muster.bestanden').count() === 8,
+  pruefe(await seite.textContent('[data-a=lekt] b') === '16' && !(await seite.isVisible('[data-a=chat]')) && await seite.locator('.level-seite .mini.typ-muster.bestanden').count() === 8,
     'Muster auf Guru → Kacheln fertig (ohne Balken), Wörter frei, Dialog noch zu');
   await guru(daten.schema.woerter.map(w => 'gwort:' + w.zh));
   pruefe(await seite.isVisible('[data-a=chat]'), 'Wörter auf Guru → Dialog frei');
@@ -297,7 +315,7 @@ try {
   pruefe(einst[0]?.data?.app2?.gespraechErfolge?.['1'] === 1, 'Erfolg ist gespeichert');
   await seite.click('[data-a=zurueck]');
   await seite.waitForSelector('.level-seite');
-  pruefe((await seite.textContent('.level-seite')).includes('1 / 3 Gespräche') && await seite.locator('.dialog-punkte i.voll').count() === 1, 'Level-Seite zeigt 1 / 3 (ein voller Punkt)');
+  pruefe((await seite.textContent('.dialog-punkte')).includes('1 / 3 Gespräche') && await seite.locator('.dialog-punkte i.voll').count() === 1, 'Level-Seite zeigt 1 / 3 (ein voller Punkt)');
   await bild('11c-level-dialog');
   await seite.click('[data-szene="danke"]');
   await seite.waitForSelector('.chat .chat-info.trenner');
