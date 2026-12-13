@@ -20,7 +20,10 @@ API-Referenz docs.api.wanikani.com.
   Fehler = alle falschen Antworten des Durchgangs, Bedeutung + Lesung zusammen.
 - Freischalten: Level ≤ eigenes Level und alle Voraussetzungen haben EINMAL
   Guru erreicht (`passed_at`). Bausteine → Zeichen → Wörter (`js/sprachen.js`).
-- Level-Aufstieg bei ⌈90 %⌉ der Zeichen des Levels auf Guru (Kurdisch: Wörter).
+- Level-Aufstieg bei ⌈90 %⌉ der Zeichen des Levels, die EINMAL Guru waren
+  (`passed_at`, Kurdisch: Wörter). Fällt eins später zurück, zählt es
+  trotzdem; das Level sinkt nie. Die Kachel ist dann fertig: kein
+  Fortschrittsbalken mehr (Kilian, 13.12.2026).
 - Lektionen in Paketen (Standard 5) mit Quiz; Quiz-Fehler zählen nicht.
 - **Wiederholungen werden pro ITEM gezählt** — Bedeutung und Lesung zusammen
   sind eine (Kilian, 13.12.2026; so zählt auch WaniKani): Sprachwahl,

@@ -96,6 +96,12 @@ test('Level steigt bei 90 % der Zeichen', () => {
   assert.equal(neuesLevel(items, stand, 'character', 1), 1);
   stand.set('character:休', { srs: 6, started_at: 1, passed_at: 1 });
   assert.equal(neuesLevel(items, stand, 'character', 1), 2);
+  // Einmal Guru reicht: Zurückgefallene zählen weiter, das Level sinkt nie.
+  stand.set('character:一', { srs: 2, started_at: 1, passed_at: 1 });
+  stand.set('character:休', { srs: 1, started_at: 1, passed_at: 1 });
+  assert.equal(levelFortschritt(items, stand, 'character', 1).bestanden, 2);
+  assert.equal(neuesLevel(items, stand, 'character', 1), 2);
+  assert.equal(neuesLevel(items, new Map(), 'character', 2), 2);
 });
 
 test('Fällig: nur gelernte, nicht gebrannte, Termin erreicht', () => {

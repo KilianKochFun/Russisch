@@ -44,12 +44,14 @@ const GRUPPEN_NAME = { apprentice: 'Apprentice', guru: 'Guru', master: 'Master',
 const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const prozent = x => (x == null ? '–' : `${Math.round(100 * x)} %`);
 
-// Eine Item-Kachel. Gelernte, nicht gebrannte Items bekommen unten einen
-// Balken: wie weit bis Guru.
+// Eine Item-Kachel. Gelernte Items bekommen unten einen Balken: wie weit bis
+// Guru. Wer EINMAL Guru war (passed_at), ist fertig — kein Balken mehr, auch
+// wenn es später zurückfällt; es zählt weiter fürs Level-Up (Kilian, 13.12.2026).
 export function kachel(i, d, unten = '') {
   const st = d.stand.get(i.key);
   const frei = istFrei(i, d.stand, d.level);
-  const klasse = st?.burned_at ? 'gebrannt' : st?.started_at ? 'stufe' : frei ? 'frei' : 'gesperrt';
+  const klasse = st?.burned_at ? 'gebrannt' : st?.passed_at != null ? 'bestanden'
+    : st?.started_at ? 'stufe' : frei ? 'frei' : 'gesperrt';
   const titel = st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt';
   const balken = klasse === 'stufe' ? ` style="--s:${stufenAnteil(st)}"` : '';
   const knopf = `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}" title="${e(titel)}"${balken}>${anzeigeHtml(i)}</button>`;
