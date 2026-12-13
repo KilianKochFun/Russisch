@@ -22,6 +22,10 @@ API-Referenz docs.api.wanikani.com.
   Guru erreicht (`passed_at`). Bausteine → Zeichen → Wörter (`js/sprachen.js`).
 - Level-Aufstieg bei ⌈90 %⌉ der Zeichen des Levels auf Guru (Kurdisch: Wörter).
 - Lektionen in Paketen (Standard 5) mit Quiz; Quiz-Fehler zählen nicht.
+- **Wiederholungen werden pro ITEM gezählt** — Bedeutung und Lesung zusammen
+  sind eine (Kilian, 13.12.2026; so zählt auch WaniKani): Sprachwahl,
+  Überblick, „übrig“ in der Sitzung, Vorschau, „Erledigt“, Heatmap. Nur
+  Trefferquote und Fehlerzahlen zählen einzelne Antworten.
 - Sitzung: aktiver Pool von 10 Items, „Abschluss“ nimmt keine neuen mehr.
 - Tippfehler-Toleranz bei Bedeutungen ist eine EIGENE Regel (WaniKani hat seine
   nicht veröffentlicht): unter 4 Buchstaben exakt, bis 6 → 1, bis 10 → 2.
@@ -38,7 +42,14 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 - Zhuyin selbst ist KEIN Lernstoff (Kilian kann es lesen); die
   `zhuyin`-Zeilen in `vocab_items` werden ignoriert.
 - Pedal: aufdecken und selbst bewerten, drei frei belegbare Tasten
-  (richtig, anhören/doch richtig, falsch). Pedale gelten im ganzen Lernbereich:
+  (richtig, anhören, falsch).
+- Knöpfe der Karte stehen immer als Reihe direkt unter der Frage bzw. dem
+  Eingabefeld (links → rechts = A, B, C), Lösung und Info darunter — beim
+  Antippen bleibt alles an seinem Platz. Aufdecken, Prüfen und „Weiter“ nach
+  falsch gehen über die ganze Reihe.
+- Nach einer falschen Antwort steht oben rechts **„↩ Zurück“** (Pedal C): nimmt
+  die Antwort zurück, dieselbe Frage ist wieder offen (Tippen: Eingabe bleibt
+  zum Verbessern). „Doch richtig“ gibt es nicht mehr (Kilian, 13.12.2026). Pedale gelten im ganzen Lernbereich:
   Lektion und Item-Fenster (A nächster Reiter/Item, C zurück, B anhören),
   Karten (auch im Tipp-Modus nach der Antwort), Zusammenfassung (A nächste
   Runde, C Überblick). Überblick und Einstellungen sind Touch. Ein Tastendruck
@@ -60,7 +71,7 @@ Geräten gleich; „Lernen“ steht immer oben. `js/widgets.js` zeichnet,
 - Ohne Protokoll: Level-Fortschritt je Typ mit Levelwahl, nächste 24 h,
   Wochenvorschau, Verteilung je Typ, kürzlich gelernt/gebrannt.
 - Aus dem Antwort-Protokoll (`antworten`): Trefferquote 7 Tage, erledigt
-  (7 Tage/Monat/gesamt = richtig beantwortete Fragen), Lerntage-Heatmap,
+  (7 Tage/Monat/gesamt = fertige Wiederholungen, also Items), Lerntage-Heatmap,
   kürzliche Fehler (24 h) und Wackelkandidaten (< 75 %, ≥ 4 Antworten) — beide
   mit „Nachüben“ ohne Einfluss aufs SRS.
 - Tageslimit für neue Lektionen (`tageslimit`, 0 = aus); gilt nicht für Sätze.
@@ -154,10 +165,11 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.
 - `antworten` — eine Zeile je beantworteter Frage einer Wiederholung (id von
-  der App, damit Offline-Wiederholungen nicht doppelt zählen; „Doch richtig“
-  überschreibt dieselbe Zeile). Auswertung über `antwort_tage(lang, tz)` und
-  `antwort_items(lang)` (security invoker, RLS). Migration
-  `20261210180000_antworten.sql`.
+  der App, damit Offline-Wiederholungen nicht doppelt zählen; nach „Zurück“
+  überschreibt die neue Antwort dieselbe Zeile). Auswertung über
+  `antwort_tage(lang, tz)` (Antworten, richtige, `wiederholungen` = fertige
+  Items) und `antwort_items(lang)` (security invoker, RLS). Migrationen
+  `20261210180000_antworten.sql`, `20261213120000_wiederholungen.sql`.
 - `notizen` — eigene Eselsbrücken je Item (Bedeutung, Lesung), RLS, Migration
   `20261210200000_notizen.sql`; laufen über dieselbe Warteschlange.
 - `settings.data.app2` — Einstellungen. `profiles` — Anzeigename.

@@ -125,12 +125,24 @@ test('Sitzung: Item ist erst fertig, wenn Bedeutung UND Lesung richtig waren; Fe
   assert.equal(s.naechste(), null);
 });
 
-test('Sitzung: „doch richtig“ nimmt den Fehler zurück', () => {
+test('Sitzung: „Zurück“ nimmt den Fehler zurück, dieselbe Frage ist wieder offen', () => {
   const s = neueSitzung([nach('component:亻')]);
   s.naechste();
   s.antwort(false);
-  const r = s.dochRichtig();
+  assert.equal(s.zuruecknehmen(), true);
+  assert.equal(s.zuruecknehmen(), false);              // nur einmal, direkt danach
+  const r = s.antwort(true);                            // ohne naechste(): dieselbe Frage
+  assert.equal(r.fertig.item.key, 'component:亻');
   assert.equal(r.fertig.fehler, 0);
+  // Zurück und wieder falsch: bleibt ein Fehler
+  const t = neueSitzung([nach('component:亻')]);
+  t.naechste(); t.antwort(false); t.zuruecknehmen(); t.antwort(false);
+  t.naechste();
+  assert.equal(t.antwort(true).fertig.fehler, 1);
+  // nach einer richtigen Antwort gibt es nichts zurückzunehmen
+  const u = neueSitzung([nach('character:休')]);
+  u.naechste(); u.antwort(true);
+  assert.equal(u.zuruecknehmen(), false);
 });
 
 test('Sitzung: Abschluss nimmt keine neuen Items mehr', () => {
@@ -247,13 +259,15 @@ test('Sätze: eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung
   assert.deepEqual(lektionen(s, new Map(), 1, ['satz']), []);
 });
 
-test('Wiederholungen zählen Fragen: Bedeutung und Lesung einzeln', async () => {
-  const { fragenZahl } = await import('../js/freischalten.js');
-  assert.equal(fragenZahl([nach('character:休'), nach('component:亻'), nach('word:休一')]), 5);
-  const s = neueSitzung([nach('character:休'), nach('component:亻')]);
-  assert.equal(s.offeneFragen, 3);
-  s.naechste(); s.antwort(true);
-  assert.equal(s.offeneFragen, 2);
+test('Wiederholungen zählen Items: Bedeutung und Lesung zusammen eine', () => {
+  const s = neueSitzung([nach('character:休'), nach('component:亻')], { zufall: () => 0 });
+  assert.equal(s.rest, 2);
+  assert.deepEqual(s.naechste(), { item: nach('character:休'), frage: 'bedeutung' });
+  s.antwort(true);
+  assert.equal(s.rest, 2);                              // 休 halb fertig zählt noch als eine
+  assert.equal(s.naechste().frage, 'lesung');
+  s.antwort(true);
+  assert.equal(s.rest, 1);
 });
 
 // ── Statistik für die Widgets ────────────────────────────────────────────────
@@ -262,14 +276,14 @@ test('Wochenvorschau: jetzt fällig, heute, morgen; gebrannt zählt nicht', asyn
   const { wochenVorschau } = await import('../js/statistik.js');
   const jetzt = new Date(2026, 11, 10, 10, 0).getTime();
   const stand = new Map([
-    ['character:休', { srs: 2, started_at: 1, available_at: jetzt - H }],          // 2 Fragen, jetzt fällig
+    ['character:休', { srs: 2, started_at: 1, available_at: jetzt - H }],          // 2 Fragen = 1 Wiederholung, jetzt fällig
     ['component:亻', { srs: 3, started_at: 1, available_at: jetzt + 2 * H }],      // heute
     ['component:一', { srs: 5, started_at: 1, available_at: jetzt + 30 * H }],     // morgen 16 Uhr
     ['component:木', { srs: 9, started_at: 1, available_at: null }],
   ]);
   const v = wochenVorschau(items, stand, jetzt, 7);
-  assert.equal(v.jetztFaellig, 2);
-  assert.deepEqual(v.tage.slice(0, 3).map(t => [t.neu, t.summe]), [[1, 3], [1, 4], [0, 4]]);
+  assert.equal(v.jetztFaellig, 1);
+  assert.deepEqual(v.tage.slice(0, 3).map(t => [t.neu, t.summe]), [[1, 2], [1, 3], [0, 3]]);
 });
 
 test('Verteilung je Typ, Lektionen heute, Sperrgrund, Kachel-Balken', async () => {
@@ -299,17 +313,20 @@ test('Trefferquote, erledigt, Heatmap aus dem Antwort-Protokoll', async () => {
   const jetzt = new Date(2026, 11, 10, 10, 0).getTime();   // Donnerstag
   const tag = n => tagSchluessel(new Date(2026, 11, 10 + n, 12).getTime());
   const tage = tageMap([
-    { tag: tag(0), antworten: 10, richtig: 8 },
-    { tag: tag(-6), antworten: 10, richtig: 10 },     // noch in den 7 Tagen
-    { tag: tag(-7), antworten: 4, richtig: 2 },       // Vorwoche
-    { tag: tag(-15), antworten: 5, richtig: 5 },      // November
+    { tag: tag(0), antworten: 10, richtig: 8, wiederholungen: 5 },
+    { tag: tag(-6), antworten: 10, richtig: 10, wiederholungen: 6 },     // noch in den 7 Tagen
+    { tag: tag(-7), antworten: 4, richtig: 2, wiederholungen: 1 },       // Vorwoche
+    { tag: tag(-15), antworten: 5, richtig: 5, wiederholungen: 3 },      // November
   ]);
   const q = quote(tage, jetzt);
-  assert.deepEqual(q.jetzt, { antworten: 20, richtig: 18 });
+  assert.deepEqual(q.jetzt, { antworten: 20, richtig: 18, wiederholungen: 11 });
   assert.equal(q.anteil, 0.9);
   assert.equal(q.anteilVorher, 0.5);
+  // „Erledigt“ zählt Wiederholungen (Items), nicht Antworten
   const r = erledigt(tage, jetzt);
-  assert.deepEqual(r, { woche: 18, vorwoche: 2, monat: 20, vormonat: 5, gesamt: 25 });   // 3.12. zählt noch zum Dezember
+  assert.deepEqual(r, { woche: 11, vorwoche: 1, monat: 12, vormonat: 3, gesamt: 15 });   // 3.12. zählt noch zum Dezember
+  // Alte Datenbank ohne Spalte: richtig als Ersatz
+  assert.equal(tageMap([{ tag: tag(0), antworten: 3, richtig: 2 }]).get(tag(0)).wiederholungen, 2);
   const h = heatmap(tage, new Map([[tag(0), 3]]), jetzt, 26);
   assert.equal(h.spalten.length, 26);
   assert.ok(h.spalten.every(s => s.length === 7));

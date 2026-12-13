@@ -90,8 +90,9 @@ try {
   await seite.click('form button');
   await seite.waitForSelector('text=Sprachen');
   await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
-  const startText = await seite.textContent('#sprachen');
-  pruefe(/Level 1 · 0 Wiederholungen · \d+ Lektionen/.test(startText), 'Sprachwahl zeigt Level, Wiederholungen, Lektionen');
+  const startZeilen = await seite.locator('.sprache >> nth=0').locator('[data-z] > span').allTextContents();
+  pruefe(startZeilen.length === 3 && startZeilen[0] === 'Level 1' && startZeilen[1] === '0 Wiederholungen' && /^\d+ Lektionen$/.test(startZeilen[2]),
+    `Sprachwahl zeigt Level, Wiederholungen, Lektionen je in einer Zeile (${startZeilen.join(' | ')})`);
   await bild('1-sprachen');
 
   console.log('Überblick Mandarin');
@@ -127,15 +128,18 @@ try {
   }
   pruefe(await seite.isVisible('.karte .frage'), 'Lektion lässt sich mit A bis ins Quiz durchblättern');
 
-  console.log('Quiz: erste Karte falsch tippen, „doch richtig“, dann Pedal');
+  console.log('Quiz: erste Karte falsch tippen, „Zurück“, nochmal falsch, dann Pedal');
   await seite.waitForSelector('#eingabe');
   await seite.fill('#eingabe', 'qqq');
   await seite.keyboard.press('Enter');
   await seite.waitForSelector('.antwort.falsch');
   pruefe(await seite.isVisible('.loesung'), 'falsche Antwort zeigt die Lösung');
   await bild('4-falsch');
-  await seite.click('[data-a=doch]');
-  pruefe(await seite.isVisible('.antwort.richtig'), '„Doch richtig“ färbt grün');
+  pruefe(await seite.isVisible('[data-a=zurueck]') && !(await seite.isVisible('[data-a=modus]')), 'nach falsch steht oben „Zurück“ statt des Modus-Knopfs');
+  await seite.click('[data-a=zurueck]');
+  pruefe(!(await seite.isVisible('.antwort.falsch')) && await seite.isEditable('#eingabe') && !(await seite.isVisible('.loesung')), '„Zurück“ öffnet die Frage wieder');
+  await seite.keyboard.press('Enter');                   // noch „qqq“ im Feld → wieder falsch
+  await seite.waitForSelector('.antwort.falsch');
   await seite.keyboard.press('Enter');
   await seite.click('[data-a=modus]');
   await seite.waitForSelector('[data-a=auf]');
@@ -162,11 +166,16 @@ try {
   pruefe(await seite.textContent('[data-a=wdh] b') === '5', '5 Wiederholungen fällig');
   await seite.click('[data-a=wdh]');
   await seite.waitForSelector('[data-a=auf]');
+  pruefe((await seite.textContent('.sitzung-kopf .leise')).startsWith('5 übrig'), 'Kopf zählt Items („5 übrig“)');
   // erste Frage falsch, Rest richtig
   await seite.keyboard.press('a'); await seite.waitForTimeout(100);
   const falschesItem = await seite.textContent('.karte .zeichen');
   await seite.keyboard.press('c'); await seite.waitForTimeout(100);
   await bild('6-wdh-falsch');
+  // Pedal C nach falsch = Zurück zum Bewerten; dann wirklich falsch
+  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
+  pruefe(await seite.isVisible('[data-a=ja]') && !(await seite.isVisible('[data-a=zurueck]')), 'Pedal C nach falsch geht zurück zum Bewerten');
+  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
   await seite.keyboard.press('a'); await seite.waitForTimeout(100);
   for (let i = 0; i < 40; i++) {
     if (await seite.isVisible('h1:has-text("wiederholt")')) break;
@@ -180,7 +189,7 @@ try {
   const stufen = zeilen.map(z => z.srs).sort().join(',');
   pruefe(stufen === '1,2,2,2,2', `Stufen nach Wiederholung 1× Fehler → 1, 4× richtig → 2 (${stufen}; falsch war ${falschesItem.trim()})`);
   const prot = await (await rest(`antworten?user_id=eq.${nutzer.id}&select=richtig`)).json();
-  pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch (${prot.length})`);
+  pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch — „Zurück“ legt keine zweite Zeile an (${prot.length})`);
 
   console.log('Gespräche');
   await seite.keyboard.press('c');                       // Zusammenfassung → Überblick (Pedal C)

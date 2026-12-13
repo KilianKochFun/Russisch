@@ -1,8 +1,9 @@
 // Reine Auswertungen für die Widgets im Überblick — ohne Browser, ohne
 // Datenbank, getestet in tests/logik.test.mjs.
 //
-// Zählweise wie überall in der App: Wiederholungen sind FRAGEN (Bedeutung und
-// Lesung einzeln). „Erledigt“ = richtig beantwortete Fragen.
+// Zählweise wie überall in der App: eine Wiederholung ist ein ITEM (Bedeutung
+// und Lesung zusammen). „Erledigt“ = fertige Wiederholungen (antwort_tage()
+// liefert sie als `wiederholungen`). Trefferquote und Fehler zählen Antworten.
 // Tage sind Kalendertage in Ortszeit des Geräts.
 
 import { STUFEN, BESTANDEN } from './srs.js';
@@ -27,7 +28,7 @@ const imSrs = z => gelernt(z) && z.srs <= 8 && z.available_at != null;
 
 // ── Vorschau ─────────────────────────────────────────────────────────────────
 
-// Pro Tag (heute + die nächsten Tage): neu fällige Fragen und die Summe, die
+// Pro Tag (heute + die nächsten Tage): neu fällige Items und die Summe, die
 // dann ansteht, wenn man bis dahin nichts macht (inkl. der jetzt fälligen).
 export function wochenVorschau(items, stand, jetzt, tage = 7) {
   const tageListe = Array.from({ length: tage }, (_, i) => ({ beginn: tagesbeginn(jetzt, i), neu: 0, summe: 0 }));
@@ -36,11 +37,11 @@ export function wochenVorschau(items, stand, jetzt, tage = 7) {
   for (const i of items) {
     const z = stand.get(i.key);
     if (!imSrs(z)) continue;
-    if (z.available_at <= jetzt) { jetztFaellig += i.fragen.length; continue; }
+    if (z.available_at <= jetzt) { jetztFaellig++; continue; }
     if (z.available_at >= ende) continue;
     let k = tage - 1;
     while (k > 0 && z.available_at < tageListe[k].beginn) k--;
-    tageListe[k].neu += i.fragen.length;
+    tageListe[k].neu++;
   }
   let summe = jetztFaellig;
   for (const t of tageListe) { summe += t.neu; t.summe = summe; }
@@ -100,16 +101,19 @@ export function stufenAnteil(z) {
 
 // ── Aus dem Antwort-Protokoll ────────────────────────────────────────────────
 
-// zeilen aus antwort_tage(): [{ tag: 'JJJJ-MM-TT', antworten, richtig }] → Map
+// zeilen aus antwort_tage(): [{ tag: 'JJJJ-MM-TT', antworten, richtig, wiederholungen }] → Map
 export function tageMap(zeilen) {
-  return new Map((zeilen || []).map(z => [z.tag, { antworten: Number(z.antworten), richtig: Number(z.richtig) }]));
+  return new Map((zeilen || []).map(z => [z.tag, {
+    antworten: Number(z.antworten), richtig: Number(z.richtig),
+    wiederholungen: Number(z.wiederholungen ?? z.richtig),
+  }]));
 }
 
 function summeZwischen(tage, von, bis) {   // von inkl., bis exkl. (Zeitpunkte)
-  const s = { antworten: 0, richtig: 0 };
+  const s = { antworten: 0, richtig: 0, wiederholungen: 0 };
   for (let t = von; t < bis; t = tagesbeginn(t, 1)) {
     const w = tage.get(tagSchluessel(t));
-    if (w) { s.antworten += w.antworten; s.richtig += w.richtig; }
+    if (w) { s.antworten += w.antworten; s.richtig += w.richtig; s.wiederholungen += w.wiederholungen; }
   }
   return s;
 }
@@ -123,14 +127,14 @@ export function quote(tage, jetzt) {
   return { jetzt: jetztS, vorher, anteil: p(jetztS), anteilVorher: p(vorher) };
 }
 
-// Erledigte Fragen: 7 Tage, Vorwoche, dieser Monat, Vormonat, gesamt.
+// Erledigte Wiederholungen (Items): 7 Tage, Vorwoche, dieser Monat, Vormonat, gesamt.
 export function erledigt(tage, jetzt) {
   const d = new Date(jetzt);
   const monatsAnfang = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   const vormonatsAnfang = new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime();
-  const r = (von, bis) => summeZwischen(tage, von, bis).richtig;
+  const r = (von, bis) => summeZwischen(tage, von, bis).wiederholungen;
   let gesamt = 0;
-  for (const w of tage.values()) gesamt += w.richtig;
+  for (const w of tage.values()) gesamt += w.wiederholungen;
   return {
     woche: r(tagesbeginn(jetzt, -6), tagesbeginn(jetzt, 1)),
     vorwoche: r(tagesbeginn(jetzt, -13), tagesbeginn(jetzt, -6)),
@@ -153,7 +157,7 @@ export function lektionenProTag(items, stand) {
 }
 
 // Heatmap: `wochen` Spalten (Montag oben), die letzte enthält heute.
-// → { spalten: [[{ schluessel, beginn, antworten, richtig, lektionen, zukunft }] × 7], max }
+// → { spalten: [[{ schluessel, beginn, antworten, richtig, wiederholungen, lektionen, zukunft }] × 7], max }
 export function heatmap(tage, lektionen, jetzt, wochen = 26) {
   const heute = tagesbeginn(jetzt);
   const wochentag = (new Date(heute).getDay() + 6) % 7;          // Mo = 0
@@ -165,8 +169,8 @@ export function heatmap(tage, lektionen, jetzt, wochen = 26) {
     for (let t = 0; t < 7; t++) {
       const beginn = tagesbeginn(start, 7 * w + t);
       const k = tagSchluessel(beginn);
-      const a = tage.get(k) || { antworten: 0, richtig: 0 };
-      const zelle = { schluessel: k, beginn, antworten: a.antworten, richtig: a.richtig, lektionen: lektionen.get(k) || 0, zukunft: beginn > heute };
+      const a = tage.get(k) || { antworten: 0, richtig: 0, wiederholungen: 0 };
+      const zelle = { schluessel: k, beginn, antworten: a.antworten, richtig: a.richtig, wiederholungen: a.wiederholungen, lektionen: lektionen.get(k) || 0, zukunft: beginn > heute };
       max = Math.max(max, zelle.antworten + zelle.lektionen);
       spalte.push(zelle);
     }

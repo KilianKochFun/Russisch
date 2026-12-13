@@ -104,18 +104,20 @@ export function starteWiederholung(ziel, ctx) {
   vorladen(liste.slice(0, 150).map(i => audioText(i, ctx.lang)), SPRACHEN[ctx.lang].audio);
   const sitzung = neueSitzung(liste);
   const erledigt = [];
-  let antworten = 0, richtigeAntworten = 0, letzte = null;
+  let antworten = 0, richtigeAntworten = 0, letzte = null, ueberschreiben = null;
   fragenSchleife(ziel, ctx, sitzung, {
-    titel: () => `${sitzung.offeneFragen} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
+    titel: () => `${sitzung.rest} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
     abschluss: true,
-    // Jede Antwort ins Protokoll (Statistik); „Doch richtig“ korrigiert dieselbe Zeile.
+    // Jede Antwort ins Protokoll (Statistik). Nach „Zurück“ überschreibt die
+    // neue Antwort dieselbe Zeile, statt eine zweite anzulegen.
     zaehle: (richtig, f) => {
       antworten++; if (richtig) richtigeAntworten++;
-      letzte = protokolliere(ctx.lang, f.item.key, f.frage, richtig);
+      letzte = protokolliere(ctx.lang, f.item.key, f.frage, richtig, ueberschreiben);
+      ueberschreiben = null;
     },
-    doch: f => {
-      richtigeAntworten++;
-      if (letzte?.item_key === f.item.key && letzte.frage === f.frage) letzte = protokolliere(ctx.lang, f.item.key, f.frage, true, letzte);
+    zurueck: f => {
+      antworten--;   // die zurückgenommene Antwort war falsch
+      if (letzte?.item_key === f.item.key && letzte.frage === f.frage) ueberschreiben = letzte;
     },
     fertig: ({ item, fehler }) => {
       const alt = ctx.stand.get(item.key);
@@ -141,7 +143,7 @@ export function starteUeben(ziel, ctx, items, name) {
   const sitzung = neueSitzung(ordne(items));
   const fertig = [];
   fragenSchleife(ziel, ctx, sitzung, {
-    titel: () => `${name} · ${sitzung.offeneFragen} übrig`,
+    titel: () => `${name} · ${sitzung.rest} übrig`,
     fertig: r => fertig.push(r),
     ende: () => zusammenfassung(ziel, ctx, `${fertig.length} Items geübt`, fertig, {
       unterzeile: 'Üben ändert nichts am SRS.',
@@ -189,10 +191,10 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
         const r = sitzung.antwort(richtig);
         if (r.fertig) opt.fertig(r.fertig);
       },
-      onDochRichtig: () => {
-        opt.doch?.(frage);
-        const r = sitzung.dochRichtig();
-        if (r.fertig) opt.fertig(r.fertig);
+      onZurueck: () => {
+        if (!sitzung.zuruecknehmen()) return false;
+        opt.zurueck?.(frage);
+        return true;
       },
       onWeiter: () => { frage = sitzung.naechste(); zeige(); },
       onModus: neu => { speichereEinstellungen({ modus: neu }); zeige(); },

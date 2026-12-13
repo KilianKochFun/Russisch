@@ -68,11 +68,10 @@ export function verteilung(items, stand) {
   return v;
 }
 
-// Anzahl Fragen (Bedeutung und Lesung zählen einzeln) — so werden
-// Wiederholungen überall gezählt.
-export const fragenZahl = items => items.reduce((n, i) => n + i.fragen.length, 0);
+// Wiederholungen werden überall pro ITEM gezählt: Bedeutung und Lesung
+// zusammen sind eine Wiederholung (Kilian, 13.12.2026; so zählt auch WaniKani).
 
-// Wie viele Wiederholungen (Fragen) in den nächsten Stunden dazukommen.
+// Wie viele Wiederholungen (Items) in den nächsten Stunden dazukommen.
 export function vorschau(items, stand, jetzt, stunden = 24) {
   const STUNDE = 3600 * 1000;
   const proStunde = new Map();
@@ -80,7 +79,7 @@ export function vorschau(items, stand, jetzt, stunden = 24) {
     const z = stand.get(i.key);
     if (!istGelernt(z) || z.srs < 1 || z.srs > 8 || z.available_at == null) continue;
     if (z.available_at <= jetzt || z.available_at > jetzt + stunden * STUNDE) continue;
-    proStunde.set(z.available_at, (proStunde.get(z.available_at) || 0) + i.fragen.length);
+    proStunde.set(z.available_at, (proStunde.get(z.available_at) || 0) + 1);
   }
   return [...proStunde.entries()].sort((a, b) => a[0] - b[0]).map(([zeit, anzahl]) => ({ zeit, anzahl }));
 }

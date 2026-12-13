@@ -45,7 +45,7 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
 
   // richtig: true/false. Gibt { fertig: { item, fehler } } zurück, wenn das
   // Item damit abgeschlossen ist, sonst {}.
-  let zuletztFalsch = null;    // { eintrag, frage } — für „doch richtig“
+  let zuletztFalsch = null;    // { eintrag, frage } — für „Zurück“
 
   function richtigVerbuchen(eintrag, frage) {
     eintrag.offen = eintrag.offen.filter(f => f !== frage);
@@ -63,25 +63,26 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
     return richtigVerbuchen(eintrag, frage);
   }
 
-  // Die letzte Antwort war doch richtig (Tippfehler, falsches Pedal): Fehler
-  // zurücknehmen und als richtig verbuchen. Geht nur direkt danach.
-  function dochRichtig() {
-    if (!zuletztFalsch) return {};
+  // „Zurück“ nach einer falschen Antwort (Tippfehler, falsches Pedal): Der
+  // Fehler wird zurückgenommen und dieselbe Frage ist wieder offen, um sie neu
+  // zu beantworten. Geht nur direkt danach, vor „Weiter“.
+  function zuruecknehmen() {
+    if (!zuletztFalsch) return false;
     const { eintrag, frage } = zuletztFalsch;
     zuletztFalsch = null;
     eintrag.fehler--;
-    return richtigVerbuchen(eintrag, frage);
+    aktuell = { eintrag, frage };
+    return true;
   }
 
   return {
     naechste,
     antwort,
-    dochRichtig,
+    zuruecknehmen,
     abschliessen() { abschluss = true; },
     get imAbschluss() { return abschluss; },
+    // Noch offene Wiederholungen = Items (Bedeutung und Lesung zusammen eine).
     get rest() { return vorrat.length + pool.length; },
-    // Offene Fragen: Bedeutung und Lesung zählen einzeln.
-    get offeneFragen() { return vorrat.reduce((n, i) => n + i.fragen.length, 0) + pool.reduce((n, e) => n + e.offen.length, 0); },
     get angefangen() { return pool.length; },
   };
 }

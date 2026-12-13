@@ -69,6 +69,8 @@
   /* Sprachwahl und Dashboard */
   .sprache { text-align: left; display: block; width: 100%; padding: 18px; }
   .sprache .gross { font-size: 1.6rem; font-weight: 700; }
+  .sprache [data-z] > span { display: block; }
+  .sprache [data-z] b { color: var(--text); }
   .zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .zahl { font-size: 1.15rem; padding: 18px; text-align: left; background: var(--flaeche2); border-radius: 14px; }
   .zahl b { display: block; font-size: 2.2rem; }
@@ -164,8 +166,10 @@
   .balken { height: 10px; background: var(--flaeche2); border-radius: 6px; overflow: hidden; }
   .balken > div { height: 100%; background: var(--gruen); }
   .kacheln { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* Mehrere Zeichen (Wörter) bleiben in einer Zeile, die Kachel wird breiter */
   .mini { min-width: 46px; height: 46px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; position: relative;
-          font-family: var(--cjk); font-size: 1.4rem; color: #fff; background: var(--flaeche2); border: 0; }
+          font-family: var(--cjk); font-size: 1.4rem; color: #fff; background: var(--flaeche2); border: 0;
+          white-space: nowrap; flex: none; }
   /* Balken unten in der Kachel: Weg bis Guru (--s = 0 … 1) */
   .mini.stufe::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: 4px; height: 3px; border-radius: 2px;
           background: linear-gradient(to right, rgba(255,255,255,.95) calc(var(--s) * 100%), rgba(255,255,255,.28) 0); }
@@ -207,6 +211,7 @@
   .is-liste.spalte { flex-direction: column; align-items: stretch; }
   .is-verweis { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; text-align: left; background: var(--flaeche2); }
   .is-verweis .mini { pointer-events: none; }
+  .is-verweis > span:last-child { min-width: 0; }
   .is-lesung { font-size: 2.2rem; margin: 4px 0 12px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .is-lesung button { font-size: 1rem; }
   .is-satz { border-left: 3px solid var(--akzent); padding: 6px 12px; margin: 10px 0; }
@@ -301,13 +306,14 @@
   .loesung { text-align: center; font-size: 1.3rem; margin: 10px 0 0; }
   .knoepfe { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin-top: 12px; }
   .knoepfe button { padding: 16px; font-size: 1.05rem; }
-  /* Nach der Antwort: Nebenknöpfe links, „Weiter“ füllt den Rest */
-  .reihe { display: flex; gap: 10px; margin-top: 12px; }
-  .reihe button { padding: 16px; font-size: 1.05rem; }
-  .reihe .haupt { flex: 1; }
-  /* Pedal: drei feste Spalten wie die drei Pedale */
+  /* Knopfreihe der Karte: drei feste Spalten wie die drei Pedale (A, B, C),
+     immer direkt unter Frage/Eingabe; Aufdecken, Prüfen und Weiter nach
+     falsch gehen über die ganze Reihe. */
   .pedal3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
   .pedal3 button { padding: 16px 6px; font-size: 1.05rem; }
+  .pedal3 .ganz { grid-column: 1 / -1; }
+  .karte .vorn .kopf-rechts { position: absolute; right: 10px; top: 8px; display: flex; gap: 6px; }
+  .karte .vorn .kopf-rechts [hidden] { display: none; }
   .modus-label { font-size: .8rem; opacity: .8; color: #fff; }
   button.ok { background: var(--gruen); border-color: var(--gruen); color: #fff; }
   button.nein { background: var(--rot); border-color: var(--rot); color: #fff; }

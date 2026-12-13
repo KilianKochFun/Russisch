@@ -102,7 +102,7 @@ export function speichereZustand(lang, stand, key, zustand) {
 // ── Antwort-Protokoll und Statistik ──────────────────────────────────────────
 
 // Eine beantwortete Frage einer Wiederholung festhalten. Gibt die Zeile zurück;
-// „Doch richtig“ ruft noch einmal mit `vorher` auf und überschreibt dieselbe
+// nach „Zurück“ kommt die neue Antwort mit `vorher` und überschreibt dieselbe
 // Zeile (gleiche id), statt eine zweite anzulegen.
 export function protokolliere(lang, itemKey, frage, richtig, vorher = null) {
   const zeile = {

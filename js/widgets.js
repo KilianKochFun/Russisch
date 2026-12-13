@@ -193,7 +193,7 @@ function erledigtWidget(d) {
     <div><b>${r.woche}</b><span>7 Tage</span><small class="leise">davor ${r.vorwoche}</small></div>
     <div><b>${r.monat}</b><span>dieser Monat</span><small class="leise">Vormonat ${r.vormonat}</small></div>
     <div><b>${r.gesamt}</b><span>gesamt</span></div></div>
-    <div class="leise klein-text" style="margin-top:8px">Gezählt werden richtig beantwortete Fragen.</div>`;
+    <div class="leise klein-text" style="margin-top:8px">Eine Wiederholung = Bedeutung und Lesung eines Items.</div>`;
 }
 
 function heatmapWidget(d) {
@@ -221,7 +221,7 @@ function heatmapWidget(d) {
 export function tagText(z) {
   if (!z) return '';
   const datum = new Date(z.beginn).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-  return `${datum}: ${z.richtig} Wiederholungen${z.antworten > z.richtig ? ` (${z.antworten - z.richtig} Fehler)` : ''}, ${z.lektionen} Lektionen`;
+  return `${datum}: ${z.wiederholungen} Wiederholungen${z.antworten > z.richtig ? ` (${z.antworten - z.richtig} falsche Antworten)` : ''}, ${z.lektionen} Lektionen`;
 }
 
 function fehlerWidget(d) {

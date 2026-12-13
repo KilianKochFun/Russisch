@@ -4,7 +4,7 @@ import { escapeHtml as e, ladeHtml, fehlerText, fehlerHtml } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
 import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
-import { lektionen, faellig, fragenZahl, neuesLevel, hoechstesLevel } from './freischalten.js';
+import { lektionen, faellig, neuesLevel, hoechstesLevel } from './freischalten.js';
 import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from './statistik.js';
 import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel, ordneRaster } from './widgets.js';
 import * as daten from './daten.js';
@@ -153,7 +153,10 @@ async function zeigeStart() {
     box.append(knopf);
     lade(lang).then(z => {
       const n = zahlen(lang);
-      knopf.querySelector('[data-z]').textContent = `Level ${z.level} · ${n.nWdh} Wiederholungen · ${n.nLekt} Lektionen`;
+      // Jede Zahl in eine eigene Zeile, direkt vor ihr Wort — vorher brach
+      // „Level 1 · 28 Wiederholungen · 0 Lektionen“ so um, dass die Zahlen am
+      // falschen Wort hingen.
+      knopf.querySelector('[data-z]').innerHTML = `<span>Level ${z.level}</span><span><b>${n.nWdh}</b> Wiederholungen</span><span><b>${n.nLekt}</b> Lektionen</span>`;
     }).catch(err => { knopf.querySelector('[data-z]').innerHTML = `<span class="fehler-klein">⚠ ${e(fehlerText(err))}</span>`; });
   }
 }
@@ -341,13 +344,13 @@ function ziehe(box, el, ev, fertig) {
   addEventListener('pointercancel', los);
 }
 
-// Lektionen (mit Tageslimit) und Wiederholungen (Fragen) einer Sprache.
+// Lektionen (mit Tageslimit) und Wiederholungen (Items) einer Sprache.
 function zahlen(lang) {
   const z = zustand[lang], s = SPRACHEN[lang], jetzt = Date.now();
   const limit = daten.einstellung().tageslimit;
   const offen = lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length;
   const rest = limit > 0 ? Math.max(0, limit - lektionenHeute(z.items, z.stand, jetzt)) : Infinity;
-  return { offen, rest, nLekt: Math.min(offen, rest), nWdh: fragenZahl(faellig(z.items, z.stand, jetzt)) };
+  return { offen, rest, nLekt: Math.min(offen, rest), nWdh: faellig(z.items, z.stand, jetzt).length };
 }
 
 // Details zu einem Item: Vollbild-Fenster mit Reitern (itemseite.js).
@@ -466,8 +469,8 @@ async function zeigeEinstellungen(opt = {}) {
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
       ${pedalZeile('richtig', 1, 'Aufdecken / Richtig')}
-      ${pedalZeile('anhoeren', 2, 'Anhören / Doch richtig')}
-      ${pedalZeile('falsch', 3, 'Falsch')}
+      ${pedalZeile('anhoeren', 2, 'Anhören')}
+      ${pedalZeile('falsch', 3, 'Falsch / Zurück')}
       <div class="leise" id="pedalHinweis" style="font-size:.9rem">Zum Ändern die Taste antippen und dann das Pedal drücken.</div>
     </div>
     <h2>Bestenliste</h2>
