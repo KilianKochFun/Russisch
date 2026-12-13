@@ -542,3 +542,16 @@ test('Gespräch: logische Reihenfolge, zufällige Varianten, Rückfragen passen 
   assert.deepEqual(stufen({ wer: 'du' }, 'ton'), ['de', 'zh']);
   assert.deepEqual(stufen({ wer: 'info' }, 'ton'), []);
 });
+
+test('Ton eines Satzmusters: nur was im Muster steht, Lücke als Pause, Einzelzeichen über Bopomofo', async () => {
+  const { musterTon, musterTonSchluessel } = await import('../js/dialoge.js');
+  assert.equal(musterTon('不好意思，＿'), '不好意思');
+  assert.equal(musterTon('你會說＿嗎？'), '你會說，嗎？');
+  assert.equal(musterTon('＿在哪裡？'), '在哪裡？');
+  assert.equal(musterTon('我要＿。'), '我要。');
+  assert.equal(musterTon('A還是B？'), '還是？');
+  assert.equal(musterTon('我聽不懂。'), '我聽不懂。');
+  assert.equal(musterTonSchluessel('＿呢？', '＿ ˙ㄋㄜ'), '˙ㄋㄜ');
+  assert.equal(musterTonSchluessel('有＿嗎？', 'ㄧㄡˇ ＿ ˙ㄇㄚ'), '有，嗎？');
+});
+

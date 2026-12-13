@@ -185,3 +185,23 @@ export function lernpfad(bereiche, items, stand, erfolge = {}) {
     };
   });
 }
+
+// Was die Aufnahme eines Satzmusters sagt: genau das, was im Muster steht —
+// die Lücke wird zur kurzen Pause, nichts vom Beispiel dazu (Kilian,
+// 13.12.2026). „你會說＿嗎？“ → „你會說，嗎？“, „不好意思，＿“ → „不好意思“,
+// „A還是B？“ → „還是？“.
+export function musterTon(zh) {
+  return zh.replace(/[A-Za-z]+/g, '＿').replace(/＿/g, '，')
+    .replace(/^[，\s]+/, '')
+    .replace(/[，\s]+([。？！]?)$/, '$1')
+    .replace(/，{2,}/g, '，');
+}
+
+// Wonach die Aufnahme eines Musters heißt: bleibt nur EIN Zeichen übrig
+// („＿位。“, „＿呢？“), über sein Bopomofo (Google spricht dann genau diese
+// Lesung, wie bei den Einzelzeichen), sonst der Text von musterTon().
+export function musterTonSchluessel(zh, zhuyin) {
+  const t = musterTon(zh);
+  const han = [...t].filter(c => /\p{Script=Han}/u.test(c)).length;
+  return han === 1 ? zhuyin.replace(/＿/g, '').trim() : t;
+}

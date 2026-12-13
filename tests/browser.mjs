@@ -116,9 +116,10 @@ try {
   await seite.click('.widgets [data-key^="component:"] >> nth=0');
   await seite.waitForSelector('.overlay .itemseite');
   const reiterZahl = await seite.locator('.overlay [data-reiter]').count();
-  await seite.keyboard.press('a');
-  pruefe(reiterZahl >= 3 && await seite.getAttribute('.overlay [data-reiter="1"]', 'class') === 'aktiv', `Fenster hat ${reiterZahl} Reiter, A wechselt zum nächsten`);
   await seite.keyboard.press('c');
+  pruefe(reiterZahl >= 3 && await seite.getAttribute('.overlay [data-reiter="1"]', 'class') === 'aktiv', `Fenster hat ${reiterZahl} Reiter, C (rechts) wechselt zum nächsten`);
+  await seite.keyboard.press('a');
+  pruefe(await seite.getAttribute('.overlay [data-reiter="0"]', 'class') === 'aktiv', 'A (links) geht einen Reiter zurück');
   await seite.fill('.overlay textarea[data-notiz]', 'Test-Notiz');
   await seite.click('.overlay .is-bedeutung');           // Feld verlassen → speichern
   await bild('2b-item-fenster');
@@ -128,15 +129,15 @@ try {
   await seite.keyboard.press('Escape');
   pruefe(!(await seite.isVisible('.overlay')), 'Escape schließt das Fenster');
 
-  console.log('Lektion (mit Pedal A, auch im Tipp-Modus)');
+  console.log('Lektion (mit Pedal C, auch im Tipp-Modus)');
   await seite.click('[data-a=lekt]');
   await seite.waitForSelector('.itemseite');
   await bild('3-lektion');
   for (let i = 0; i < 40 && !(await seite.isVisible('.karte .frage')); i++) {
-    await seite.keyboard.press('a');                     // Reiter für Reiter, Item für Item, dann Quiz
+    await seite.keyboard.press('c');                     // Reiter für Reiter, Item für Item, dann Quiz
     await seite.waitForTimeout(60);
   }
-  pruefe(await seite.isVisible('.karte .frage'), 'Lektion lässt sich mit A bis ins Quiz durchblättern');
+  pruefe(await seite.isVisible('.karte .frage'), 'Lektion lässt sich mit C bis ins Quiz durchblättern');
 
   console.log('Quiz: erste Karte falsch tippen, auf der nächsten „Zurück“, nochmal falsch, dann Pedal');
   await seite.waitForSelector('#eingabe');
@@ -214,7 +215,7 @@ try {
   pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch — „Zurück“ legt keine zweite Zeile an (${prot.length})`);
 
   console.log('Gespräche als Lernpfad');
-  await seite.keyboard.press('c');                       // Zusammenfassung → Überblick (Pedal C)
+  await seite.keyboard.press('a');                       // Zusammenfassung → Überblick (Pedal A, links)
   await seite.waitForSelector('[data-a=gespraeche]');
   await seite.click('[data-a=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche")');

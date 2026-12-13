@@ -64,6 +64,10 @@ async function texte() {
     for (const z of [...v.zeilen, ...Object.values(v.merke || {})]) if (z.zh) alle.add(z.zh.trim());
   }
   for (const b of dialoge.bereiche) for (const w of b.schema?.woerter || []) alle.add(w.zh.trim());
+  // Satzmuster: genau das, was im Muster steht (musterTonSchluessel in js/dialoge.js, wie audioText in js/info.js)
+  const { musterTonSchluessel } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'js', 'dialoge.js')).href);
+  const { zhuyinAusPinyin } = await import(require('url').pathToFileURL(path.join(__dirname, '..', 'js', 'zhuyin.js')).href);
+  for (const b of dialoge.bereiche) for (const m of b.schema?.muster || []) alle.add(musterTonSchluessel(m.zh, zhuyinAusPinyin(m.py)));
   return [...alle];
 }
 

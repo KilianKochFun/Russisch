@@ -59,10 +59,11 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 - Knöpfe der Karte stehen immer als Reihe direkt unter der Frage bzw. dem
   Eingabefeld (links → rechts = A, B, C), Lösung und Info darunter — beim
   Antippen bleibt alles an seinem Platz.
-- Pedale gelten im ganzen Lernbereich:
-  Lektion und Item-Fenster (A nächster Reiter/Item, C zurück, B anhören),
-  Karten (auch im Tipp-Modus nach der Antwort), Zusammenfassung (A nächste
-  Runde, C Überblick). Überblick und Einstellungen sind Touch. Ein Tastendruck
+- Pedale gelten im ganzen Lernbereich. **Navigation wie die Lage der Pedale**
+  (Kilian, 13.12.2026): links A = zurück, rechts C = weiter, Mitte B =
+  anhören — Lektion und Item-Fenster (A voriger Reiter/Item, C nächster),
+  Zusammenfassung (A Überblick, C nächste Runde). Karten (auch im Tipp-Modus
+  nach der Antwort) wie oben. Überblick und Einstellungen sind Touch. Ein Tastendruck
   löst nur eine Aktion aus (`defaultPrevented`); beim Tippen in Notizen nie.
 
 ## Überblick (Widgets)

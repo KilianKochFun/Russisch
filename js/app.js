@@ -402,8 +402,9 @@ function zeigeDetail(lang, key, verlauf = []) {
     const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
     if (k === 'Escape') { ev.preventDefault(); zu(); }
     else if (k === 'Backspace' && vorher) { ev.preventDefault(); zurueck(); }
-    else if (k === p.richtig || k === 'ArrowRight') { ev.preventDefault(); seite.weiter(); }
-    else if (k === p.falsch || k === 'ArrowLeft') { ev.preventDefault(); if (!seite.zurueck() && vorher) zurueck(); }
+    // wie die Lage der Pedale: links A zurück, rechts C weiter
+    else if (k === p.falsch || k === 'ArrowRight') { ev.preventDefault(); seite.weiter(); }
+    else if (k === p.richtig || k === 'ArrowLeft') { ev.preventDefault(); if (!seite.zurueck() && vorher) zurueck(); }
     else if (k === p.anhoeren) { ev.preventDefault(); seite.hoeren(); }
   };
   function aufraeumenFenster() { stopp(); o.remove(); removeEventListener('keydown', taste); }

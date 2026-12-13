@@ -1,6 +1,7 @@
 // Details zu einem Item: in der Lektion, nach dem Antworten und im Level-Überblick.
 
 import { escapeHtml as e } from './html.js';
+import { musterTon, musterTonSchluessel } from './dialoge.js';
 import { SPRACHEN } from './sprachen.js';
 
 function zeile(titel, wert) {
@@ -84,8 +85,8 @@ export function audioText(item, lang) {
   if (item.typ === 'character' || item.typ === 'word') {
     return [...item.d.zeichen].length === 1 && item.d.zhuyin ? { schluessel: item.d.zhuyin.trim(), text: item.d.zeichen } : item.d.zeichen;
   }
-  // Satzmuster („有＿嗎？“) lassen sich nicht vorlesen: dann das erste Beispiel.
-  if (item.typ === 'muster') return item.d.beispiele?.[0]?.zh || null;
+  // Satzmuster: genau das, was im Muster steht, die Lücke als Pause (js/dialoge.js).
+  if (item.typ === 'muster') return { schluessel: musterTonSchluessel(item.d.zh, item.d.zhuyin || ''), text: musterTon(item.d.zh) };
   if (item.typ === 'gwort') return item.d.zh;
   return null;
 }

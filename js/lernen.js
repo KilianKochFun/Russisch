@@ -39,8 +39,9 @@ export function starteLektionen(ziel, ctx, quelle = null) {
   let i = 0;
 
   // Vorstellung wie bei WaniKani: Vollbild-Ansicht mit Reitern (itemseite.js).
-  // Pedale: A/→/Enter nächster Reiter, nach dem letzten nächstes Item, nach dem
-  // letzten Item das Quiz; C/← zurück; B anhören.
+  // Pedale wie ihre Lage (Kilian, 13.12.2026): links A/← zurück, rechts
+  // C/→/Enter nächster Reiter, nach dem letzten nächstes Item, nach dem
+  // letzten Item das Quiz; Mitte B anhören.
   let reiterStart = 0;
   const vorstellen = () => {
     aufraeumen();
@@ -51,7 +52,7 @@ export function starteLektionen(ziel, ctx, quelle = null) {
         <div class="is-paket">${paket.map((x, n) => `<button class="mini typ-${x.typ}${n === i ? ' aktuell' : ''}" data-paket="${n}">${anzeigeHtml(x)}</button>`).join('')}</div>
         <button class="haupt" data-a="quiz">Quiz →</button>
       </div>
-      <div class="leise klein-text is-tasten">${tasteHtml('richtig')} weiter · ${tasteHtml('falsch')} zurück · ${tasteHtml('anhoeren')} anhören</div>`;
+      <div class="leise klein-text is-tasten">${tasteHtml('richtig')} zurück · ${tasteHtml('anhoeren')} anhören · ${tasteHtml('falsch')} weiter</div>`;
     const seite = itemSeite(ziel, item, ctx, {
       kopfLinks: '<button class="klein" data-a="ende">← Überblick</button>',
       untertitel: `Lektion ${i + 1} / ${paket.length} · ${typName(ctx.lang, item.typ)}`,
@@ -70,8 +71,8 @@ export function starteLektionen(ziel, ctx, quelle = null) {
     setzeTasten(ev => {
       if (tipptGerade() || document.querySelector('.overlay')) return;   // Notiz oder offenes Fenster
       const k = tasteVon(ev);
-      if (k === 'ArrowRight' || k === 'Enter' || k === p.richtig) { ev.preventDefault(); if (!seite.weiter()) naechstes(); }
-      else if (k === 'ArrowLeft' || k === p.falsch) { ev.preventDefault(); if (!seite.zurueck()) voriges(); }
+      if (k === 'ArrowRight' || k === 'Enter' || k === p.falsch) { ev.preventDefault(); if (!seite.weiter()) naechstes(); }
+      else if (k === 'ArrowLeft' || k === p.richtig) { ev.preventDefault(); if (!seite.zurueck()) voriges(); }
       else if (k === p.anhoeren) { ev.preventDefault(); seite.hoeren(); }
     }, ziel.querySelector('.itemseite'));
   };
@@ -247,17 +248,18 @@ function zusammenfassung(ziel, ctx, titel, liste, { unterzeile = '', nochmal, no
     ${schlecht.length ? `<h2>Mit Fehlern (${schlecht.length})</h2><div class="kacheln">${schlecht.map(kachel).join('')}</div>` : ''}
     ${gut.length ? `<h2>Richtig (${gut.length})</h2><div class="kacheln">${gut.map(kachel).join('')}</div>` : ''}
     <div class="knoepfe" style="margin-top:22px">
-      <button data-a="zurueck">← Überblick ${tasteHtml(nochmal ? 'falsch' : 'richtig')}</button>
-      ${nochmal ? `<button class="haupt" data-a="nochmal">${e(nochmal)} ${tasteHtml('richtig')}</button>` : ''}
+      <button data-a="zurueck">← Überblick ${tasteHtml('richtig')}</button>
+      ${nochmal ? `<button class="haupt" data-a="nochmal">${e(nochmal)} ${tasteHtml('falsch')}</button>` : ''}
     </div>`;
   ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
   const n = ziel.querySelector('[data-a=nochmal]');
   if (n) n.onclick = nochmalAktion;
-  // Pedale: A = nächste Runde (gibt es keine, zum Überblick), C = Überblick.
+  // Pedale wie ihre Lage: links A = Überblick (zurück), rechts C/Enter = nächste
+  // Runde (gibt es keine, auch zum Überblick).
   const p = einstellung().pedal;
   setzeTasten(ev => {
     const k = tasteVon(ev);
-    if (k === p.richtig || k === 'Enter') { ev.preventDefault(); (n ? nochmalAktion : ctx.zurueck)(); }
-    else if (k === p.falsch || k === 'Escape') { ev.preventDefault(); ctx.zurueck(); }
+    if (k === p.falsch || k === 'Enter') { ev.preventDefault(); (n ? nochmalAktion : ctx.zurueck)(); }
+    else if (k === p.richtig || k === 'Escape') { ev.preventDefault(); ctx.zurueck(); }
   }, ziel.querySelector('[data-a=zurueck]'));
 }
