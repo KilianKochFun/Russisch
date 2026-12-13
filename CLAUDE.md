@@ -153,7 +153,16 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
   erscheint darunter das Mandarin mit Ton. Pedale: A alles zeigen, B weiter,
   C nochmal hören (am Ende: B neues Gespräch, C zurück). Noch kein SRS für
   den Chat — erst das Dialogsystem, dann entscheiden.
-- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit (auch die aus dialoge.json). Das Skript holt die
+- **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs in dialoge.json):
+  Satzmuster mit Lücke (有＿嗎？, 我要＿, 要＿嗎？ …) mit Beispielen aus den
+  Szenen (müssen dort vorkommen, `npm test` prüft das), die Ja/Nein-Regel
+  (Verb wiederholen, 不用 statt 不要), Wörter und Kontext (E-Rechnung-Lotterie,
+  載具, 統編 …). Die Muster sind zusätzlich **Karten**: `satz`-Items mit
+  `muster: true`, eingespielt von `scripts/seed_gespraeche.mjs` (Position < 0,
+  also vor den Sätzen des Bereichs); auf der Karte vorn Deutsch, gefragt ist
+  das Mandarin, Ton = erstes Beispiel (`js/karte.js`, `js/info.js`).
+- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit (auch die aus dialoge.json
+  samt Wörtern des Schema-Blatts). Das Skript holt die
   MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung. Kilian
   erlaubt ausdrücklich (10.12.2026), dass die KI es nach neuen Inhalten selbst
   startet (`node scripts/audio_zh.js`, nur Fehlende, 1 Anfrage/s).

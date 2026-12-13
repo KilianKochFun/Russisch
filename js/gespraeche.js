@@ -18,7 +18,7 @@ import { starteLektionen } from './lernen.js';
 import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
-import { erzeugeGespraech, szenenUebung, stufen } from './dialoge.js';
+import { erzeugeGespraech, szenenUebung, stufen, schemaBeispiele } from './dialoge.js';
 
 // Szenen der Bereiche (nur Mandarin), einmal geladen.
 let szenenDaten = null;
@@ -70,6 +70,7 @@ export async function zeigeGespraeche(ziel, ctx) {
           <div class="leise" style="margin:6px 0 10px">${e(b.situation)}</div>
           ${szenenVon(b) ? `
           <div class="zeile">
+            ${szenenVon(b).schema ? `<button data-schema="${b.nr}">📋 Muster & Kontext</button>` : ''}
             <button class="haupt" data-chat="${b.nr}">▶ Gespräch starten</button>
             <button data-lernen="${b.nr}" ${gelernt < b.saetze.length ? '' : 'disabled'}>Sätze lernen (${b.saetze.length - gelernt})</button>
           </div>
@@ -85,6 +86,7 @@ export async function zeigeGespraeche(ziel, ctx) {
   ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
   const zurueckHier = { ...ctx, zurueck: () => zeigeGespraeche(ziel, ctx) };
   ziel.querySelectorAll('[data-dialog]').forEach(k => k.onclick = () => zeigeDialog(ziel, zurueckHier, liste.find(b => b.nr === Number(k.dataset.dialog))));
+  ziel.querySelectorAll('[data-schema]').forEach(k => k.onclick = () => zeigeSchema(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.schema))));
   ziel.querySelectorAll('[data-chat]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.chat))));
   ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.szene)), k.dataset.id));
   ziel.querySelectorAll('[data-lernen]').forEach(k => k.onclick = () => {
@@ -95,6 +97,7 @@ export async function zeigeGespraeche(ziel, ctx) {
 
 function zeigeDialog(ziel, ctx, b) {
   aufraeumen();
+  b = { ...b, saetze: b.saetze.filter(s => !s.d.muster) };   // Satzmuster sind keine Dialogzeilen
   const sprache = SPRACHEN[ctx.lang].audio;
   // Standard: erst nur hören und lesen — Lesung und Deutsch zuschaltbar.
   ziel.innerHTML = `
@@ -274,4 +277,46 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     },
   };
   start();
+}
+
+// ── Schema-Blatt: Satzmuster, Wörter, Kontext eines Bereichs ─────────────────
+// Zum Lesen und Anhören vor dem Gespräch (Kilian, 13.12.2026). Die Muster
+// gibt es zusätzlich als Karten bei „Sätze lernen“ (vorn Deutsch).
+
+function zeigeSchema(ziel, ctx, bereich) {
+  aufraeumen();
+  stopp();
+  const sprache = SPRACHEN[ctx.lang].audio;
+  const s = bereich.schema;
+  const zy = py => e(zhuyinAusPinyin(py));
+  const ton = zh => `<button class="klein" data-spiel="${e(zh)}" aria-label="Anhören">🔊</button>`;
+  const beispiele = s.muster.flatMap(m => schemaBeispiele(bereich, m));
+  ziel.innerHTML = `
+    <div class="schema-seite">
+    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>
+    <h1>Muster &amp; Kontext</h1>
+    <p class="leise">${e(s.einleitung || '')}</p>
+    <div class="kachel schema-regel">${e(s.regel || '')}</div>
+    <h2>Satzmuster</h2>
+    <div class="schema-muster">${s.muster.map(m => `
+      <div class="kachel">
+        <div class="schema-kopf"><span class="cjk">${e(m.zh)}</span><span class="zy">${zy(m.py)}</span></div>
+        <div><b>${e(m.de)}</b></div>
+        ${m.antwort ? `<div class="leise">Antwort: <span class="cjk">${e(m.antwort)}</span></div>` : ''}
+        ${schemaBeispiele(bereich, m).map(z => `
+          <div class="schema-bsp"><span class="cjk">${e(z.zh)}</span> ${ton(z.zh)}
+            <div class="zy">${zy(z.py)}</div><div class="leise">${e(z.de)}</div></div>`).join('')}
+      </div>`).join('')}</div>
+    <h2>Wörter</h2>
+    <div>${(s.woerter || []).map(w => `
+      <div class="schema-wort"><div><span class="cjk">${e(w.zh)}</span> ${ton(w.zh)}<div class="zy">${zy(w.py)}</div></div><div>${e(w.de)}</div></div>`).join('')}</div>
+    <h2>Gut zu wissen</h2>
+    <div style="display:grid;gap:10px">${(s.kontext || []).map(k => `<div class="kachel schema-kontext"><b>${e(k.titel)}</b><p>${e(k.text)}</p></div>`).join('')}</div>
+    <div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>
+    </div>`;
+  vorladen([...beispiele.map(z => z.zh), ...(s.woerter || []).map(w => w.zh)], sprache);
+  ziel.querySelectorAll('[data-spiel]').forEach(k => k.onclick = () => spiele(k.dataset.spiel, sprache));
+  ziel.querySelector('[data-a=zurueck]').onclick = () => { stopp(); ctx.zurueck(); };
+  ziel.querySelector('[data-a=chat]').onclick = () => zeigeChat(ziel, ctx, bereich);
+  scrollTo(0, 0);
 }

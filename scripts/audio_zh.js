@@ -63,6 +63,7 @@ async function texte() {
   for (const b of dialoge.bereiche) for (const sz of b.szenen) for (const v of sz.varianten) {
     for (const z of [...v.zeilen, ...Object.values(v.merke || {})]) if (z.zh) alle.add(z.zh.trim());
   }
+  for (const b of dialoge.bereiche) for (const w of b.schema?.woerter || []) alle.add(w.zh.trim());
   return [...alle];
 }
 

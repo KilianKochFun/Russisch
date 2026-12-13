@@ -86,9 +86,36 @@ export function alleSaetze(bereich) {
   return s;
 }
 
+// Schema-Blatt eines Bereichs (Satzmuster, Wörter, Kontext): die Beispiele
+// sind Sätze aus den Szenen — hier mit Pinyin und Deutsch nachgeschlagen.
+export function schemaBeispiele(b, muster) {
+  const saetze = new Map(alleSaetze(b).map(z => [z.zh, z]));
+  return (muster.beispiele || []).map(zh => saetze.get(zh)).filter(Boolean);
+}
+
+const silbenFehler = z => {
+  const hanzi = [...z.zh].filter(c => /\p{Script=Han}/u.test(c)).length;
+  const silben = z.py.split(' ').filter(t => /^[a-zü:]+[1-5]$/.test(t)).length;
+  if (hanzi !== silben) return `„${z.zh}“: ${hanzi} Zeichen, aber ${silben} Silben`;
+  try { zhuyinAusPinyin(z.py); } catch (err) { return `„${z.zh}“: ${err.message}`; }
+  return null;
+};
+
 // Prüft einen Bereich; gibt eine Liste von Fehlern zurück (leer = gut).
 export function pruefeBereich(b) {
   const fehler = [];
+  if (b.schema) {
+    const saetze = new Set(alleSaetze(b).map(z => z.zh));
+    for (const m of b.schema.muster || []) {
+      if (!m.zh || !m.py || !m.de) { fehler.push(`Muster „${m.zh}“: zh, py oder de fehlt`); continue; }
+      const f = silbenFehler(m); if (f) fehler.push('Muster ' + f);
+      for (const bsp of m.beispiele || []) if (!saetze.has(bsp)) fehler.push(`Muster „${m.zh}“: Beispiel „${bsp}“ kommt in keiner Szene vor`);
+    }
+    for (const w of b.schema.woerter || []) {
+      if (!w.zh || !w.py || !w.de) { fehler.push(`Wort „${w.zh}“: zh, py oder de fehlt`); continue; }
+      const f = silbenFehler(w); if (f) fehler.push('Wort ' + f);
+    }
+  }
   const ids = new Set(b.szenen.map(s => s.id));
   const merkmale = new Set(b.szenen.flatMap(s => s.varianten.flatMap(v => v.setzt || [])));
   const refs = new Set(b.szenen.flatMap(s => s.varianten.flatMap(v => Object.keys(v.merke || {}))));
@@ -106,10 +133,7 @@ export function pruefeBereich(b) {
   }
   for (const z of alleSaetze(b)) {
     if (!z.py || !z.de) { fehler.push(`„${z.zh}“: Pinyin oder Deutsch fehlt`); continue; }
-    const hanzi = [...z.zh].filter(c => /\p{Script=Han}/u.test(c)).length;
-    const silben = z.py.split(' ').filter(t => /^[a-zü:]+[1-5]$/.test(t)).length;
-    if (hanzi !== silben) fehler.push(`„${z.zh}“: ${hanzi} Zeichen, aber ${silben} Silben`);
-    try { zhuyinAusPinyin(z.py); } catch (err) { fehler.push(`„${z.zh}“: ${err.message}`); }
+    const f = silbenFehler(z); if (f) fehler.push(f);
   }
   return fehler;
 }

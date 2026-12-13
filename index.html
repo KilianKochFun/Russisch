@@ -269,6 +269,7 @@
   .karte .vorn .zeichen.lang { font-size: clamp(40px, 11vw, 80px); }
   .karte .vorn .zeichen.latein { font-family: var(--sans); font-size: clamp(36px, 10vw, 64px); }
   .karte .vorn .zeichen.satz { font-size: clamp(28px, 7vw, 48px); padding: 10px 40px 0; }
+  .karte .vorn .zeichen.muster { font-family: var(--sans); font-size: clamp(24px, 6vw, 38px); }
   .typ-satz .vorn, .mini.typ-satz { background: #c2185b; }
 
   /* Gespräche */
@@ -303,6 +304,20 @@
   .chat.ohne-zhuyin .zy { display: none; }
   .chat .warte { display: flex; align-items: center; gap: 10px; color: var(--leise); }
   .chat [data-ton] { padding: 2px 10px; min-height: 34px; font-size: .95rem; }
+  /* Schema-Blatt eines Gesprächsbereichs: Satzmuster, Wörter, Kontext */
+  .schema-seite .zy { font-family: var(--cjk); color: var(--leise); }
+  .schema-seite .cjk { font-family: var(--cjk); }
+  .schema-regel { border-left: 4px solid var(--akzent); }
+  .schema-muster { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .schema-kopf { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+  .schema-kopf .cjk { font-size: 1.7rem; }
+  .schema-bsp { border-left: 3px solid var(--rand); padding: 2px 10px; margin-top: 8px; }
+  .schema-bsp .cjk { font-size: 1.15rem; }
+  .schema-seite [data-spiel] { padding: 2px 10px; min-height: 32px; }
+  .schema-wort { display: grid; grid-template-columns: minmax(8.5em, max-content) 1fr; gap: 2px 14px; align-items: center;
+                 padding: 6px 0; border-bottom: 1px solid var(--rand); }
+  .schema-wort .cjk { font-size: 1.25rem; }
+  .schema-kontext p { margin: 6px 0 0; }
   .chat-leiste { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
   .dialog .z.spielt { outline: 2px solid var(--akzent); }
   .typ-component .vorn, .mini.typ-component { background: var(--baustein); }

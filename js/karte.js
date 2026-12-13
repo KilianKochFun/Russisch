@@ -28,15 +28,19 @@ export function tastenAus() { tastenHandler = null; }
 
 const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
 
+// Satzmuster-Karten (Gespräche, Schema-Blatt) gehen andersherum: vorn das
+// Deutsche, gefragt ist das Mandarin (Kilian, 13.12.2026).
+const istMuster = item => !!item.d?.muster;
+
 function vorderseite(item, lang, frage, kopfRechts) {
-  const typTitel = typName(lang, item.typ);
+  const typTitel = istMuster(item) ? '句型 Satzmuster' : typName(lang, item.typ);
   const klasse = zeichenKlasse(item);
-  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : FRAGE_TITEL[frage];
+  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : istMuster(item) ? 'Auf Mandarin' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
       <span class="typ">${e(typTitel)}</span>
       <div class="kopf-rechts">${kopfRechts}</div>
-      <div class="zeichen ${klasse}">${anzeigeHtml(item)}</div>
+      ${istMuster(item) ? `<div class="zeichen satz muster">${e(item.d.de)}</div>` : `<div class="zeichen ${klasse}">${anzeigeHtml(item)}</div>`}
     </div>
     <div class="frage ${frage}">${e(frageTitel)}?</div>`;
 }
@@ -63,7 +67,7 @@ export function zeigeKarte(ziel, opt) {
   let beantwortet = false;
 
   const loesungHtml = () => `
-    <div class="loesung">${e(erwartet(item, frage))}</div>
+    <div class="loesung">${istMuster(item) ? `<span class="cjk">${e(item.d.zh)}</span>` : e(erwartet(item, frage))}</div>
     <div class="info">${infoHtml(item, alle)}</div>`;
 
   ziel.innerHTML = `
@@ -86,7 +90,7 @@ export function zeigeKarte(ziel, opt) {
 
   if (modus === 'tippen') tippmodus(); else pedalmodus();
   // Ein Satz wird gleich vorgespielt: erst hören, dann verstehen.
-  if (item.typ === 'satz' && ein.audioAuto) sprich();
+  if (item.typ === 'satz' && !istMuster(item) && ein.audioAuto) sprich();
 
   // ── Tippen ────────────────────────────────────────────────────────────────
   function tippmodus() {
@@ -172,7 +176,7 @@ export function zeigeKarte(ziel, opt) {
     const aufdecken = () => {
       aufgedeckt = true;
       zurueckWeg();
-      if (frage === 'lesung' && ein.audioAuto && !opt.wiederholt) sprich();
+      if ((frage === 'lesung' || istMuster(item)) && ein.audioAuto && !opt.wiederholt) sprich();
       danach.innerHTML = loesungHtml();
       knoepfe.innerHTML = `
         <button class="ok" data-a="ja">Richtig ${taste('richtig')}</button>

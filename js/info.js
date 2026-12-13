@@ -46,7 +46,7 @@ export function infoHtml(item, alle = []) {
         if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span data-key="${e(w.key)}" class="verweis"><span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}</span>`).join(' · '));
       }
       // Beispiel mit Übersetzung bevorzugt: Gespräch, eigener Satz, sonst Wörterbuch (ohne Deutsch)
-      const ges = alle.find(i => i.typ === 'satz' && i.d.zh.includes(d.zeichen));
+      const ges = alle.find(i => i.typ === 'satz' && !i.d.muster && i.d.zh.includes(d.zeichen));
       const eig = d.eigene_beispiele?.[0];
       if (ges) html += zeile('Beispiel', `<span class="cjk">${e(ges.d.zh)}</span> — ${e(ges.d.de)}`);
       else if (eig) html += zeile('Beispiel', `<span class="cjk">${e(eig.zh)}</span> — ${e(eig.de)} <span class="leise klein-text">(selbst geschrieben)</span>`);
@@ -64,6 +64,13 @@ export function infoHtml(item, alle = []) {
       if (d.gloss) html += zeile('Englisch', e(d.gloss));
       break;
     case 'satz':
+      if (d.muster) {
+        html += zeile('Bedeutung', e(d.de));
+        html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span>`);
+        if (d.antwort) html += zeile('Antwort', `<span class="cjk">${e(d.antwort)}</span>`);
+        html += zeile('Beispiele', (d.beispiele || []).map(b => `<span class="cjk">${e(b.zh)}</span> — ${e(b.de)}`).join('<br>'));
+        break;
+      }
       html += zeile('Bedeutung', e(d.de));
       html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span>`);
       html += zeile('Gespräch', `${e(d.titel)} · ${d.rolle === 'du' ? 'sagst du' : 'sagt ' + e(d.rolle)}`);
@@ -80,6 +87,7 @@ export function audioText(item, lang) {
   if (item.typ === 'character' || item.typ === 'word') {
     return [...item.d.zeichen].length === 1 && item.d.zhuyin ? { schluessel: item.d.zhuyin.trim(), text: item.d.zeichen } : item.d.zeichen;
   }
-  if (item.typ === 'satz') return item.d.zh;
+  // Satzmuster („有＿嗎？“) lassen sich nicht vorlesen: dann das erste Beispiel.
+  if (item.typ === 'satz') return item.d.muster ? item.d.beispiele?.[0]?.zh || null : item.d.zh;
   return null;
 }

@@ -34,7 +34,32 @@ for (const b of quelle.bereiche) {
     });
   });
 }
-console.log(`${quelle.bereiche.length} Bereiche, ${zeilen.length} Sätze geprüft`);
+// Satzmuster aus dem Schema-Blatt (data/mandarin/dialoge.json) als Karten:
+// vorn Deutsch, gefragt ist das Mandarin (js/karte.js), Beispiele aus den Szenen.
+const { schemaBeispiele, pruefeBereich } = await import('../js/dialoge.js');
+const dialoge = JSON.parse(readFileSync(new URL('data/mandarin/dialoge.json', WURZEL), 'utf8'));
+let muster = 0;
+for (const b of dialoge.bereiche) {
+  if (!b.schema) continue;
+  const fehler = pruefeBereich(b);
+  if (fehler.length) throw new Error(`${b.titel}: ${fehler.join('; ')}`);
+  const alt = quelle.bereiche.find(x => x.nr === b.nr);
+  b.schema.muster.forEach((m, i) => {
+    if (gesehen.has(m.zh)) throw new Error(`Doppelt: ${m.zh}`);
+    gesehen.add(m.zh);
+    muster++;
+    zeilen.push({
+      language: 'chinese-tw', item_type: 'satz', level: b.nr, position: -100 + i,   // Muster vor den Sätzen lernen
+      data: {
+        zh: m.zh, pinyin: m.py, zhuyin: zhuyinAusPinyin(m.py), de: m.de, rolle: 'muster', muster: true,
+        antwort: m.antwort || null,
+        beispiele: schemaBeispiele(b, m).map(z => ({ zh: z.zh, zhuyin: zhuyinAusPinyin(z.py), de: z.de })),
+        bereich: b.nr, titel: alt?.titel || b.titel, situation: alt?.situation || b.situation,
+      },
+    });
+  });
+}
+console.log(`${quelle.bereiche.length} Bereiche, ${zeilen.length - muster} Sätze und ${muster} Satzmuster geprüft`);
 if (process.argv.includes('--dry-run')) {
   for (const z of zeilen.slice(0, 4)) console.log(' ', z.data.zh, '|', z.data.zhuyin);
   process.exit(0);

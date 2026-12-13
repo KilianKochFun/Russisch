@@ -6,6 +6,216 @@
       "titel": "Convenience Store",
       "situation": "Du bist in einem 7-Eleven in Taipei.",
       "andere": { "zh": "店員", "de": "Verkäufer:in" },
+      "schema": {
+        "einleitung": "Fast alles im Laden läuft über ein paar Satzmuster. Wer sie kennt, muss nur noch das Wort in der Lücke tauschen.",
+        "regel": "Im Chinesischen gibt es kein Wort für Ja oder Nein: Man antwortet mit dem Verb der Frage. 要…嗎？ → 要 / 不用 · 有…嗎？ → 有 / 沒有 · 可以…嗎？ → 可以 / 不行. Lieber 不用 (nicht nötig) als 不要 — 不要 klingt nach „will ich nicht“.",
+        "muster": [
+          {
+            "zh": "有＿嗎？",
+            "py": "you3 ＿ ma5",
+            "de": "Gibt es ＿? / Haben Sie ＿?",
+            "antwort": "有 / 沒有",
+            "beispiele": [
+              "有載具嗎？",
+              "有會員嗎？",
+              "請問有充電線嗎？"
+            ]
+          },
+          {
+            "zh": "請問＿",
+            "py": "qing3 wen4 ＿",
+            "de": "Entschuldigung, … (höflicher Anfang einer Frage)",
+            "beispiele": [
+              "請問有賣雨傘嗎？",
+              "請問廁所在哪裡？"
+            ]
+          },
+          {
+            "zh": "我要＿。",
+            "py": "wo3 yao4 ＿",
+            "de": "Ich hätte gern ＿. / Ich nehme ＿.",
+            "beispiele": [
+              "我要這兩個。",
+              "我要一杯拿鐵。"
+            ]
+          },
+          {
+            "zh": "＿在哪裡？",
+            "py": "＿ zai4 na3 li3",
+            "de": "Wo ist ＿?",
+            "beispiele": [
+              "請問水在哪裡？",
+              "請問廁所在哪裡？"
+            ]
+          },
+          {
+            "zh": "要＿嗎？",
+            "py": "yao4 ＿ ma5",
+            "de": "Möchten Sie ＿? (so fragt das Personal)",
+            "antwort": "要 / 不用",
+            "beispiele": [
+              "要加熱嗎？",
+              "要袋子嗎？",
+              "要餐具嗎？"
+            ]
+          },
+          {
+            "zh": "可以＿嗎？",
+            "py": "ke3 yi3 ＿ ma5",
+            "de": "Kann ich ＿? / Geht ＿?",
+            "antwort": "可以 / 不行",
+            "beispiele": [
+              "可以刷卡嗎？",
+              "可以用悠遊卡嗎？"
+            ]
+          },
+          {
+            "zh": "A還是B？",
+            "py": "A hai2 shi4 B",
+            "de": "A oder B?",
+            "antwort": "einfach A oder B nennen",
+            "beispiele": [
+              "大杯還是中杯？",
+              "熱的還是冰的？"
+            ]
+          },
+          {
+            "zh": "一共＿塊。",
+            "py": "yi2 gong4 ＿ kuai4",
+            "de": "Zusammen ＿ Dollar.",
+            "beispiele": [
+              "一共八十五塊。",
+              "一共五十塊。"
+            ]
+          }
+        ],
+        "woerter": [
+          {
+            "zh": "現金",
+            "py": "xian4 jin1",
+            "de": "Bargeld"
+          },
+          {
+            "zh": "刷卡",
+            "py": "shua1 ka3",
+            "de": "mit Karte zahlen"
+          },
+          {
+            "zh": "悠遊卡",
+            "py": "you1 you2 ka3",
+            "de": "EasyCard (Verkehrskarte, zahlt auch im Laden)"
+          },
+          {
+            "zh": "嗶卡",
+            "py": "bi1 ka3",
+            "de": "Karte dranhalten (wörtlich: piepen lassen)"
+          },
+          {
+            "zh": "發票",
+            "py": "fa1 piao4",
+            "de": "Beleg, Rechnung (zugleich Lotterielos)"
+          },
+          {
+            "zh": "載具",
+            "py": "zai4 ju4",
+            "de": "Handy-Barcode für die E-Rechnung"
+          },
+          {
+            "zh": "統編",
+            "py": "tong3 bian1",
+            "de": "Steuernummer einer Firma"
+          },
+          {
+            "zh": "會員",
+            "py": "hui4 yuan2",
+            "de": "Mitglied, Kundenkonto"
+          },
+          {
+            "zh": "袋子",
+            "py": "dai4 zi5",
+            "de": "Tüte"
+          },
+          {
+            "zh": "加熱",
+            "py": "jia1 re4",
+            "de": "aufwärmen"
+          },
+          {
+            "zh": "餐具",
+            "py": "can1 ju4",
+            "de": "Besteck"
+          },
+          {
+            "zh": "一杯",
+            "py": "yi4 bei1",
+            "de": "ein Becher (Kaffee, Tee)"
+          },
+          {
+            "zh": "大杯",
+            "py": "da4 bei1",
+            "de": "großer Becher"
+          },
+          {
+            "zh": "中杯",
+            "py": "zhong1 bei1",
+            "de": "mittlerer Becher"
+          },
+          {
+            "zh": "不用",
+            "py": "bu2 yong4",
+            "de": "nicht nötig, nein danke"
+          },
+          {
+            "zh": "麻煩你",
+            "py": "ma2 fan2 ni3",
+            "de": "bitte (wörtlich: ich mache dir Umstände)"
+          },
+          {
+            "zh": "不好意思",
+            "py": "bu4 hao3 yi4 si5",
+            "de": "Entschuldigung, tut mir leid"
+          },
+          {
+            "zh": "掰掰",
+            "py": "bai1 bai1",
+            "de": "tschüss"
+          }
+        ],
+        "kontext": [
+          {
+            "titel": "發票 – der Beleg ist ein Los",
+            "text": "Zu jedem Einkauf in Taiwan gehört ein Beleg mit Losnummer. Alle zwei Monate, am 25. jedes ungeraden Monats, wird gezogen; der Hauptgewinn liegt bei 10 Mio. NT$. Deshalb fragt die Kasse fast immer nach dem Barcode."
+          },
+          {
+            "titel": "載具 – Barcode für die E-Rechnung",
+            "text": "Ein Handy-Barcode, der mit „/“ und 7 Zeichen beginnt. Die Kasse scannt ihn, der Beleg landet nur digital in deinem Konto, und ob du gewonnen hast, wird automatisch geprüft. Dafür braucht man in der Regel eine taiwanische Handynummer. Ohne sagst du 沒有 und bekommst einen Papierbeleg — der ist trotzdem ein Los."
+          },
+          {
+            "titel": "統編 – Firmennummer",
+            "text": "Die 8-stellige Steuernummer einer Firma, wenn man für die Firma einkauft. Für dich immer 不用."
+          },
+          {
+            "titel": "會員 – Kundenkonto",
+            "text": "Das Punkte-Konto der Kette (bei 7-Eleven „OPEN POINT“), läuft über die Handynummer. Als Tourist: 沒有."
+          },
+          {
+            "titel": "袋子 – Tüten kosten",
+            "text": "Plastiktüten kosten in den Ketten ein, zwei NT$. Deshalb wird gefragt."
+          },
+          {
+            "titel": "加熱 – aufwärmen",
+            "text": "Bento, Reisbällchen und manche Snacks macht das Personal in der Mikrowelle warm. Ganz normal, kostet nichts."
+          },
+          {
+            "titel": "悠遊卡 – EasyCard",
+            "text": "Die Karte für U-Bahn und Bus zahlt auch im Laden: an das Lesegerät halten (嗶卡), es piept, fertig."
+          },
+          {
+            "titel": "塊 und 元",
+            "text": "塊 ist das Alltagswort für 元, den Neuen Taiwan-Dollar (NT$). 一共八十五塊 = zusammen 85 NT$."
+          }
+        ]
+      },
       "ablauf": [
         { "szene": "rein" },
         { "szene": "suchen", "chance": 0.4 },

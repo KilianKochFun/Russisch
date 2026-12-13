@@ -244,6 +244,24 @@ try {
   pruefe(true, 'Szene einzeln üben');
   await seite.click('[data-a=zurueck]');
 
+  console.log('Muster & Kontext, Muster-Karten');
+  await seite.click('[data-schema="2"]');
+  await seite.waitForSelector('.schema-muster');
+  pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() > 5,
+    'Schema-Blatt: 8 Muster, Wörter, Kontext');
+  await bild('14-schema');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('[data-lernen="2"]');
+  await seite.waitForSelector('[data-a=quiz]');
+  await seite.click('[data-a=quiz]');
+  await seite.waitForSelector('.karte .frage');
+  pruefe(await seite.isVisible('.karte .zeichen.muster') && (await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Muster-Karte: vorn Deutsch, gefragt ist das Mandarin');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
+  pruefe((await seite.textContent('.loesung')).includes('＿') || (await seite.textContent('.loesung')).includes('還是'), 'Muster-Karte: Lösung ist das Muster');
+  await bild('15-muster-karte');
+  await seite.click('[data-a=ende]');                    // ✕ führt zurück zu den Gesprächen
+  await seite.waitForSelector('[data-dialog="3"]');
+
   await seite.click('[data-dialog="3"]');
   await seite.waitForSelector('#dialog');
   pruefe(await seite.locator('#dialog .z').count() === 15, 'alte Dialogansicht (Essen bestellen) hat 15 Zeilen');
