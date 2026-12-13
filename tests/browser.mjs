@@ -12,6 +12,7 @@
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -212,81 +213,91 @@ try {
   const prot = await (await rest(`antworten?user_id=eq.${nutzer.id}&select=richtig`)).json();
   pruefe(prot.length === 6 && prot.filter(z => !z.richtig).length === 1, `Antwort-Protokoll: 6 Antworten, 1 falsch — „Zurück“ legt keine zweite Zeile an (${prot.length})`);
 
-  console.log('Gespräche');
+  console.log('Gespräche als Lernpfad');
   await seite.keyboard.press('c');                       // Zusammenfassung → Überblick (Pedal C)
   await seite.waitForSelector('[data-a=gespraeche]');
   await seite.click('[data-a=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche")');
-  pruefe(await seite.locator('[data-dialog]').count() + await seite.locator('[data-chat]').count() === 4, '4 Bereiche');
-  pruefe(await seite.isVisible('[data-chat="2"]') && await seite.locator('[data-szene="2"]').count() > 5, 'Convenience Store hat den Chat und Szenen einzeln');
+  pruefe(await seite.isVisible('.gespraech-level') && await seite.locator('.gesperrt-level').count() === 3, 'Level 1 offen, Level 2–4 gesperrt');
+  pruefe(await seite.isVisible('[data-lernen="1"][data-typ="muster"]') && await seite.locator('.pfad-schritt.zu').count() === 2, 'Level 1: Muster offen, Wörter und Dialog zu');
+  await bild('11-gespraeche');
+
+  // Schema-Blatt
+  await seite.click('[data-schema="1"]');
+  await seite.waitForSelector('.schema-muster');
+  pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() >= 4,
+    'Schema-Blatt Level 1: 8 Muster, Wörter, Kontext');
+  await bild('14-schema');
+  await seite.click('[data-a=zurueck]');
+
+  // Muster lernen: Karten vorn Deutsch, gefragt Mandarin
+  await seite.click('[data-lernen="1"][data-typ="muster"]');
+  await seite.waitForSelector('[data-a=quiz]');
+  await seite.click('[data-a=quiz]');
+  await seite.waitForSelector('[data-a=auf]');
+  pruefe(await seite.isVisible('.karte .zeichen.muster') && (await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Muster-Karte: vorn Deutsch, gefragt ist das Mandarin');
+  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Muster werden immer selbst bewertet');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
+  await bild('15-muster-karte');
+  await pedalBis('neue Items gelernt');
+  await seite.waitForTimeout(2500);
+  const muster = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.muster:*&select=item_key,srs`)).json();
+  pruefe(muster.length === 5 && muster.every(z => z.srs === 1), `5 Muster gelernt (${muster.length})`);
+
+  // Guru simulieren: erst alle Muster → Wörter frei, dann alle Wörter → Dialog frei
+  const daten = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche.find(b => b.nr === 1);
+  const guru = async keys => {
+    const jetzt = new Date().toISOString(), spaeter = new Date(Date.now() + 99 * 3600e3).toISOString();
+    await rest('lernstand?on_conflict=user_id,lang,item_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify(keys.map(k => ({ user_id: nutzer.id, lang: 'chinese-tw', item_key: k, srs: 5, started_at: jetzt, passed_at: jetzt, available_at: spaeter }))) });
+    await seite.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('stand:')).forEach(k => localStorage.removeItem(k)));
+    await seite.reload();
+    await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
+    await seite.click('.sprache >> nth=0');
+    await seite.waitForSelector('[data-a=gespraeche]');
+    await seite.click('[data-a=gespraeche]');
+    await seite.waitForSelector('.gespraech-level');
+  };
+  await guru(daten.schema.muster.map(m => 'muster:' + m.zh));
+  pruefe(await seite.isEnabled('[data-lernen="1"][data-typ="gwort"]') && await seite.locator('.pfad-schritt.zu').count() === 1, 'Muster auf Guru → Wörter frei, Dialog noch zu');
+  await guru(daten.schema.woerter.map(w => 'gwort:' + w.zh));
+  pruefe(await seite.isVisible('[data-chat="1"]') && await seite.locator('.pfad-schritt.zu').count() === 0, 'Wörter auf Guru → Dialog frei');
 
   console.log('Gesprächs-Chat');
-  await seite.click('[data-chat="2"]');
+  await seite.click('[data-chat="1"]');
   await seite.waitForSelector('.chat .chat-info.ort');
-  pruefe(await seite.isVisible('.chat .blase.andere'), 'Chat beginnt mit der anderen Person');
-  pruefe(!(await seite.isVisible('.chat .blase.andere .zh')) && await seite.isVisible('.chat .warte'), 'Ton zuerst: erst nur hören');
-  await bild('13-chat-0-ton');
-  await seite.keyboard.press('b'); await seite.waitForTimeout(80);
-  pruefe(await seite.isVisible('.chat .blase.andere .zh') && !(await seite.isVisible('.chat .blase.andere .de')), 'B: Mandarin, noch kein Deutsch');
-  await seite.keyboard.press('b'); await seite.waitForTimeout(80);
-  pruefe(await seite.isVisible('.chat .blase.andere .de'), 'B: Deutsch');
-  for (let n = 0; n < 6 && !(await seite.isVisible('.chat .blase.du.offen')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(80); }
+  await bild('13-chat-0');
+  // bis zur ersten eigenen Zeile: B deckt auf, dann A gewusst; bei der anderen Person B weiter
+  for (let n = 0; n < 6 && !(await seite.isVisible('.chat .blase.du.offen')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(60); }
   pruefe(await seite.isVisible('.chat .blase.du.offen .de') && !(await seite.isVisible('.chat .blase.du.offen .zh')), 'deine Zeile: erst Deutsch');
-  await bild('13a-chat-du-deutsch');
-  await seite.keyboard.press('a'); await seite.waitForTimeout(80);
-  pruefe(!(await seite.isVisible('.chat .blase.du.offen')) && await seite.isVisible('.chat .blase.du .zh'), 'A: alles zeigen');
-  await bild('13b-chat-du-aufgedeckt');
-  for (let n = 0; n < 80 && !(await seite.isVisible('.chat .chat-info.ende')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(40); }
-  pruefe(await seite.isVisible('.chat .chat-info.ende') && await seite.isVisible('[data-a=neu]'), 'Gespräch läuft bis zum Ende');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(60);
+  pruefe(await seite.isVisible('.chat .blase.du.offen'), 'A deckt deine Zeile nicht auf (nur B)');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(60);
+  pruefe(await seite.isVisible('[data-a=ja]') && await seite.isVisible('[data-a=nein]'), 'nach dem Aufdecken: Gewusst / Nicht gewusst');
+  await bild('13b-chat-bewerten');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(60);
+  pruefe(await seite.isVisible('.chat .urteil.ja'), 'A: gewusst');
+  for (let n = 0; n < 80 && !(await seite.isVisible('.chat .chat-info.ende')); n++) {
+    await seite.keyboard.press(await seite.isVisible('[data-a=ja]') ? 'a' : 'b'); await seite.waitForTimeout(40);
+  }
+  const endText = await seite.textContent('.chat .chat-info.ende');
+  pruefe(endText.includes('100 %') && endText.includes('1 / 3'), `ganzes Gespräch mit 100 % zählt fürs Level (${endText.trim()})`);
+  await bild('13c-chat-ende');
+  await seite.waitForTimeout(1500);
+  const einst = await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json();
+  pruefe(einst[0]?.data?.app2?.gespraechErfolge?.['1'] === 1, 'Erfolg ist gespeichert');
   await seite.click('[data-a=zurueck]');
-  await seite.click('[data-szene="2"][data-id="tuete"]');
+  await seite.waitForSelector('.gespraech-level');
+  pruefe((await seite.textContent('.gespraech-level')).includes('1 / 3 Gespräche'), 'Gespräche-Seite zeigt 1 / 3');
+  await seite.click('[data-szene="1"][data-id="danke"]');
   await seite.waitForSelector('.chat .chat-info.trenner');
   pruefe(true, 'Szene einzeln üben');
   await seite.click('[data-a=zurueck]');
-
-  console.log('Muster & Kontext, Muster-Karten');
-  await seite.click('[data-schema="2"]');
-  await seite.waitForSelector('.schema-muster');
-  pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() > 5,
-    'Schema-Blatt: 8 Muster, Wörter, Kontext');
-  await bild('14-schema');
-  await seite.click('[data-a=zurueck]');
-  await seite.click('[data-lernen="2"]');
-  await seite.waitForSelector('[data-a=quiz]');
-  await seite.click('[data-a=quiz]');
-  await seite.waitForSelector('.karte .frage');
-  pruefe(await seite.isVisible('.karte .zeichen.muster') && (await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Muster-Karte: vorn Deutsch, gefragt ist das Mandarin');
-  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
-  pruefe((await seite.textContent('.loesung')).includes('＿') || (await seite.textContent('.loesung')).includes('還是'), 'Muster-Karte: Lösung ist das Muster');
-  await bild('15-muster-karte');
-  await seite.click('[data-a=ende]');                    // ✕ führt zurück zu den Gesprächen
-  await seite.waitForSelector('[data-dialog="3"]');
-
-  await seite.click('[data-dialog="3"]');
-  await seite.waitForSelector('#dialog');
-  pruefe(await seite.locator('#dialog .z').count() === 15, 'alte Dialogansicht (Essen bestellen) hat 15 Zeilen');
-  pruefe(!(await seite.isVisible('#dialog .de >> nth=0')), 'Deutsch zuerst ausgeblendet');
-  await seite.click('[data-a=de]');
-  pruefe(await seite.isVisible('#dialog .de >> nth=0'), 'Deutsch zuschaltbar');
-  await bild('11-dialog');
-  await seite.click('[data-a=zurueck]');
-  await seite.click('[data-lernen="1"]');
-  await seite.waitForSelector('[data-a=quiz]');
-  await seite.click('[data-a=quiz]');                     // Quiz-Knopf unten direkt
-  await seite.waitForSelector('[data-a=auf]');
-  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Sätze werden immer selbst bewertet');
-  await bild('12-satz');
-  await pedalBis('neue Items gelernt');
-  await seite.waitForTimeout(2500);
-  const saetze = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.satz:*&select=item_key,srs`)).json();
-  pruefe(saetze.length === 5 && saetze.every(z => z.srs === 1), `5 Sätze gelernt (${saetze.length})`);
-  await seite.click('[data-a=zurueck]');                 // → Gespräche
-  await seite.waitForSelector('text=5 / 15 Sätze gelernt');
-  pruefe(true, 'Bereich 1 zeigt 5 / 15 gelernt');
-  await seite.click('[data-a=zurueck]');                 // → Überblick Mandarin
+  await seite.waitForSelector('.gespraech-level');
+  await seite.click('.kopf [data-a=zurueck]');           // → Überblick Mandarin
   await seite.waitForSelector('[data-a=lekt] b');
   const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
-  pruefe(lektNachher === nLekt - 5, `Sätze zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
+  pruefe(lektNachher === nLekt - 5, `Gesprächskarten zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
 
   console.log('Überblick Kurdisch, Einstellungen, Bestenliste');
   await seite.click('[data-a=zurueck]');                 // → Sprachen

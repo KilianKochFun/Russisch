@@ -1,185 +1,255 @@
 {
-  "_hinweis": "Gespräche als Chat (Kilian, 13.12.2026). Ein Bereich besteht aus Szenen; jede Szene hat Varianten (ganze kleine Wechsel). „ablauf“ legt die Reihenfolge fest: {szene} kommt immer (oder mit „chance“), {auswahl} nimmt zufällig min–max der passenden Szenen in zufälliger Reihenfolge. „setzt“ (an einer Variante) setzt Merkmale, „braucht“ (an einer Szene) verlangt eins. „merke“ hält Zeilen fest, die eine spätere Szene mit {\"ref\": …} einsetzt (z. B. den Preis zum Gekauften). wer: andere | du | info (info nur Deutsch). Pinyin wie in gespraeche.json: Tonzahlen, 5 = Neutralton, bei 不/一 der gesprochene Ton. Prüfen: npm test.",
+  "_hinweis": "Gespräche als eigener Lernpfad (Kilian, 13.12.2026): Level = Bereich (nr). Je Level erst die Muster, dann die Wörter (Karten mit SRS, aus „schema“), dann der Dialog (ohne SRS). Ein Bereich besteht aus Szenen; jede Szene hat Varianten (ganze kleine Wechsel). „ablauf“ legt die Reihenfolge fest: {szene} kommt immer (oder mit „chance“), {auswahl} nimmt zufällig min–max der passenden Szenen in zufälliger Reihenfolge. „setzt“ (an einer Variante) setzt Merkmale, „braucht“ (an einer Szene) verlangt eins. „merke“ hält Zeilen fest, die eine spätere Szene mit {\"ref\": …} einsetzt (z. B. den Preis zum Gekauften). wer: andere | du | info (info nur Deutsch). Pinyin wie in gespraeche.json: Tonzahlen, 5 = Neutralton, bei 不/一 der gesprochene Ton. Prüfen: npm test.",
   "bereiche": [
+    {
+      "nr": 1,
+      "titel": "Grundlagen",
+      "situation": "Du bist neu in Taipei und sprichst jemanden auf der Straße an.",
+      "andere": {"zh": "路人", "de": "Passant:in"},
+      "schema": {
+        "einleitung": "Die Sätze für jeden Tag: jemanden ansprechen, etwas fragen, sagen, dass man nicht versteht, danken und tschüss sagen.",
+        "regel": "不好意思 sagt man zum Ansprechen und bei Kleinigkeiten, 對不起 bei einer echten Entschuldigung. Auf 謝謝 antwortet man in Taiwan meist 不會 („keine Ursache“). Fragen mit 會…嗎？ beantwortet man mit dem Verb: 會 / 不會.",
+        "muster": [
+          {"zh": "不好意思，＿", "py": "bu4 hao3 yi4 si5 ＿", "de": "Entschuldigung, ＿ (zum Ansprechen)", "beispiele": ["不好意思，請問一下。", "不好意思，我聽不懂。"]},
+          {"zh": "請問＿", "py": "qing3 wen4 ＿", "de": "Entschuldigung, darf ich fragen: ＿? (höflicher Anfang einer Frage)", "beispiele": ["請問捷運站在哪裡？", "請問廁所在哪裡？"]},
+          {"zh": "＿在哪裡？", "py": "＿ zai4 na3 li3", "de": "Wo ist ＿?", "beispiele": ["請問捷運站在哪裡？", "請問廁所在哪裡？"]},
+          {"zh": "你會說＿嗎？", "py": "ni3 hui4 shuo1 ＿ ma5", "de": "Sprechen Sie ＿?", "antwort": "會 / 不太會", "beispiele": ["你會說英文嗎？"]},
+          {"zh": "這個中文怎麼說？", "py": "zhe4 ge5 zhong1 wen2 zen3 me5 shuo1", "de": "Wie sagt man das auf Chinesisch?", "beispiele": ["這個中文怎麼說？"]},
+          {"zh": "我聽不懂。", "py": "wo3 ting1 bu4 dong3", "de": "Ich verstehe nicht. (beim Zuhören)", "beispiele": ["不好意思，我聽不懂。"]},
+          {"zh": "請再說一次。", "py": "qing3 zai4 shuo1 yi2 ci4", "de": "Bitte noch einmal.", "beispiele": ["請再說一次。"]},
+          {"zh": "可以說慢一點嗎？", "py": "ke3 yi3 shuo1 man4 yi4 dian3 ma5", "de": "Können Sie etwas langsamer sprechen?", "beispiele": ["可以說慢一點嗎？"]}
+        ],
+        "woerter": [
+          {"zh": "你好", "py": "ni3 hao3", "de": "hallo"},
+          {"zh": "謝謝", "py": "xie4 xie5", "de": "danke"},
+          {"zh": "不會", "py": "bu2 hui4", "de": "keine Ursache (Antwort auf Danke)"},
+          {"zh": "不客氣", "py": "bu2 ke4 qi5", "de": "gern geschehen"},
+          {"zh": "不好意思", "py": "bu4 hao3 yi4 si5", "de": "Entschuldigung (zum Ansprechen, bei Kleinigkeiten)"},
+          {"zh": "對不起", "py": "dui4 bu5 qi3", "de": "es tut mir leid"},
+          {"zh": "沒關係", "py": "mei2 guan1 xi5", "de": "macht nichts"},
+          {"zh": "沒問題", "py": "mei2 wen4 ti2", "de": "kein Problem"},
+          {"zh": "中文", "py": "zhong1 wen2", "de": "Chinesisch"},
+          {"zh": "英文", "py": "ying1 wen2", "de": "Englisch"},
+          {"zh": "捷運站", "py": "jie2 yun4 zhan4", "de": "MRT-Station (U-Bahn)"},
+          {"zh": "廁所", "py": "ce4 suo3", "de": "Toilette"},
+          {"zh": "前面", "py": "qian2 mian4", "de": "vorne"},
+          {"zh": "那邊", "py": "na4 bian1", "de": "dort drüben"},
+          {"zh": "再見", "py": "zai4 jian4", "de": "auf Wiedersehen"},
+          {"zh": "掰掰", "py": "bai1 bai1", "de": "tschüss"}
+        ],
+        "kontext": [
+          {"titel": "不會 – Danke auf Taiwanisch", "text": "Auf 謝謝 antwortet man in Taiwan meist 不會 oder 不客氣. 不會 ist lockerer und viel häufiger."},
+          {"titel": "不好意思 oder 對不起", "text": "不好意思 hört man ständig: zum Ansprechen, beim Vorbeigehen, bei Kleinigkeiten. 對不起 ist eine echte Entschuldigung."},
+          {"titel": "捷運 – die MRT", "text": "Die U-Bahn heißt in Taiwan 捷運 (MRT), die Station 捷運站."},
+          {"titel": "掰掰", "text": "Kommt vom englischen „bye-bye“ und ist in Taiwan ganz normal, auch bei Fremden. 再見 ist etwas förmlicher."}
+        ]
+      },
+      "ablauf": [
+        {"szene": "anrempeln", "chance": 0.3},
+        {"szene": "ansprechen"},
+        {"szene": "frage"},
+        {"szene": "nochmal", "chance": 0.6},
+        {"szene": "danke"},
+        {"szene": "tschuess"}
+      ],
+      "szenen": [
+        {
+          "id": "anrempeln",
+          "titel": "Anrempeln",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du rempelst aus Versehen jemanden an."},
+                {"wer": "du", "zh": "對不起！", "py": "dui4 bu5 qi3", "de": "Oh, Entschuldigung! (Es tut mir leid.)"},
+                {"wer": "andere", "zh": "沒關係。", "py": "mei2 guan1 xi5", "de": "Macht nichts."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du trittst jemandem aus Versehen auf den Fuß."},
+                {"wer": "du", "zh": "對不起，對不起！", "py": "dui4 bu5 qi3 dui4 bu5 qi3", "de": "Oh, tut mir leid!"},
+                {"wer": "andere", "zh": "沒事。", "py": "mei2 shi4", "de": "Alles gut."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ansprechen",
+          "titel": "Ansprechen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!"},
+                {"wer": "andere", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "不好意思，請問一下。", "py": "bu4 hao3 yi4 si5 qing3 wen4 yi2 xia4", "de": "Entschuldigung, darf ich kurz etwas fragen?"},
+                {"wer": "andere", "zh": "好，請說。", "py": "hao3 qing3 shuo1", "de": "Ja, bitte."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "不好意思！", "py": "bu4 hao3 yi4 si5", "de": "Entschuldigung!"},
+                {"wer": "andere", "zh": "你好，怎麼了？", "py": "ni3 hao3 zen3 me5 le5", "de": "Hallo, was gibt's?"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "frage",
+          "titel": "Etwas fragen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du suchst die U-Bahn."},
+                {"wer": "du", "zh": "請問捷運站在哪裡？", "py": "qing3 wen4 jie2 yun4 zhan4 zai4 na3 li3", "de": "Entschuldigung, wo ist die MRT-Station?"},
+                {"wer": "andere", "zh": "在前面，走路五分鐘。", "py": "zai4 qian2 mian4 zou3 lu4 wu3 fen1 zhong1", "de": "Da vorne, fünf Minuten zu Fuß."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du suchst eine Toilette."},
+                {"wer": "du", "zh": "請問廁所在哪裡？", "py": "qing3 wen4 ce4 suo3 zai4 na3 li3", "de": "Entschuldigung, wo ist die Toilette?"},
+                {"wer": "andere", "zh": "在那邊。", "py": "zai4 na4 bian1", "de": "Dort drüben."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du zeigst auf einen Regenschirm und willst wissen, wie er heißt."},
+                {"wer": "du", "zh": "這個中文怎麼說？", "py": "zhe4 ge5 zhong1 wen2 zen3 me5 shuo1", "de": "Wie sagt man das auf Chinesisch?"},
+                {"wer": "andere", "zh": "雨傘。", "py": "yu3 san3", "de": "Regenschirm."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "你會說英文嗎？", "py": "ni3 hui4 shuo1 ying1 wen2 ma5", "de": "Sprechen Sie Englisch?"},
+                {"wer": "andere", "zh": "不太會，不好意思。", "py": "bu2 tai4 hui4 bu4 hao3 yi4 si5", "de": "Nicht so gut, tut mir leid."},
+                {"wer": "du", "zh": "沒關係。", "py": "mei2 guan1 xi5", "de": "Macht nichts."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "你會說英文嗎？", "py": "ni3 hui4 shuo1 ying1 wen2 ma5", "de": "Sprechen Sie Englisch?"},
+                {"wer": "andere", "zh": "會一點。", "py": "hui4 yi4 dian3", "de": "Ein bisschen."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nochmal",
+          "titel": "Nicht verstanden",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "不好意思，我聽不懂。", "py": "bu4 hao3 yi4 si5 wo3 ting1 bu4 dong3", "de": "Entschuldigung, ich verstehe nicht."},
+                {"wer": "andere", "zh": "好，我再說一次。", "py": "hao3 wo3 zai4 shuo1 yi2 ci4", "de": "Okay, ich sage es noch einmal."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "請再說一次。", "py": "qing3 zai4 shuo1 yi2 ci4", "de": "Bitte noch einmal."},
+                {"wer": "andere", "zh": "好，沒問題。", "py": "hao3 mei2 wen4 ti2", "de": "Klar, kein Problem."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "可以說慢一點嗎？", "py": "ke3 yi3 shuo1 man4 yi4 dian3 ma5", "de": "Können Sie etwas langsamer sprechen?"},
+                {"wer": "andere", "zh": "好，沒問題。", "py": "hao3 mei2 wen4 ti2", "de": "Klar, kein Problem."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "我的中文不太好。", "py": "wo3 de5 zhong1 wen2 bu2 tai4 hao3", "de": "Mein Chinesisch ist nicht so gut."},
+                {"wer": "andere", "zh": "沒關係，你說得很好！", "py": "mei2 guan1 xi5 ni3 shuo1 de5 hen3 hao3", "de": "Macht nichts, du sprichst gut!"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "danke",
+          "titel": "Danken",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "謝謝！", "py": "xie4 xie5", "de": "Danke!"},
+                {"wer": "andere", "zh": "不會！", "py": "bu2 hui4", "de": "Keine Ursache!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "謝謝你！", "py": "xie4 xie5 ni3", "de": "Danke dir!"},
+                {"wer": "andere", "zh": "不客氣。", "py": "bu2 ke4 qi5", "de": "Gern geschehen."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "好，謝謝。", "py": "hao3 xie4 xie5", "de": "Okay, danke."},
+                {"wer": "andere", "zh": "不會。", "py": "bu2 hui4", "de": "Keine Ursache."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tschuess",
+          "titel": "Verabschieden",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "掰掰！", "py": "bai1 bai1", "de": "Tschüss!"},
+                {"wer": "andere", "zh": "掰掰！", "py": "bai1 bai1", "de": "Tschüss!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "再見！", "py": "zai4 jian4", "de": "Auf Wiedersehen!"},
+                {"wer": "andere", "zh": "再見！", "py": "zai4 jian4", "de": "Auf Wiedersehen!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "掰掰！", "py": "bai1 bai1", "de": "Tschüss!"},
+                {"wer": "du", "zh": "掰掰！", "py": "bai1 bai1", "de": "Tschüss!"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
     {
       "nr": 2,
       "titel": "Convenience Store",
       "situation": "Du bist in einem 7-Eleven in Taipei.",
-      "andere": { "zh": "店員", "de": "Verkäufer:in" },
+      "andere": {"zh": "店員", "de": "Verkäufer:in"},
       "schema": {
         "einleitung": "Fast alles im Laden läuft über ein paar Satzmuster. Wer sie kennt, muss nur noch das Wort in der Lücke tauschen.",
         "regel": "Im Chinesischen gibt es kein Wort für Ja oder Nein: Man antwortet mit dem Verb der Frage. 要…嗎？ → 要 / 不用 · 有…嗎？ → 有 / 沒有 · 可以…嗎？ → 可以 / 不行. Lieber 不用 (nicht nötig) als 不要 — 不要 klingt nach „will ich nicht“.",
         "muster": [
-          {
-            "zh": "有＿嗎？",
-            "py": "you3 ＿ ma5",
-            "de": "Gibt es ＿? / Haben Sie ＿?",
-            "antwort": "有 / 沒有",
-            "beispiele": [
-              "有載具嗎？",
-              "有會員嗎？",
-              "請問有充電線嗎？"
-            ]
-          },
-          {
-            "zh": "請問＿",
-            "py": "qing3 wen4 ＿",
-            "de": "Entschuldigung, … (höflicher Anfang einer Frage)",
-            "beispiele": [
-              "請問有賣雨傘嗎？",
-              "請問廁所在哪裡？"
-            ]
-          },
-          {
-            "zh": "我要＿。",
-            "py": "wo3 yao4 ＿",
-            "de": "Ich hätte gern ＿. / Ich nehme ＿.",
-            "beispiele": [
-              "我要這兩個。",
-              "我要一杯拿鐵。"
-            ]
-          },
-          {
-            "zh": "＿在哪裡？",
-            "py": "＿ zai4 na3 li3",
-            "de": "Wo ist ＿?",
-            "beispiele": [
-              "請問水在哪裡？",
-              "請問廁所在哪裡？"
-            ]
-          },
-          {
-            "zh": "要＿嗎？",
-            "py": "yao4 ＿ ma5",
-            "de": "Möchten Sie ＿? (so fragt das Personal)",
-            "antwort": "要 / 不用",
-            "beispiele": [
-              "要加熱嗎？",
-              "要袋子嗎？",
-              "要餐具嗎？"
-            ]
-          },
-          {
-            "zh": "可以＿嗎？",
-            "py": "ke3 yi3 ＿ ma5",
-            "de": "Kann ich ＿? / Geht ＿?",
-            "antwort": "可以 / 不行",
-            "beispiele": [
-              "可以刷卡嗎？",
-              "可以用悠遊卡嗎？"
-            ]
-          },
-          {
-            "zh": "A還是B？",
-            "py": "A hai2 shi4 B",
-            "de": "A oder B?",
-            "antwort": "einfach A oder B nennen",
-            "beispiele": [
-              "大杯還是中杯？",
-              "熱的還是冰的？"
-            ]
-          },
-          {
-            "zh": "一共＿塊。",
-            "py": "yi2 gong4 ＿ kuai4",
-            "de": "Zusammen ＿ Dollar.",
-            "beispiele": [
-              "一共八十五塊。",
-              "一共五十塊。"
-            ]
-          }
+          {"zh": "有＿嗎？", "py": "you3 ＿ ma5", "de": "Gibt es ＿? / Haben Sie ＿?", "antwort": "有 / 沒有", "beispiele": ["有載具嗎？", "有會員嗎？", "請問有充電線嗎？"]},
+          {"zh": "我要＿。", "py": "wo3 yao4 ＿", "de": "Ich hätte gern ＿. / Ich nehme ＿.", "beispiele": ["我要這兩個。", "我要一杯拿鐵。"]},
+          {"zh": "要＿嗎？", "py": "yao4 ＿ ma5", "de": "Möchten Sie ＿? (so fragt das Personal)", "antwort": "要 / 不用", "beispiele": ["要加熱嗎？", "要袋子嗎？", "要餐具嗎？"]},
+          {"zh": "可以＿嗎？", "py": "ke3 yi3 ＿ ma5", "de": "Kann ich ＿? / Geht ＿?", "antwort": "可以 / 不行", "beispiele": ["可以刷卡嗎？", "可以用悠遊卡嗎？"]},
+          {"zh": "A還是B？", "py": "A hai2 shi4 B", "de": "A oder B?", "antwort": "einfach A oder B nennen", "beispiele": ["大杯還是中杯？", "熱的還是冰的？"]},
+          {"zh": "一共＿塊。", "py": "yi2 gong4 ＿ kuai4", "de": "Zusammen ＿ Dollar.", "beispiele": ["一共八十五塊。", "一共五十塊。"]}
         ],
         "woerter": [
-          {
-            "zh": "現金",
-            "py": "xian4 jin1",
-            "de": "Bargeld"
-          },
-          {
-            "zh": "刷卡",
-            "py": "shua1 ka3",
-            "de": "mit Karte zahlen"
-          },
-          {
-            "zh": "悠遊卡",
-            "py": "you1 you2 ka3",
-            "de": "EasyCard (Verkehrskarte, zahlt auch im Laden)"
-          },
-          {
-            "zh": "嗶卡",
-            "py": "bi1 ka3",
-            "de": "Karte dranhalten (wörtlich: piepen lassen)"
-          },
-          {
-            "zh": "發票",
-            "py": "fa1 piao4",
-            "de": "Beleg, Rechnung (zugleich Lotterielos)"
-          },
-          {
-            "zh": "載具",
-            "py": "zai4 ju4",
-            "de": "Handy-Barcode für die E-Rechnung"
-          },
-          {
-            "zh": "統編",
-            "py": "tong3 bian1",
-            "de": "Steuernummer einer Firma"
-          },
-          {
-            "zh": "會員",
-            "py": "hui4 yuan2",
-            "de": "Mitglied, Kundenkonto"
-          },
-          {
-            "zh": "袋子",
-            "py": "dai4 zi5",
-            "de": "Tüte"
-          },
-          {
-            "zh": "加熱",
-            "py": "jia1 re4",
-            "de": "aufwärmen"
-          },
-          {
-            "zh": "餐具",
-            "py": "can1 ju4",
-            "de": "Besteck"
-          },
-          {
-            "zh": "一杯",
-            "py": "yi4 bei1",
-            "de": "ein Becher (Kaffee, Tee)"
-          },
-          {
-            "zh": "大杯",
-            "py": "da4 bei1",
-            "de": "großer Becher"
-          },
-          {
-            "zh": "中杯",
-            "py": "zhong1 bei1",
-            "de": "mittlerer Becher"
-          },
-          {
-            "zh": "不用",
-            "py": "bu2 yong4",
-            "de": "nicht nötig, nein danke"
-          },
-          {
-            "zh": "麻煩你",
-            "py": "ma2 fan2 ni3",
-            "de": "bitte (wörtlich: ich mache dir Umstände)"
-          },
-          {
-            "zh": "不好意思",
-            "py": "bu4 hao3 yi4 si5",
-            "de": "Entschuldigung, tut mir leid"
-          },
-          {
-            "zh": "掰掰",
-            "py": "bai1 bai1",
-            "de": "tschüss"
-          }
+          {"zh": "現金", "py": "xian4 jin1", "de": "Bargeld"},
+          {"zh": "刷卡", "py": "shua1 ka3", "de": "mit Karte zahlen"},
+          {"zh": "悠遊卡", "py": "you1 you2 ka3", "de": "EasyCard (Verkehrskarte, zahlt auch im Laden)"},
+          {"zh": "嗶卡", "py": "bi1 ka3", "de": "Karte dranhalten (wörtlich: piepen lassen)"},
+          {"zh": "發票", "py": "fa1 piao4", "de": "Beleg, Rechnung (zugleich Lotterielos)"},
+          {"zh": "載具", "py": "zai4 ju4", "de": "Handy-Barcode für die E-Rechnung"},
+          {"zh": "統編", "py": "tong3 bian1", "de": "Steuernummer einer Firma"},
+          {"zh": "會員", "py": "hui4 yuan2", "de": "Mitglied, Kundenkonto"},
+          {"zh": "袋子", "py": "dai4 zi5", "de": "Tüte"},
+          {"zh": "加熱", "py": "jia1 re4", "de": "aufwärmen"},
+          {"zh": "餐具", "py": "can1 ju4", "de": "Besteck"},
+          {"zh": "一杯", "py": "yi4 bei1", "de": "ein Becher (Kaffee, Tee)"},
+          {"zh": "大杯", "py": "da4 bei1", "de": "großer Becher"},
+          {"zh": "中杯", "py": "zhong1 bei1", "de": "mittlerer Becher"},
+          {"zh": "不用", "py": "bu2 yong4", "de": "nicht nötig, nein danke"},
+          {"zh": "麻煩你", "py": "ma2 fan2 ni3", "de": "bitte (wörtlich: ich mache dir Umstände)"}
         ],
         "kontext": [
           {
@@ -190,266 +260,861 @@
             "titel": "載具 – Barcode für die E-Rechnung",
             "text": "Ein Handy-Barcode, der mit „/“ und 7 Zeichen beginnt. Die Kasse scannt ihn, der Beleg landet nur digital in deinem Konto, und ob du gewonnen hast, wird automatisch geprüft. Dafür braucht man in der Regel eine taiwanische Handynummer. Ohne sagst du 沒有 und bekommst einen Papierbeleg — der ist trotzdem ein Los."
           },
-          {
-            "titel": "統編 – Firmennummer",
-            "text": "Die 8-stellige Steuernummer einer Firma, wenn man für die Firma einkauft. Für dich immer 不用."
-          },
-          {
-            "titel": "會員 – Kundenkonto",
-            "text": "Das Punkte-Konto der Kette (bei 7-Eleven „OPEN POINT“), läuft über die Handynummer. Als Tourist: 沒有."
-          },
-          {
-            "titel": "袋子 – Tüten kosten",
-            "text": "Plastiktüten kosten in den Ketten ein, zwei NT$. Deshalb wird gefragt."
-          },
-          {
-            "titel": "加熱 – aufwärmen",
-            "text": "Bento, Reisbällchen und manche Snacks macht das Personal in der Mikrowelle warm. Ganz normal, kostet nichts."
-          },
-          {
-            "titel": "悠遊卡 – EasyCard",
-            "text": "Die Karte für U-Bahn und Bus zahlt auch im Laden: an das Lesegerät halten (嗶卡), es piept, fertig."
-          },
-          {
-            "titel": "塊 und 元",
-            "text": "塊 ist das Alltagswort für 元, den Neuen Taiwan-Dollar (NT$). 一共八十五塊 = zusammen 85 NT$."
-          }
+          {"titel": "統編 – Firmennummer", "text": "Die 8-stellige Steuernummer einer Firma, wenn man für die Firma einkauft. Für dich immer 不用."},
+          {"titel": "會員 – Kundenkonto", "text": "Das Punkte-Konto der Kette (bei 7-Eleven „OPEN POINT“), läuft über die Handynummer. Als Tourist: 沒有."},
+          {"titel": "袋子 – Tüten kosten", "text": "Plastiktüten kosten in den Ketten ein, zwei NT$. Deshalb wird gefragt."},
+          {"titel": "加熱 – aufwärmen", "text": "Bento, Reisbällchen und manche Snacks macht das Personal in der Mikrowelle warm. Ganz normal, kostet nichts."},
+          {"titel": "悠遊卡 – EasyCard", "text": "Die Karte für U-Bahn und Bus zahlt auch im Laden: an das Lesegerät halten (嗶卡), es piept, fertig."},
+          {"titel": "塊 und 元", "text": "塊 ist das Alltagswort für 元, den Neuen Taiwan-Dollar (NT$). 一共八十五塊 = zusammen 85 NT$."}
         ]
       },
       "ablauf": [
-        { "szene": "rein" },
-        { "szene": "suchen", "chance": 0.4 },
-        { "szene": "kauf" },
-        { "auswahl": ["kaffee_groesse", "kaffee_temp"], "min": 1, "max": 2 },
-        { "auswahl": ["aufwaermen", "besteck", "tuete", "mitglied", "traeger", "statt"], "min": 1, "max": 3 },
-        { "szene": "bezahlen" },
-        { "szene": "raus" }
+        {"szene": "rein"},
+        {"szene": "suchen", "chance": 0.4},
+        {"szene": "kauf"},
+        {"auswahl": ["kaffee_groesse", "kaffee_temp"], "min": 1, "max": 2},
+        {"auswahl": ["aufwaermen", "besteck", "tuete", "mitglied", "traeger", "statt"], "min": 1, "max": 3},
+        {"szene": "bezahlen"},
+        {"szene": "raus"}
       ],
       "szenen": [
         {
-          "id": "rein", "titel": "Reinkommen",
+          "id": "rein",
+          "titel": "Reinkommen",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "歡迎光臨！", "py": "huan1 ying2 guang1 lin2", "de": "Willkommen!" }
-            ] },
-            { "zeilen": [
-              { "wer": "info", "de": "Die Tür piept, als du reinkommst." },
-              { "wer": "andere", "zh": "歡迎光臨！", "py": "huan1 ying2 guang1 lin2", "de": "Willkommen!" },
-              { "wer": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!" }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "你好，歡迎光臨！", "py": "ni3 hao3 huan1 ying2 guang1 lin2", "de": "Hallo, willkommen!" },
-              { "wer": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!" }
-            ] }
-          ]
-        },
-        {
-          "id": "suchen", "titel": "Etwas suchen",
-          "varianten": [
-            { "zeilen": [
-              { "wer": "info", "de": "Draußen regnet es, du brauchst einen Regenschirm." },
-              { "wer": "du", "zh": "請問有賣雨傘嗎？", "py": "qing3 wen4 you3 mai4 yu3 san3 ma5", "de": "Entschuldigung, gibt es hier Regenschirme?" },
-              { "wer": "andere", "zh": "有，在門口那邊。", "py": "you3 zai4 men2 kou3 na4 bian1", "de": "Ja, dort drüben beim Eingang." },
-              { "wer": "du", "zh": "好，謝謝！", "py": "hao3 xie4 xie5", "de": "Okay, danke!" }
-            ] },
-            { "zeilen": [
-              { "wer": "info", "de": "Dein Handy-Akku ist fast leer." },
-              { "wer": "du", "zh": "請問有充電線嗎？", "py": "qing3 wen4 you3 chong1 dian4 xian4 ma5", "de": "Entschuldigung, haben Sie Ladekabel?" },
-              { "wer": "andere", "zh": "有，在那邊。", "py": "you3 zai4 na4 bian1", "de": "Ja, dort drüben." },
-              { "wer": "du", "zh": "謝謝。", "py": "xie4 xie5", "de": "Danke." }
-            ] },
-            { "zeilen": [
-              { "wer": "info", "de": "Du musst auf die Toilette." },
-              { "wer": "du", "zh": "請問廁所在哪裡？", "py": "qing3 wen4 ce4 suo3 zai4 na3 li3", "de": "Entschuldigung, wo ist die Toilette?" },
-              { "wer": "andere", "zh": "不好意思，我們沒有廁所。", "py": "bu4 hao3 yi4 si5 wo3 men5 mei2 you3 ce4 suo3", "de": "Tut mir leid, wir haben keine Toilette." },
-              { "wer": "du", "zh": "好，謝謝。", "py": "hao3 xie4 xie5", "de": "Okay, danke." }
-            ] },
-            { "zeilen": [
-              { "wer": "info", "de": "Du hast Durst und suchst Wasser." },
-              { "wer": "du", "zh": "請問水在哪裡？", "py": "qing3 wen4 shui3 zai4 na3 li3", "de": "Entschuldigung, wo finde ich Wasser?" },
-              { "wer": "andere", "zh": "在後面的冰箱。", "py": "zai4 hou4 mian4 de5 bing1 xiang1", "de": "Im Kühlschrank hinten." },
-              { "wer": "du", "zh": "謝謝。", "py": "xie4 xie5", "de": "Danke." }
-            ] }
-          ]
-        },
-        {
-          "id": "kauf", "titel": "An der Kasse",
-          "varianten": [
-            { "setzt": ["warm", "besteck"],
-              "merke": { "summe": { "wer": "andere", "zh": "一共八十五塊。", "py": "yi2 gong4 ba1 shi2 wu3 kuai4", "de": "Zusammen 85 Dollar." } },
+            {
               "zeilen": [
-                { "wer": "info", "de": "Du legst ein Bento aus dem Kühlregal auf die Theke." }
-              ] },
-            { "merke": { "summe": { "wer": "andere", "zh": "一共五十塊。", "py": "yi2 gong4 wu3 shi2 kuai4", "de": "Zusammen 50 Dollar." } },
+                {"wer": "andere", "zh": "歡迎光臨！", "py": "huan1 ying2 guang1 lin2", "de": "Willkommen!"}
+              ]
+            },
+            {
               "zeilen": [
-                { "wer": "info", "de": "Du legst ein Reisbällchen und einen Tee auf die Theke." },
-                { "wer": "du", "zh": "我要這兩個。", "py": "wo3 yao4 zhe4 liang3 ge5", "de": "Ich nehme diese zwei." }
-              ] },
-            { "setzt": ["kaffee"],
-              "merke": { "summe": { "wer": "andere", "zh": "一共五十五塊。", "py": "yi2 gong4 wu3 shi2 wu3 kuai4", "de": "Zusammen 55 Dollar." } },
+                {"wer": "info", "de": "Die Tür piept, als du reinkommst."},
+                {"wer": "andere", "zh": "歡迎光臨！", "py": "huan1 ying2 guang1 lin2", "de": "Willkommen!"},
+                {"wer": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!"}
+              ]
+            },
+            {
               "zeilen": [
-                { "wer": "info", "de": "Du hättest gern einen Kaffee." },
-                { "wer": "du", "zh": "我要一杯拿鐵。", "py": "wo3 yao4 yi4 bei1 na2 tie3", "de": "Ich hätte gern einen Latte." }
-              ] },
-            { "zeilen": [
-                { "wer": "info", "de": "Du stellst eine Flasche Wasser auf die Theke." },
-                { "wer": "du", "zh": "這個多少錢？", "py": "zhe4 ge5 duo1 shao3 qian2", "de": "Was kostet das?" },
-                { "wer": "andere", "zh": "二十塊。", "py": "er4 shi2 kuai4", "de": "20 Dollar." }
-              ] }
+                {"wer": "andere", "zh": "你好，歡迎光臨！", "py": "ni3 hao3 huan1 ying2 guang1 lin2", "de": "Hallo, willkommen!"},
+                {"wer": "du", "zh": "你好！", "py": "ni3 hao3", "de": "Hallo!"}
+              ]
+            }
           ]
         },
         {
-          "id": "kaffee_groesse", "titel": "Kaffee: Größe", "braucht": "kaffee",
+          "id": "suchen",
+          "titel": "Etwas suchen",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "大杯還是中杯？", "py": "da4 bei1 hai2 shi4 zhong1 bei1", "de": "Groß oder mittel?" },
-              { "wer": "du", "zh": "中杯，謝謝。", "py": "zhong1 bei1 xie4 xie5", "de": "Mittel, danke." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "大杯還是中杯？", "py": "da4 bei1 hai2 shi4 zhong1 bei1", "de": "Groß oder mittel?" },
-              { "wer": "du", "zh": "大杯。", "py": "da4 bei1", "de": "Groß." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Draußen regnet es, du brauchst einen Regenschirm."},
+                {"wer": "du", "zh": "請問有賣雨傘嗎？", "py": "qing3 wen4 you3 mai4 yu3 san3 ma5", "de": "Entschuldigung, gibt es hier Regenschirme?"},
+                {"wer": "andere", "zh": "有，在門口那邊。", "py": "you3 zai4 men2 kou3 na4 bian1", "de": "Ja, dort drüben beim Eingang."},
+                {"wer": "du", "zh": "好，謝謝！", "py": "hao3 xie4 xie5", "de": "Okay, danke!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Dein Handy-Akku ist fast leer."},
+                {"wer": "du", "zh": "請問有充電線嗎？", "py": "qing3 wen4 you3 chong1 dian4 xian4 ma5", "de": "Entschuldigung, haben Sie Ladekabel?"},
+                {"wer": "andere", "zh": "有，在那邊。", "py": "you3 zai4 na4 bian1", "de": "Ja, dort drüben."},
+                {"wer": "du", "zh": "謝謝。", "py": "xie4 xie5", "de": "Danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du musst auf die Toilette."},
+                {"wer": "du", "zh": "請問廁所在哪裡？", "py": "qing3 wen4 ce4 suo3 zai4 na3 li3", "de": "Entschuldigung, wo ist die Toilette?"},
+                {"wer": "andere", "zh": "不好意思，我們沒有廁所。", "py": "bu4 hao3 yi4 si5 wo3 men5 mei2 you3 ce4 suo3", "de": "Tut mir leid, wir haben keine Toilette."},
+                {"wer": "du", "zh": "好，謝謝。", "py": "hao3 xie4 xie5", "de": "Okay, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du hast Durst und suchst Wasser."},
+                {"wer": "du", "zh": "請問水在哪裡？", "py": "qing3 wen4 shui3 zai4 na3 li3", "de": "Entschuldigung, wo finde ich Wasser?"},
+                {"wer": "andere", "zh": "在後面的冰箱。", "py": "zai4 hou4 mian4 de5 bing1 xiang1", "de": "Im Kühlschrank hinten."},
+                {"wer": "du", "zh": "謝謝。", "py": "xie4 xie5", "de": "Danke."}
+              ]
+            }
           ]
         },
         {
-          "id": "kaffee_temp", "titel": "Kaffee: heiß oder kalt", "braucht": "kaffee",
+          "id": "kauf",
+          "titel": "An der Kasse",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "熱的還是冰的？", "py": "re4 de5 hai2 shi4 bing1 de5", "de": "Heiß oder kalt?" },
-              { "wer": "du", "zh": "冰的，謝謝。", "py": "bing1 de5 xie4 xie5", "de": "Kalt, danke." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "熱的還是冰的？", "py": "re4 de5 hai2 shi4 bing1 de5", "de": "Heiß oder kalt?" },
-              { "wer": "du", "zh": "熱的。", "py": "re4 de5", "de": "Heiß." }
-            ] }
+            {
+              "setzt": ["warm", "besteck"],
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共八十五塊。", "py": "yi2 gong4 ba1 shi2 wu3 kuai4", "de": "Zusammen 85 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "info", "de": "Du legst ein Bento aus dem Kühlregal auf die Theke."}
+              ]
+            },
+            {
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共五十塊。", "py": "yi2 gong4 wu3 shi2 kuai4", "de": "Zusammen 50 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "info", "de": "Du legst ein Reisbällchen und einen Tee auf die Theke."},
+                {"wer": "du", "zh": "我要這兩個。", "py": "wo3 yao4 zhe4 liang3 ge5", "de": "Ich nehme diese zwei."}
+              ]
+            },
+            {
+              "setzt": ["kaffee"],
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共五十五塊。", "py": "yi2 gong4 wu3 shi2 wu3 kuai4", "de": "Zusammen 55 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "info", "de": "Du hättest gern einen Kaffee."},
+                {"wer": "du", "zh": "我要一杯拿鐵。", "py": "wo3 yao4 yi4 bei1 na2 tie3", "de": "Ich hätte gern einen Latte."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du stellst eine Flasche Wasser auf die Theke."},
+                {"wer": "du", "zh": "這個多少錢？", "py": "zhe4 ge5 duo1 shao3 qian2", "de": "Was kostet das?"},
+                {"wer": "andere", "zh": "二十塊。", "py": "er4 shi2 kuai4", "de": "20 Dollar."}
+              ]
+            }
           ]
         },
         {
-          "id": "aufwaermen", "titel": "Aufwärmen?", "braucht": "warm",
+          "id": "kaffee_groesse",
+          "titel": "Kaffee: Größe",
+          "braucht": "kaffee",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "要加熱嗎？", "py": "yao4 jia1 re4 ma5", "de": "Soll ich es warm machen?" },
-              { "wer": "du", "zh": "要，謝謝。", "py": "yao4 xie4 xie5", "de": "Ja, danke." },
-              { "wer": "andere", "zh": "好，請稍等。", "py": "hao3 qing3 shao1 deng3", "de": "Okay, einen Moment bitte." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "便當要加熱嗎？", "py": "bian4 dang1 yao4 jia1 re4 ma5", "de": "Soll das Bento warm gemacht werden?" },
-              { "wer": "du", "zh": "好，麻煩你。", "py": "hao3 ma2 fan2 ni3", "de": "Ja, bitte. (wörtlich: Ich mache dir Umstände.)" },
-              { "wer": "andere", "zh": "好，請稍等。", "py": "hao3 qing3 shao1 deng3", "de": "Okay, einen Moment bitte." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "要加熱嗎？", "py": "yao4 jia1 re4 ma5", "de": "Soll ich es warm machen?" },
-              { "wer": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke. (nicht nötig)" }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "大杯還是中杯？", "py": "da4 bei1 hai2 shi4 zhong1 bei1", "de": "Groß oder mittel?"},
+                {"wer": "du", "zh": "中杯，謝謝。", "py": "zhong1 bei1 xie4 xie5", "de": "Mittel, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "大杯還是中杯？", "py": "da4 bei1 hai2 shi4 zhong1 bei1", "de": "Groß oder mittel?"},
+                {"wer": "du", "zh": "大杯。", "py": "da4 bei1", "de": "Groß."}
+              ]
+            }
           ]
         },
         {
-          "id": "besteck", "titel": "Besteck?", "braucht": "besteck",
+          "id": "kaffee_temp",
+          "titel": "Kaffee: heiß oder kalt",
+          "braucht": "kaffee",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "要餐具嗎？", "py": "yao4 can1 ju4 ma5", "de": "Brauchen Sie Besteck?" },
-              { "wer": "du", "zh": "要，謝謝。", "py": "yao4 xie4 xie5", "de": "Ja, danke." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "需要餐具嗎？", "py": "xu1 yao4 can1 ju4 ma5", "de": "Brauchen Sie Besteck?" },
-              { "wer": "du", "zh": "不用。", "py": "bu2 yong4", "de": "Nein, brauche ich nicht." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "熱的還是冰的？", "py": "re4 de5 hai2 shi4 bing1 de5", "de": "Heiß oder kalt?"},
+                {"wer": "du", "zh": "冰的，謝謝。", "py": "bing1 de5 xie4 xie5", "de": "Kalt, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "熱的還是冰的？", "py": "re4 de5 hai2 shi4 bing1 de5", "de": "Heiß oder kalt?"},
+                {"wer": "du", "zh": "熱的。", "py": "re4 de5", "de": "Heiß."}
+              ]
+            }
           ]
         },
         {
-          "id": "tuete", "titel": "Tüte?",
+          "id": "aufwaermen",
+          "titel": "Aufwärmen?",
+          "braucht": "warm",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "要袋子嗎？", "py": "yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?" },
-              { "wer": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke. (nicht nötig)" }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "需要袋子嗎？", "py": "xu1 yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?" },
-              { "wer": "du", "zh": "要，一個。", "py": "yao4 yi2 ge4", "de": "Ja, eine." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "要袋子嗎？", "py": "yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?" },
-              { "wer": "du", "zh": "不用，我有。", "py": "bu2 yong4 wo3 you3", "de": "Nein, ich habe eine." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要加熱嗎？", "py": "yao4 jia1 re4 ma5", "de": "Soll ich es warm machen?"},
+                {"wer": "du", "zh": "要，謝謝。", "py": "yao4 xie4 xie5", "de": "Ja, danke."},
+                {"wer": "andere", "zh": "好，請稍等。", "py": "hao3 qing3 shao1 deng3", "de": "Okay, einen Moment bitte."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "便當要加熱嗎？", "py": "bian4 dang1 yao4 jia1 re4 ma5", "de": "Soll das Bento warm gemacht werden?"},
+                {"wer": "du", "zh": "好，麻煩你。", "py": "hao3 ma2 fan2 ni3", "de": "Ja, bitte. (wörtlich: Ich mache dir Umstände.)"},
+                {"wer": "andere", "zh": "好，請稍等。", "py": "hao3 qing3 shao1 deng3", "de": "Okay, einen Moment bitte."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要加熱嗎？", "py": "yao4 jia1 re4 ma5", "de": "Soll ich es warm machen?"},
+                {"wer": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke. (nicht nötig)"}
+              ]
+            }
           ]
         },
         {
-          "id": "mitglied", "titel": "Kundenkonto?",
+          "id": "besteck",
+          "titel": "Besteck?",
+          "braucht": "besteck",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "有會員嗎？", "py": "you3 hui4 yuan2 ma5", "de": "Haben Sie ein Kundenkonto? (Mitgliedschaft)" },
-              { "wer": "du", "zh": "沒有。", "py": "mei2 you3", "de": "Nein." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "有會員嗎？", "py": "you3 hui4 yuan2 ma5", "de": "Haben Sie ein Kundenkonto? (Mitgliedschaft)" },
-              { "wer": "du", "zh": "沒有，謝謝。", "py": "mei2 you3 xie4 xie5", "de": "Nein, danke." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要餐具嗎？", "py": "yao4 can1 ju4 ma5", "de": "Brauchen Sie Besteck?"},
+                {"wer": "du", "zh": "要，謝謝。", "py": "yao4 xie4 xie5", "de": "Ja, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "需要餐具嗎？", "py": "xu1 yao4 can1 ju4 ma5", "de": "Brauchen Sie Besteck?"},
+                {"wer": "du", "zh": "不用。", "py": "bu2 yong4", "de": "Nein, brauche ich nicht."}
+              ]
+            }
           ]
         },
         {
-          "id": "traeger", "titel": "E-Rechnung?",
+          "id": "tuete",
+          "titel": "Tüte?",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "有載具嗎？", "py": "you3 zai4 ju4 ma5", "de": "Haben Sie einen Barcode für die E-Rechnung?" },
-              { "wer": "du", "zh": "沒有。", "py": "mei2 you3", "de": "Nein." }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "有載具嗎？", "py": "you3 zai4 ju4 ma5", "de": "Haben Sie einen Barcode für die E-Rechnung?" },
-              { "wer": "info", "de": "Du hast den Barcode im Handy." },
-              { "wer": "du", "zh": "有，在這裡。", "py": "you3 zai4 zhe4 li3", "de": "Ja, hier." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要袋子嗎？", "py": "yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?"},
+                {"wer": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke. (nicht nötig)"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "需要袋子嗎？", "py": "xu1 yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?"},
+                {"wer": "du", "zh": "要，一個。", "py": "yao4 yi2 ge4", "de": "Ja, eine."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要袋子嗎？", "py": "yao4 dai4 zi5 ma5", "de": "Brauchen Sie eine Tüte?"},
+                {"wer": "du", "zh": "不用，我有。", "py": "bu2 yong4 wo3 you3", "de": "Nein, ich habe eine."}
+              ]
+            }
           ]
         },
         {
-          "id": "statt", "titel": "Firmennummer?",
+          "id": "mitglied",
+          "titel": "Kundenkonto?",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "要打統編嗎？", "py": "yao4 da3 tong3 bian1 ma5", "de": "Soll eine Firmen-Steuernummer auf die Rechnung?" },
-              { "wer": "du", "zh": "不用。", "py": "bu2 yong4", "de": "Nein, brauche ich nicht." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "有會員嗎？", "py": "you3 hui4 yuan2 ma5", "de": "Haben Sie ein Kundenkonto? (Mitgliedschaft)"},
+                {"wer": "du", "zh": "沒有。", "py": "mei2 you3", "de": "Nein."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "有會員嗎？", "py": "you3 hui4 yuan2 ma5", "de": "Haben Sie ein Kundenkonto? (Mitgliedschaft)"},
+                {"wer": "du", "zh": "沒有，謝謝。", "py": "mei2 you3 xie4 xie5", "de": "Nein, danke."}
+              ]
+            }
           ]
         },
         {
-          "id": "bezahlen", "titel": "Bezahlen",
+          "id": "traeger",
+          "titel": "E-Rechnung?",
           "varianten": [
-            { "zeilen": [
-              { "ref": "summe" },
-              { "wer": "du", "zh": "可以用悠遊卡嗎？", "py": "ke3 yi3 yong4 you1 you2 ka3 ma5", "de": "Kann ich mit EasyCard zahlen?" },
-              { "wer": "andere", "zh": "可以，請嗶卡。", "py": "ke3 yi3 qing3 bi1 ka3", "de": "Ja, bitte die Karte dranhalten." }
-            ] },
-            { "zeilen": [
-              { "ref": "summe" },
-              { "wer": "du", "zh": "我用現金。", "py": "wo3 yong4 xian4 jin1", "de": "Ich zahle bar." },
-              { "wer": "info", "de": "Du gibst einen Schein." },
-              { "wer": "andere", "zh": "這是找你的錢。", "py": "zhe4 shi4 zhao3 ni3 de5 qian2", "de": "Hier ist Ihr Wechselgeld." }
-            ] },
-            { "zeilen": [
-              { "ref": "summe" },
-              { "wer": "du", "zh": "可以刷卡嗎？", "py": "ke3 yi3 shua1 ka3 ma5", "de": "Kann ich mit Karte zahlen?" },
-              { "wer": "andere", "zh": "可以。", "py": "ke3 yi3", "de": "Ja." }
-            ] },
-            { "zeilen": [
-              { "ref": "summe" },
-              { "wer": "andere", "zh": "要怎麼付款？", "py": "yao4 zen3 me5 fu4 kuan3", "de": "Wie möchten Sie zahlen?" },
-              { "wer": "du", "zh": "悠遊卡。", "py": "you1 you2 ka3", "de": "Mit EasyCard." },
-              { "wer": "andere", "zh": "好，請嗶卡。", "py": "hao3 qing3 bi1 ka3", "de": "Okay, bitte die Karte dranhalten." }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "有載具嗎？", "py": "you3 zai4 ju4 ma5", "de": "Haben Sie einen Barcode für die E-Rechnung?"},
+                {"wer": "du", "zh": "沒有。", "py": "mei2 you3", "de": "Nein."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "有載具嗎？", "py": "you3 zai4 ju4 ma5", "de": "Haben Sie einen Barcode für die E-Rechnung?"},
+                {"wer": "info", "de": "Du hast den Barcode im Handy."},
+                {"wer": "du", "zh": "有，在這裡。", "py": "you3 zai4 zhe4 li3", "de": "Ja, hier."}
+              ]
+            }
           ]
         },
         {
-          "id": "raus", "titel": "Verabschieden",
+          "id": "statt",
+          "titel": "Firmennummer?",
           "varianten": [
-            { "zeilen": [
-              { "wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!" }
-            ] },
-            { "zeilen": [
-              { "wer": "andere", "zh": "謝謝，歡迎再來！", "py": "xie4 xie5 huan1 ying2 zai4 lai2", "de": "Danke, kommen Sie gern wieder!" },
-              { "wer": "du", "zh": "謝謝，掰掰！", "py": "xie4 xie5 bai1 bai1", "de": "Danke, tschüss!" }
-            ] },
-            { "zeilen": [
-              { "wer": "du", "zh": "謝謝！", "py": "xie4 xie5", "de": "Danke!" },
-              { "wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!" }
-            ] }
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要打統編嗎？", "py": "yao4 da3 tong3 bian1 ma5", "de": "Soll eine Firmen-Steuernummer auf die Rechnung?"},
+                {"wer": "du", "zh": "不用。", "py": "bu2 yong4", "de": "Nein, brauche ich nicht."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bezahlen",
+          "titel": "Bezahlen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"ref": "summe"},
+                {"wer": "du", "zh": "可以用悠遊卡嗎？", "py": "ke3 yi3 yong4 you1 you2 ka3 ma5", "de": "Kann ich mit EasyCard zahlen?"},
+                {"wer": "andere", "zh": "可以，請嗶卡。", "py": "ke3 yi3 qing3 bi1 ka3", "de": "Ja, bitte die Karte dranhalten."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"ref": "summe"},
+                {"wer": "du", "zh": "我用現金。", "py": "wo3 yong4 xian4 jin1", "de": "Ich zahle bar."},
+                {"wer": "info", "de": "Du gibst einen Schein."},
+                {"wer": "andere", "zh": "這是找你的錢。", "py": "zhe4 shi4 zhao3 ni3 de5 qian2", "de": "Hier ist Ihr Wechselgeld."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"ref": "summe"},
+                {"wer": "du", "zh": "可以刷卡嗎？", "py": "ke3 yi3 shua1 ka3 ma5", "de": "Kann ich mit Karte zahlen?"},
+                {"wer": "andere", "zh": "可以。", "py": "ke3 yi3", "de": "Ja."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"ref": "summe"},
+                {"wer": "andere", "zh": "要怎麼付款？", "py": "yao4 zen3 me5 fu4 kuan3", "de": "Wie möchten Sie zahlen?"},
+                {"wer": "du", "zh": "悠遊卡。", "py": "you1 you2 ka3", "de": "Mit EasyCard."},
+                {"wer": "andere", "zh": "好，請嗶卡。", "py": "hao3 qing3 bi1 ka3", "de": "Okay, bitte die Karte dranhalten."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "raus",
+          "titel": "Verabschieden",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "謝謝，歡迎再來！", "py": "xie4 xie5 huan1 ying2 zai4 lai2", "de": "Danke, kommen Sie gern wieder!"},
+                {"wer": "du", "zh": "謝謝，掰掰！", "py": "xie4 xie5 bai1 bai1", "de": "Danke, tschüss!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "謝謝！", "py": "xie4 xie5", "de": "Danke!"},
+                {"wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nr": 3,
+      "titel": "Essen bestellen",
+      "situation": "Du gehst in ein kleines Nudelrestaurant in Taipei.",
+      "andere": {"zh": "店員", "de": "Bedienung"},
+      "schema": {
+        "einleitung": "Im Restaurant und am Imbiss: Platz bekommen, bestellen, Sonderwünsche, bezahlen.",
+        "regel": "Mengen stehen immer mit Zählwort: 一碗 (eine Schüssel), 一份 (eine Portion), 一杯 (ein Becher, ein Glas). Wie das 一 klingt, hängt vom nächsten Ton ab — das Zhuyin zeigt es dir.",
+        "muster": [
+          {"zh": "＿位。", "py": "＿ wei4", "de": "＿ Personen. (Antwort auf 幾位？)", "beispiele": ["兩位。", "一位。"]},
+          {"zh": "我要一碗＿。", "py": "wo3 yao4 yi4 wan3 ＿", "de": "Ich hätte gern eine Schüssel ＿.", "beispiele": ["我要一碗牛肉麵。"]},
+          {"zh": "我要一份＿。", "py": "wo3 yao4 yi2 fen4 ＿", "de": "Ich hätte gern eine Portion ＿.", "beispiele": ["我要一份水餃。"]},
+          {"zh": "這個＿嗎？", "py": "zhe4 ge5 ＿ ma5", "de": "Ist das ＿?", "beispiele": ["這個辣嗎？"]},
+          {"zh": "不要＿。", "py": "bu2 yao4 ＿", "de": "Bitte ohne ＿. / Bitte nicht ＿.", "beispiele": ["不要辣，謝謝。", "不要辣。"]},
+          {"zh": "還要別的嗎？", "py": "hai2 yao4 bie2 de5 ma5", "de": "Sonst noch etwas?", "antwort": "這樣就好。", "beispiele": ["還要別的嗎？"]},
+          {"zh": "我要結帳。", "py": "wo3 yao4 jie2 zhang4", "de": "Ich möchte bezahlen.", "beispiele": ["我要結帳。"]},
+          {"zh": "好吃！", "py": "hao3 chi1", "de": "Lecker!", "beispiele": ["好吃！", "很好吃！"]}
+        ],
+        "woerter": [
+          {"zh": "菜單", "py": "cai4 dan1", "de": "Speisekarte"},
+          {"zh": "素食", "py": "su4 shi2", "de": "vegetarisches Essen"},
+          {"zh": "內用", "py": "nei4 yong4", "de": "hier essen"},
+          {"zh": "外帶", "py": "wai4 dai4", "de": "zum Mitnehmen"},
+          {"zh": "牛肉麵", "py": "niu2 rou4 mian4", "de": "Rindfleischnudelsuppe"},
+          {"zh": "水餃", "py": "shui3 jiao3", "de": "Teigtaschen"},
+          {"zh": "滷肉飯", "py": "lu3 rou4 fan4", "de": "Reis mit Schmorfleisch"},
+          {"zh": "白飯", "py": "bai2 fan4", "de": "Reis (gekocht)"},
+          {"zh": "紅茶", "py": "hong2 cha2", "de": "Schwarztee"},
+          {"zh": "一碗", "py": "yi4 wan3", "de": "eine Schüssel"},
+          {"zh": "一份", "py": "yi2 fen4", "de": "eine Portion"},
+          {"zh": "結帳", "py": "jie2 zhang4", "de": "bezahlen (die Rechnung)"},
+          {"zh": "只收現金", "py": "zhi3 shou1 xian4 jin1", "de": "nur Barzahlung"},
+          {"zh": "慢走", "py": "man4 zou3", "de": "komm gut heim (beim Abschied, wörtlich: geh langsam)"}
+        ],
+        "kontext": [
+          {"titel": "Wasser selbst nehmen", "text": "In vielen einfachen Lokalen steht Wasser oder Tee zum Selbstnehmen bereit (自己倒). Bestellen muss man es nicht."},
+          {"titel": "只收現金 – nur bar", "text": "Kleine Lokale und Nachtmarktstände nehmen oft nur Bargeld."},
+          {"titel": "辣 – scharf", "text": "„Ein bisschen scharf“ (有一點辣) kann schon ordentlich sein. 不要辣 ist der sichere Satz."},
+          {"titel": "滷肉飯", "text": "Reis mit geschmortem Schweinefleisch in Sojasoße — das typischste günstige Essen Taiwans."},
+          {"titel": "慢走", "text": "So verabschieden Wirte ihre Gäste: wörtlich „geh langsam“, gemeint „komm gut heim“."}
+        ]
+      },
+      "ablauf": [
+        {"szene": "platz"},
+        {"szene": "mitnehmen", "chance": 0.4},
+        {"szene": "karte", "chance": 0.5},
+        {"szene": "bestellen"},
+        {"auswahl": ["scharf", "trinken", "nochwas"], "min": 1, "max": 2},
+        {"szene": "essen", "chance": 0.6},
+        {"szene": "zahlen"},
+        {"szene": "gehen"}
+      ],
+      "szenen": [
+        {
+          "id": "platz",
+          "titel": "Platz bekommen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "歡迎光臨！幾位？", "py": "huan1 ying2 guang1 lin2 ji3 wei4", "de": "Willkommen! Wie viele Personen?"},
+                {"wer": "du", "zh": "兩位。", "py": "liang3 wei4", "de": "Zwei."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你好，幾位？", "py": "ni3 hao3 ji3 wei4", "de": "Hallo, wie viele Personen?"},
+                {"wer": "du", "zh": "兩位，謝謝。", "py": "liang3 wei4 xie4 xie5", "de": "Zwei, danke."},
+                {"wer": "andere", "zh": "這邊請。", "py": "zhe4 bian1 qing3", "de": "Hier entlang, bitte."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "幾位？", "py": "ji3 wei4", "de": "Wie viele Personen?"},
+                {"wer": "du", "zh": "一位。", "py": "yi2 wei4", "de": "Eine Person."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "mitnehmen",
+          "titel": "Hier essen oder mitnehmen?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "內用還是外帶？", "py": "nei4 yong4 hai2 shi4 wai4 dai4", "de": "Hier essen oder mitnehmen?"},
+                {"wer": "du", "zh": "內用。", "py": "nei4 yong4", "de": "Hier essen."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "內用還是外帶？", "py": "nei4 yong4 hai2 shi4 wai4 dai4", "de": "Hier essen oder mitnehmen?"},
+                {"wer": "du", "zh": "外帶，謝謝。", "py": "wai4 dai4 xie4 xie5", "de": "Zum Mitnehmen, danke."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "karte",
+          "titel": "Speisekarte",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "有英文菜單嗎？", "py": "you3 ying1 wen2 cai4 dan1 ma5", "de": "Gibt es eine englische Speisekarte?"},
+                {"wer": "andere", "zh": "有，給你。", "py": "you3 gei3 ni3", "de": "Ja, bitte schön."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "有英文菜單嗎？", "py": "you3 ying1 wen2 cai4 dan1 ma5", "de": "Gibt es eine englische Speisekarte?"},
+                {"wer": "andere", "zh": "不好意思，沒有。", "py": "bu4 hao3 yi4 si5 mei2 you3", "de": "Tut mir leid, nein."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "有素食嗎？", "py": "you3 su4 shi2 ma5", "de": "Gibt es etwas Vegetarisches?"},
+                {"wer": "andere", "zh": "有，這個是素的。", "py": "you3 zhe4 ge5 shi4 su4 de5", "de": "Ja, das hier ist vegetarisch."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "bestellen",
+          "titel": "Bestellen",
+          "varianten": [
+            {
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共一百八十塊。", "py": "yi2 gong4 yi4 bai3 ba1 shi2 kuai4", "de": "Zusammen 180 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "andere", "zh": "要點什麼？", "py": "yao4 dian3 shen2 me5", "de": "Was möchten Sie bestellen?"},
+                {"wer": "du", "zh": "我要一碗牛肉麵。", "py": "wo3 yao4 yi4 wan3 niu2 rou4 mian4", "de": "Ich hätte gern eine Schüssel Rindfleischnudelsuppe."}
+              ]
+            },
+            {
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共九十塊。", "py": "yi2 gong4 jiu3 shi2 kuai4", "de": "Zusammen 90 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "andere", "zh": "要點什麼？", "py": "yao4 dian3 shen2 me5", "de": "Was möchten Sie bestellen?"},
+                {"wer": "du", "zh": "我要一份水餃。", "py": "wo3 yao4 yi2 fen4 shui3 jiao3", "de": "Ich hätte gern eine Portion Teigtaschen."},
+                {"wer": "andere", "zh": "十個嗎？", "py": "shi2 ge5 ma5", "de": "Zehn Stück?"},
+                {"wer": "du", "zh": "對。", "py": "dui4", "de": "Ja, genau."}
+              ]
+            },
+            {
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共一百五十塊。", "py": "yi2 gong4 yi4 bai3 wu3 shi2 kuai4", "de": "Zusammen 150 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "info", "de": "Du zeigst auf die Karte."},
+                {"wer": "du", "zh": "我要這個，還有這個。", "py": "wo3 yao4 zhe4 ge5 hai2 you3 zhe4 ge5", "de": "Ich hätte gern das hier und das hier."},
+                {"wer": "andere", "zh": "好。", "py": "hao3", "de": "Okay."}
+              ]
+            },
+            {
+              "merke": {
+                "summe": {"wer": "andere", "zh": "一共四十塊。", "py": "yi2 gong4 si4 shi2 kuai4", "de": "Zusammen 40 Dollar."}
+              },
+              "zeilen": [
+                {"wer": "andere", "zh": "要吃什麼？", "py": "yao4 chi1 shen2 me5", "de": "Was möchten Sie essen?"},
+                {"wer": "du", "zh": "一碗滷肉飯。", "py": "yi4 wan3 lu3 rou4 fan4", "de": "Eine Schüssel Reis mit Schmorfleisch."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "scharf",
+          "titel": "Scharf?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "這個辣嗎？", "py": "zhe4 ge5 la4 ma5", "de": "Ist das scharf?"},
+                {"wer": "andere", "zh": "有一點辣。", "py": "you3 yi4 dian3 la4", "de": "Ein bisschen."},
+                {"wer": "du", "zh": "不要辣，謝謝。", "py": "bu2 yao4 la4 xie4 xie5", "de": "Bitte nicht scharf, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要辣嗎？", "py": "yao4 la4 ma5", "de": "Möchten Sie es scharf?"},
+                {"wer": "du", "zh": "一點點就好。", "py": "yi4 dian3 dian3 jiu4 hao3", "de": "Nur ein kleines bisschen."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要辣嗎？", "py": "yao4 la4 ma5", "de": "Möchten Sie es scharf?"},
+                {"wer": "du", "zh": "不要辣。", "py": "bu2 yao4 la4", "de": "Nicht scharf."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trinken",
+          "titel": "Getränk?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要喝什麼嗎？", "py": "yao4 he1 shen2 me5 ma5", "de": "Möchten Sie etwas trinken?"},
+                {"wer": "du", "zh": "不用，謝謝。", "py": "bu2 yong4 xie4 xie5", "de": "Nein, danke."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "要喝什麼嗎？", "py": "yao4 he1 shen2 me5 ma5", "de": "Möchten Sie etwas trinken?"},
+                {"wer": "du", "zh": "一杯紅茶。", "py": "yi4 bei1 hong2 cha2", "de": "Einen Schwarztee."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "可以給我一杯水嗎？", "py": "ke3 yi3 gei3 wo3 yi4 bei1 shui3 ma5", "de": "Kann ich ein Glas Wasser haben?"},
+                {"wer": "andere", "zh": "水在那邊，自己倒。", "py": "shui3 zai4 na4 bian1 zi4 ji3 dao4", "de": "Das Wasser steht dort, bitte selbst nehmen."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "nochwas",
+          "titel": "Sonst noch etwas?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "還要別的嗎？", "py": "hai2 yao4 bie2 de5 ma5", "de": "Sonst noch etwas?"},
+                {"wer": "du", "zh": "這樣就好。", "py": "zhe4 yang4 jiu4 hao3", "de": "Das ist alles."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "還要別的嗎？", "py": "hai2 yao4 bie2 de5 ma5", "de": "Sonst noch etwas?"},
+                {"wer": "du", "zh": "再來一碗白飯。", "py": "zai4 lai2 yi4 wan3 bai2 fan4", "de": "Noch eine Schüssel Reis, bitte."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "essen",
+          "titel": "Essen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Das Essen kommt, du probierst."},
+                {"wer": "du", "zh": "好吃！", "py": "hao3 chi1", "de": "Lecker!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Die Bedienung kommt vorbei."},
+                {"wer": "andere", "zh": "好吃嗎？", "py": "hao3 chi1 ma5", "de": "Schmeckt's?"},
+                {"wer": "du", "zh": "很好吃！", "py": "hen3 hao3 chi1", "de": "Sehr lecker!"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "zahlen",
+          "titel": "Bezahlen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "我要結帳。", "py": "wo3 yao4 jie2 zhang4", "de": "Ich möchte bezahlen."},
+                {"ref": "summe"},
+                {"wer": "du", "zh": "可以刷卡嗎？", "py": "ke3 yi3 shua1 ka3 ma5", "de": "Kann ich mit Karte zahlen?"},
+                {"wer": "andere", "zh": "不好意思，只收現金。", "py": "bu4 hao3 yi4 si5 zhi3 shou1 xian4 jin1", "de": "Tut mir leid, nur bar."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "info", "de": "Du gehst zur Kasse."},
+                {"ref": "summe"},
+                {"wer": "du", "zh": "好，給你。", "py": "hao3 gei3 ni3", "de": "Okay, bitte schön."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "我要結帳。", "py": "wo3 yao4 jie2 zhang4", "de": "Ich möchte bezahlen."},
+                {"ref": "summe"},
+                {"wer": "du", "zh": "好。", "py": "hao3", "de": "Okay."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gehen",
+          "titel": "Gehen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "謝謝，慢走！", "py": "xie4 xie5 man4 zou3", "de": "Danke, komm gut heim!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "謝謝，很好吃！", "py": "xie4 xie5 hen3 hao3 chi1", "de": "Danke, es war sehr lecker!"},
+                {"wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "謝謝光臨！", "py": "xie4 xie5 guang1 lin2", "de": "Danke für Ihren Besuch!"},
+                {"wer": "du", "zh": "掰掰！", "py": "bai1 bai1", "de": "Tschüss!"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nr": 4,
+      "titel": "Sich vorstellen",
+      "situation": "Beim Essen mit Freunden eines Freundes lernst du Yijun kennen.",
+      "andere": {"zh": "怡君", "de": "Yijun"},
+      "schema": {
+        "einleitung": "Kennenlernen: Name, Herkunft, was du machst, wie lange du bleibst.",
+        "regel": "Auf Lob antwortet man bescheiden mit 沒有啦 („ach was“), nicht mit „danke“. Fragen wie 你是…嗎？ beantwortet man mit 對 oder 不是.",
+        "muster": [
+          {"zh": "我叫＿。", "py": "wo3 jiao4 ＿", "de": "Ich heiße ＿.", "beispiele": ["我叫 Kilian。", "我叫怡君。"]},
+          {"zh": "我是＿。", "py": "wo3 shi4 ＿", "de": "Ich bin ＿.", "beispiele": ["我是德國人。", "你好！我是怡君。"]},
+          {"zh": "＿呢？", "py": "＿ ne5", "de": "Und ＿? (Gegenfrage)", "beispiele": ["你好，我叫 Kilian。你呢？"]},
+          {"zh": "你是哪國人？", "py": "ni3 shi4 na3 guo2 ren2", "de": "Woher kommst du? (Aus welchem Land?)", "antwort": "我是＿人。", "beispiele": ["你是哪國人？"]},
+          {"zh": "我從＿來。", "py": "wo3 cong2 ＿ lai2", "de": "Ich komme aus ＿.", "beispiele": ["我從德國來。"]},
+          {"zh": "我念＿。", "py": "wo3 nian4 ＿", "de": "Ich studiere ＿.", "beispiele": ["我是博士生，我念數學。"]},
+          {"zh": "沒有啦。", "py": "mei2 you3 la5", "de": "Ach was. (bescheiden auf Lob)", "beispiele": ["沒有啦。", "沒有啦，我還在學。"]},
+          {"zh": "很高興認識你！", "py": "hen3 gao1 xing4 ren4 shi5 ni3", "de": "Freut mich, dich kennenzulernen!", "antwort": "我也是！", "beispiele": ["很高興認識你！"]}
+        ],
+        "woerter": [
+          {"zh": "名字", "py": "ming2 zi5", "de": "Name"},
+          {"zh": "德國", "py": "de2 guo2", "de": "Deutschland"},
+          {"zh": "德國人", "py": "de2 guo2 ren2", "de": "Deutsche(r)"},
+          {"zh": "亞琛", "py": "ya4 chen1", "de": "Aachen"},
+          {"zh": "台灣", "py": "tai2 wan1", "de": "Taiwan"},
+          {"zh": "工作", "py": "gong1 zuo4", "de": "Arbeit, arbeiten"},
+          {"zh": "學生", "py": "xue2 sheng1", "de": "Student(in)"},
+          {"zh": "博士生", "py": "bo2 shi4 sheng1", "de": "Doktorand(in)"},
+          {"zh": "數學", "py": "shu4 xue2", "de": "Mathematik"},
+          {"zh": "日文", "py": "ri4 wen2", "de": "Japanisch"},
+          {"zh": "厲害", "py": "li4 hai4", "de": "toll, beeindruckend"},
+          {"zh": "禮拜", "py": "li3 bai4", "de": "Woche"},
+          {"zh": "一個月", "py": "yi2 ge5 yue4", "de": "ein Monat"},
+          {"zh": "第一次", "py": "di4 yi1 ci4", "de": "das erste Mal"},
+          {"zh": "認識", "py": "ren4 shi5", "de": "kennen, kennenlernen"}
+        ],
+        "kontext": [
+          {"titel": "沒有啦 – bescheiden sein", "text": "Wird man gelobt (你的中文很好！), sagt man nicht „danke“, sondern wehrt ab: 沒有啦."},
+          {"titel": "LINE statt Nummer", "text": "In Taiwan tauscht man LINE-Kontakte statt Telefonnummern. 加 heißt hinzufügen."},
+          {"titel": "禮拜 – Woche", "text": "Im Alltag sagt man in Taiwan meist 禮拜 für „Woche“; 星期 heißt dasselbe, klingt etwas schriftlicher."},
+          {"titel": "Namen", "text": "Chinesische Namen: Familienname zuerst. Freunde nennt man beim Vornamen, hier 怡君."},
+          {"titel": "亞琛", "text": "Aachen heißt auf Chinesisch 亞琛."}
+        ]
+      },
+      "ablauf": [
+        {"szene": "name"},
+        {"szene": "herkunft"},
+        {"auswahl": ["arbeit", "chinesisch", "aufenthalt"], "min": 2, "max": 3},
+        {"szene": "line", "chance": 0.5},
+        {"szene": "ende"}
+      ],
+      "szenen": [
+        {
+          "id": "name",
+          "titel": "Namen",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你好！我是怡君。", "py": "ni3 hao3 wo3 shi4 yi2 jun1", "de": "Hallo! Ich bin Yijun."},
+                {"wer": "du", "zh": "你好！我叫 Kilian。", "py": "ni3 hao3 wo3 jiao4 Kilian", "de": "Hallo! Ich heiße Kilian."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "你好，我叫 Kilian。你呢？", "py": "ni3 hao3 wo3 jiao4 Kilian ni3 ne5", "de": "Hallo, ich heiße Kilian. Und du?"},
+                {"wer": "andere", "zh": "我叫怡君。", "py": "wo3 jiao4 yi2 jun1", "de": "Ich heiße Yijun."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你叫什麼名字？", "py": "ni3 jiao4 shen2 me5 ming2 zi5", "de": "Wie heißt du?"},
+                {"wer": "du", "zh": "我叫 Kilian。", "py": "wo3 jiao4 Kilian", "de": "Ich heiße Kilian."},
+                {"wer": "andere", "zh": "我是怡君。", "py": "wo3 shi4 yi2 jun1", "de": "Ich bin Yijun."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "herkunft",
+          "titel": "Woher?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你是哪國人？", "py": "ni3 shi4 na3 guo2 ren2", "de": "Woher kommst du?"},
+                {"wer": "du", "zh": "我是德國人。", "py": "wo3 shi4 de2 guo2 ren2", "de": "Ich bin Deutscher."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你從哪裡來？", "py": "ni3 cong2 na3 li3 lai2", "de": "Woher kommst du?"},
+                {"wer": "du", "zh": "我從德國來。", "py": "wo3 cong2 de2 guo2 lai2", "de": "Ich komme aus Deutschland."},
+                {"wer": "andere", "zh": "德國哪裡？", "py": "de2 guo2 na3 li3", "de": "Woher in Deutschland?"},
+                {"wer": "du", "zh": "亞琛，在德國西邊。", "py": "ya4 chen1 zai4 de2 guo2 xi1 bian1", "de": "Aachen, im Westen von Deutschland."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你是美國人嗎？", "py": "ni3 shi4 mei3 guo2 ren2 ma5", "de": "Bist du Amerikaner?"},
+                {"wer": "du", "zh": "不是，我是德國人。", "py": "bu2 shi4 wo3 shi4 de2 guo2 ren2", "de": "Nein, ich bin Deutscher."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "arbeit",
+          "titel": "Beruf",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你做什麼工作？", "py": "ni3 zuo4 shen2 me5 gong1 zuo4", "de": "Was machst du beruflich?"},
+                {"wer": "du", "zh": "我是博士生，我念數學。", "py": "wo3 shi4 bo2 shi4 sheng1 wo3 nian4 shu4 xue2", "de": "Ich bin Doktorand, ich studiere Mathematik."},
+                {"wer": "andere", "zh": "哇，好厲害！", "py": "wa1 hao3 li4 hai4", "de": "Wow, beeindruckend!"},
+                {"wer": "du", "zh": "沒有啦。", "py": "mei2 you3 la5", "de": "Ach was."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你是學生嗎？", "py": "ni3 shi4 xue2 sheng1 ma5", "de": "Bist du Student?"},
+                {"wer": "du", "zh": "對，我是博士生。", "py": "dui4 wo3 shi4 bo2 shi4 sheng1", "de": "Ja, ich bin Doktorand."},
+                {"wer": "andere", "zh": "念什麼？", "py": "nian4 shen2 me5", "de": "Was studierst du?"},
+                {"wer": "du", "zh": "數學。", "py": "shu4 xue2", "de": "Mathematik."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "chinesisch",
+          "titel": "Dein Chinesisch",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你的中文很好！", "py": "ni3 de5 zhong1 wen2 hen3 hao3", "de": "Dein Chinesisch ist gut!"},
+                {"wer": "du", "zh": "沒有啦，我還在學。", "py": "mei2 you3 la5 wo3 hai2 zai4 xue2", "de": "Ach was, ich lerne noch."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你學中文多久了？", "py": "ni3 xue2 zhong1 wen2 duo1 jiu3 le5", "de": "Wie lange lernst du schon Chinesisch?"},
+                {"wer": "du", "zh": "幾個月。", "py": "ji3 ge5 yue4", "de": "Ein paar Monate."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "我也會說一點日文。", "py": "wo3 ye3 hui4 shuo1 yi4 dian3 ri4 wen2", "de": "Ich spreche auch ein bisschen Japanisch."},
+                {"wer": "andere", "zh": "真的嗎？好厲害！", "py": "zhen1 de5 ma5 hao3 li4 hai4", "de": "Wirklich? Toll!"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "aufenthalt",
+          "titel": "Wie lange in Taiwan?",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你在台灣待多久？", "py": "ni3 zai4 tai2 wan1 dai1 duo1 jiu3", "de": "Wie lange bleibst du in Taiwan?"},
+                {"wer": "du", "zh": "兩個禮拜。", "py": "liang3 ge5 li3 bai4", "de": "Zwei Wochen."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你在台灣待多久？", "py": "ni3 zai4 tai2 wan1 dai1 duo1 jiu3", "de": "Wie lange bleibst du in Taiwan?"},
+                {"wer": "du", "zh": "一個月。", "py": "yi2 ge5 yue4", "de": "Einen Monat."}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你第一次來台灣嗎？", "py": "ni3 di4 yi1 ci4 lai2 tai2 wan1 ma5", "de": "Bist du zum ersten Mal in Taiwan?"},
+                {"wer": "du", "zh": "對，第一次。", "py": "dui4 di4 yi1 ci4", "de": "Ja, zum ersten Mal."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "line",
+          "titel": "LINE",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "可以加你的 LINE 嗎？", "py": "ke3 yi3 jia1 ni3 de5 LINE ma5", "de": "Kann ich dich auf LINE hinzufügen?"},
+                {"wer": "andere", "zh": "好啊！", "py": "hao3 a5", "de": "Klar!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "你有 LINE 嗎？", "py": "ni3 you3 LINE ma5", "de": "Hast du LINE?"},
+                {"wer": "du", "zh": "有，我加你。", "py": "you3 wo3 jia1 ni3", "de": "Ja, ich füge dich hinzu."}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ende",
+          "titel": "Verabschieden",
+          "varianten": [
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "很高興認識你！", "py": "hen3 gao1 xing4 ren4 shi5 ni3", "de": "Freut mich, dich kennenzulernen!"},
+                {"wer": "du", "zh": "我也是！", "py": "wo3 ye3 shi4", "de": "Mich auch!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "du", "zh": "很高興認識你！", "py": "hen3 gao1 xing4 ren4 shi5 ni3", "de": "Freut mich, dich kennenzulernen!"},
+                {"wer": "andere", "zh": "我也很高興認識你！", "py": "wo3 ye3 hen3 gao1 xing4 ren4 shi5 ni3", "de": "Mich auch, freut mich sehr!"}
+              ]
+            },
+            {
+              "zeilen": [
+                {"wer": "andere", "zh": "下次見！", "py": "xia4 ci4 jian4", "de": "Bis zum nächsten Mal!"},
+                {"wer": "du", "zh": "好，下次見！", "py": "hao3 xia4 ci4 jian4", "de": "Ja, bis zum nächsten Mal!"}
+              ]
+            }
           ]
         }
       ]

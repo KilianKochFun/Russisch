@@ -32,8 +32,9 @@ const bedeutungVon = i => i.d.de || i.d.name || i.d.meaning || '';
 export function beispielListe(item, alle) {
   const d = item.d, text = d.zeichen;
   if (!text) return [];
-  const ges = alle.filter(i => i.typ === 'satz' && !i.d.muster && i.d.zh.includes(text)).slice(0, 6)
-    .map(s => ({ zh: s.d.zh, zhuyin: s.d.zhuyin, de: s.d.de, quelle: `aus deinem Gespräch „${e(s.d.titel || '')}“`, art: 'gespraech' }));
+  const ges = alle.filter(i => i.typ === 'muster').flatMap(i => (i.d.beispiele || []).map(b => ({ ...b, titel: i.d.titel })))
+    .filter((s, n, l) => s.zh.includes(text) && l.findIndex(x => x.zh === s.zh) === n).slice(0, 6)
+    .map(s => ({ zh: s.zh, zhuyin: s.zhuyin, de: s.de, quelle: `aus deinem Gespräch „${e(s.titel || '')}“`, art: 'gespraech' }));
   const eig = (d.eigene_beispiele || []).map(s => ({ ...s, quelle: 'selbst geschrieben, nicht aus dem Wörterbuch', art: 'eigen' }));
   const moe = (d.beispiele || []).map(s => ({ zh: s, quelle: `aus ${MOE_LINK}`, art: 'moe' }));
   return [...ges, ...eig, ...moe];
@@ -47,7 +48,8 @@ function reiterFuer(item) {
     case 'component': return [['name', 'Name'], ['steckt', 'Steckt in'], ['fortschritt', 'Fortschritt']];
     case 'character': return [['bausteine', 'Bausteine'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['woerter', 'In Wörtern'], ['kontext', 'Kontext'], ['fortschritt', 'Fortschritt']];
     case 'word':      return [['zeichen', 'Zeichen'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['kontext', 'Kontext'], ['fortschritt', 'Fortschritt']];
-    case 'satz':      return [['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['kontext', 'Gespräch'], ['fortschritt', 'Fortschritt']];
+    case 'muster':
+    case 'gwort':     return [['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['fortschritt', 'Fortschritt']];
     case 'alfabe':    return [['aussprache', 'Aussprache'], ['fortschritt', 'Fortschritt']];
     default:          return [['bedeutung', 'Bedeutung'], ['fortschritt', 'Fortschritt']];
   }
@@ -131,8 +133,9 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Englisch', item.typ === 'kuwort' ? e(d.gloss || '') : '')}
           ${zeile('Aussprache', item.typ === 'kuwort' ? e(d.aussprache || '') : '')}
           ${zeile('TOCFL', d.tocfl ? `Band ${e(d.tocfl)}` : '')}
-          ${zeile('Antwort', d.muster && d.antwort ? cjk(d.antwort) : '')}
-        </dl>${d.muster && d.beispiele?.length ? `<h3 class="is-zwischen">Beispiele</h3>${d.beispiele.map(b => satzHtml({ ...b, quelle: `aus deinem Gespräch „${e(d.titel || '')}“` })).join('')}` : ''}
+          ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
+          ${zeile('Gespräch', item.typ === 'muster' || item.typ === 'gwort' ? e(d.titel || '') : '')}
+        </dl>${d.beispiele?.length && item.typ === 'muster' ? `<h3 class="is-zwischen">Beispiele</h3>${d.beispiele.map(b => satzHtml({ ...b, quelle: `aus deinem Gespräch „${e(d.titel || '')}“` })).join('')}` : ''}
         ${(item.typ === 'word' || item.typ === 'character') && beispielListe(item, alle).length
           ? `<h3 class="is-zwischen">Beispiel</h3>${beispielListe(item, alle).slice(0, 2).map(satzHtml).join('')}` : ''}
         ${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
@@ -147,7 +150,6 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           : '<p class="leise">Noch in keinem Wort der bisherigen Level.</p>';
       }
       case 'kontext': {
-        if (item.typ === 'satz') return `<dl>${zeile('Gespräch', e(d.titel || ''))}${zeile('Wer', d.muster ? 'Satzmuster' : d.rolle === 'du' ? 'du sagst das' : e(d.rolle || ''))}</dl>`;
         // Nur sicher taiwanische Sätze: Gespräche, eigene (markiert) und das Wörterbuch
         // des Bildungsministeriums (unverändert, ohne Übersetzung).
         const liste = beispielListe(item, alle);

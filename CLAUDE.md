@@ -84,7 +84,7 @@ Geräten gleich; „Lernen“ steht immer oben. `js/widgets.js` zeichnet,
   (7 Tage/Monat/gesamt = fertige Wiederholungen, also Items), Lerntage-Heatmap,
   kürzliche Fehler (24 h) und Wackelkandidaten (< 75 %, ≥ 4 Antworten) — beide
   mit „Nachüben“ ohne Einfluss aufs SRS.
-- Tageslimit für neue Lektionen (`tageslimit`, 0 = aus); gilt nicht für Sätze.
+- Tageslimit für neue Lektionen (`tageslimit`, 0 = aus); gilt nicht für die Gesprächskarten.
 - Item-Details als Fenster; gesperrte Items nennen, was fehlt.
 - Der Überblick zeichnet sich neu, sobald etwas fällig wird, und holt beim
   Zurückkehren in die App den Stand neu (nie mitten in einer Runde).
@@ -124,48 +124,58 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - Stand 10.12.2026: Level 1–5 hochgeladen. Ab Level 6 fehlen noch Namen für
   16 Bausteine (das Skript bricht ab und listet sie).
 
-## Gespräche nach Bereichen
+## Gespräche — eigener Lernpfad (Kilian, 13.12.2026)
 
 Kilians Plan: bis April/Mai 2027 in Taiwan ganz einfach reden können,
 erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwörter.
-- Inhalt: `data/mandarin/gespraeche.json` (Bereiche mit Dialogzeilen, Pinyin
-  mit Tonzahlen; bei 不/一 der gesprochene Ton). Einspielen mit
-  `node scripts/seed_gespraeche.mjs` (prüft Zeichen = Silben, keine Dubletten;
-  `--dry-run` nur prüfen). Item-Typ `satz`, Schlüssel `satz:<Satz>` — einen
-  Satz umzuformulieren heißt, sein Lernstand beginnt neu.
-- `js/gespraeche.js`: Bereiche, Dialog (Lesung/Deutsch zuschaltbar, alles
-  abspielen), „Sätze lernen“. Sätze stehen NICHT in den normalen Lektionen,
-  laufen aber in den Wiederholungen mit. Nur Frage „Bedeutung“, immer selbst
-  bewertet; der Satz wird beim Aufdecken der Karte gleich vorgespielt.
-- **Gesprächs-Chat** (Kilian, 13.12.2026) für Bereiche mit Szenen in
-  `data/mandarin/dialoge.json` (bisher nur Convenience Store; die anderen
-  Bereiche haben noch die alte Dialogansicht). Ein Bereich = Szenen mit
-  Varianten; „Gespräch starten“ nimmt einen zufälligen Weg durch den
-  `ablauf` (feste Reihenfolge, zufällige Varianten, optionale Szenen,
-  Rückfragen gemischt, `setzt`/`braucht` halten es stimmig, `merke`/`ref`
-  setzen z. B. den passenden Preis ein). Jede Szene auch einzeln übbar.
-  Logik rein und getestet in `js/dialoge.js`; `npm test` prüft die Daten
-  (Silben = Zeichen, Pinyin, Verweise).
-- Ansicht: Kontext (Info-Zeile, nur Deutsch) → links die andere Person:
-  „Ton zuerst“ (erst nur hören, B Mandarin, B Deutsch) oder „Text zuerst“
-  (Mandarin mit Ton, B Deutsch), umschaltbar, Zhuyin ein/aus →
-  rechts du: **oben auf Deutsch, was du sagen willst**, überlegen, B, dann
-  erscheint darunter das Mandarin mit Ton. Pedale: A alles zeigen, B weiter,
-  C nochmal hören (am Ende: B neues Gespräch, C zurück). Noch kein SRS für
-  den Chat — erst das Dialogsystem, dann entscheiden.
-- **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs in dialoge.json):
-  Satzmuster mit Lücke (有＿嗎？, 我要＿, 要＿嗎？ …) mit Beispielen aus den
-  Szenen (müssen dort vorkommen, `npm test` prüft das), die Ja/Nein-Regel
-  (Verb wiederholen, 不用 statt 不要), Wörter und Kontext (E-Rechnung-Lotterie,
-  載具, 統編 …). Die Muster sind zusätzlich **Karten**: `satz`-Items mit
-  `muster: true`, eingespielt von `scripts/seed_gespraeche.mjs` (Position < 0,
-  also vor den Sätzen des Bereichs); auf der Karte vorn Deutsch, gefragt ist
-  das Mandarin, Ton = erstes Beispiel (`js/karte.js`, `js/info.js`).
-- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit (auch die aus dialoge.json
-  samt Wörtern des Schema-Blatts). Das Skript holt die
-  MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung. Kilian
-  erlaubt ausdrücklich (10.12.2026), dass die KI es nach neuen Inhalten selbst
-  startet (`node scripts/audio_zh.js`, nur Fehlende, 1 Anfrage/s).
+Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
+
+- **Level = Bereich** (`nr` in `data/mandarin/dialoge.json`): 1 Grundlagen,
+  2 Convenience Store, 3 Essen bestellen, 4 Sich vorstellen. Unabhängig vom
+  Zeichen-Level.
+- Je Level in dieser Reihenfolge (Kilians Wahl):
+  1. **Muster** (`muster`) — typische Sätze mit Lücke (有＿嗎？, 我要＿ …),
+  2. **Wörter** (`gwort`) — die Wörter des Bereichs,
+  beides Karten mit SRS (vorn Deutsch, gefragt ist das Mandarin, selbst
+  bewertet; laufen in den normalen Wiederholungen mit, Lektionen nur über
+  den Gespräche-Bildschirm), dann
+  3. **Dialog** — ohne SRS.
+  Jede Stufe wird frei, wenn ⌈90 %⌉ der vorigen einmal Guru waren.
+- **Level geschafft** nach 3 ganzen Gesprächen, in denen man ≥ 80 % der
+  eigenen Zeilen wusste (Szenen einzeln üben zählt nicht). Dann wird das
+  nächste Level frei. Stand in `settings.data.app2.gespraechErfolge`
+  (`{ [Level]: Anzahl }`). Logik rein und getestet: `lernpfad()` in `js/dialoge.js`.
+- **Szenen:** Ein Bereich besteht aus Szenen (Bausteine wie „Tüte?“,
+  „Bezahlen“), jede mit Varianten (feste Mini-Dialoge). „Gespräch starten“
+  nimmt einen zufälligen Weg durch den `ablauf` (feste Reihenfolge, zufällige
+  Varianten, optionale Szenen, Rückfragen gemischt; `setzt`/`braucht` halten
+  es stimmig, `merke`/`ref` setzen z. B. den passenden Preis ein).
+- **Chat** (`js/gespraeche.js`): Kontext als Info-Zeile → links die andere
+  Person: „Ton zuerst“ (erst nur hören, B Mandarin, B Deutsch) oder „Text
+  zuerst“, umschaltbar, Zhuyin ein/aus; A zeigt alles, C spielt nochmal ab →
+  rechts du: **oben auf Deutsch, was du sagen willst**, B deckt das Mandarin
+  auf, dann **A gewusst / C nicht gewusst** (geht gleich weiter, B hört
+  nochmal). Am Ende Quote und ob es fürs Level zählt.
+- **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs): Muster mit
+  Beispielen aus den Szenen, die Regel des Levels (z. B. Ja/Nein = Verb
+  wiederholen), Wörter, Kontext (E-Rechnung-Lotterie, 載具, 統編 …).
+- Inhalte: `data/mandarin/dialoge.json`; `npm test` prüft jeden Bereich
+  (Silben = Zeichen, Pinyin, Beispiele kommen in den Szenen vor, kein Muster
+  oder Wort doppelt über alle Level). Pinyin mit Tonzahlen, 5 = Neutralton,
+  bei 不/一 der gesprochene Ton. Inhalte selbst geschrieben (nicht aus einer
+  Quelle) — bei Zweifeln Kilian fragen.
+- Karten einspielen: `node scripts/seed_gespraeche.mjs` (`--dry-run` nur
+  prüfen); ersetzt alle Gesprächskarten (`muster`, `gwort`, alte `satz`).
+  Schlüssel `muster:<zh>`, `gwort:<zh>` — ein Muster umzuformulieren heißt,
+  sein Lernstand beginnt neu.
+- Aufnahmen: `node scripts/audio_zh.js` nimmt alle Sätze und Wörter aus
+  dialoge.json mit. Kilian erlaubt ausdrücklich (10.12.2026), dass die KI es
+  nach neuen Inhalten selbst startet (nur Fehlende, 1 Anfrage/s; inoffizielle
+  Google-Schnittstelle mit Browser-Kennung).
+- `data/mandarin/gespraeche.json` (die alten 60 Gesprächssätze) nutzt die App
+  nicht mehr; nur `scripts/seed_mandarin.mjs` liest es noch für die
+  Zeichen-Reihenfolge (Gesprächszeichen zuerst) — nicht löschen, sonst
+  ändert ein neuer Lauf die Level der Zeichen.
 
 ## Dateien
 
@@ -180,8 +190,8 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 | `js/karte.js` | eine Lernkarte (Tippen/Pedal) |
 | `js/lernen.js` | Lektionen und Wiederholungen |
 | `js/app.js` | Login, Sprachwahl, Überblick, Einstellungen, Bestenliste |
-| `js/gespraeche.js` | Gespräche nach Bereichen, Gesprächs-Chat |
-| `js/dialoge.js` | Gespräch aus Szenen bauen, Daten prüfen — rein, getestet |
+| `js/gespraeche.js` | Gespräche: Lernpfad je Level, Chat, Schema-Blatt |
+| `js/dialoge.js` | Gespräch aus Szenen bauen, Lernpfad, Daten prüfen — rein, getestet |
 | `js/widgets.js` | Widgets des Überblicks |
 | `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |

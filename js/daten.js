@@ -186,6 +186,7 @@ export const STANDARD = {
   tageslimit: 0,                                     // höchstens so viele neue Lektionen pro Tag (0 = aus)
   dialogReihenfolge: 'ton',                          // Gesprächs-Chat: 'ton' (erst hören) | 'text'
   dialogZhuyin: true,                                // Zhuyin unter dem Mandarin im Chat
+  gespraechErfolge: {},                              // { [Level]: geschaffte Gespräche ≥ 80 % } (js/dialoge.js)
 };
 
 let einstellungen = null;

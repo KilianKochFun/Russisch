@@ -263,14 +263,70 @@ test('sw.js führt jedes Modul aus js/ (sonst fehlt es offline)', async () => {
   assert.deepEqual(fehlt, []);
 });
 
-// ── Gesprächssätze ───────────────────────────────────────────────────────────
+// ── Gespräche als Lernpfad ───────────────────────────────────────────────────
 
-test('Sätze: eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung', () => {
-  const s = baueItems('chinese-tw', [{ item_type: 'satz', level: 2, position: 0, data: { zh: '要，謝謝。', de: 'Ja, danke.', bereich: 2 } }]);
-  assert.equal(s[0].key, 'satz:要，謝謝。');
-  assert.deepEqual(s[0].fragen, ['bedeutung']);
-  assert.ok(s[0].selbstBewerten && s[0].eigeneLektionen && s[0].ohneLevel);
-  assert.deepEqual(lektionen(s, new Map(), 1, ['satz']), []);
+test('Gesprächskarten (Muster, Wörter): eigener Schlüssel, nicht in den normalen Lektionen, nur Bedeutung', () => {
+  const s = baueItems('chinese-tw', [
+    { item_type: 'muster', level: 2, position: 0, data: { zh: '有＿嗎？', de: 'Gibt es ＿?', bereich: 2 } },
+    { item_type: 'gwort', level: 2, position: 0, data: { zh: '現金', de: 'Bargeld', bereich: 2 } },
+  ]);
+  assert.deepEqual(s.map(i => i.key), ['muster:有＿嗎？', 'gwort:現金']);
+  for (const i of s) {
+    assert.deepEqual(i.fragen, ['bedeutung']);
+    assert.ok(i.selbstBewerten && i.eigeneLektionen && i.ohneLevel);
+  }
+  assert.deepEqual(lektionen(s, new Map(), 1, ['muster', 'gwort']), []);
+});
+
+test('Lernpfad: Muster → Wörter (90 % Guru) → Dialog (90 % Guru) → 3 Gespräche ≥ 80 % → nächstes Level', async () => {
+  const { lernpfad, gespraechGeschafft } = await import('../js/dialoge.js');
+  const bereiche = [{ nr: 1, titel: 'A' }, { nr: 2, titel: 'B' }];
+  const zeilen = [];
+  for (const nr of [1, 2]) {
+    for (let k = 0; k < 10; k++) zeilen.push({ item_type: 'muster', level: nr, position: k, data: { zh: `M${nr}-${k}`, de: 'x', bereich: nr } });
+    for (let k = 0; k < 4; k++) zeilen.push({ item_type: 'gwort', level: nr, position: k, data: { zh: `W${nr}-${k}`, de: 'x', bereich: nr } });
+  }
+  const its = baueItems('chinese-tw', zeilen);
+  const stand = new Map();
+  const guru = (praefix, n) => { for (let k = 0; k < n; k++) stand.set(`${praefix}-${k}`, { srs: 2, started_at: 1, passed_at: 1 }); };   // zurückgefallen, war aber Guru
+  let p = lernpfad(bereiche, its, stand, {});
+  assert.deepEqual(p.map(x => [x.frei, x.aktuell, x.woerterFrei, x.dialogFrei]), [[true, true, false, false], [false, false, false, false]]);
+  assert.equal(p[0].muster.neu.length, 10);
+  guru('muster:M1', 8);
+  assert.equal(lernpfad(bereiche, its, stand, {})[0].woerterFrei, false);       // 8 von ⌈9⌉
+  guru('muster:M1', 9);
+  p = lernpfad(bereiche, its, stand, {});
+  assert.ok(p[0].woerterFrei && !p[0].dialogFrei);
+  assert.equal(p[0].muster.neu.length, 1);
+  guru('gwort:W1', 4);
+  assert.ok(lernpfad(bereiche, its, stand, {})[0].dialogFrei);
+  p = lernpfad(bereiche, its, stand, { 1: 2 });
+  assert.ok(!p[0].geschafft && !p[1].frei);
+  p = lernpfad(bereiche, its, stand, { 1: 3 });
+  assert.ok(p[0].geschafft && p[0].frei && p[1].frei && p[1].aktuell && !p[1].woerterFrei);
+  assert.ok(gespraechGeschafft(4, 5) && !gespraechGeschafft(3, 5) && !gespraechGeschafft(0, 0));
+});
+
+test('Dialog-Daten: Muster und Wörter kommen über alle Level nur einmal vor', async () => {
+  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const keys = daten.bereiche.flatMap(b => [...b.schema.muster.map(m => 'muster:' + m.zh), ...b.schema.woerter.map(w => 'gwort:' + w.zh)]);
+  assert.deepEqual(keys.filter((k, n) => keys.indexOf(k) !== n), []);
+  assert.deepEqual(daten.bereiche.map(b => b.nr), [1, 2, 3, 4]);
+});
+
+test('Gespräche: jedes Level ergibt stimmige Gespräche', async () => {
+  const { erzeugeGespraech } = await import('../js/dialoge.js');
+  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const zufallAus = saat => () => ((saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (const b of daten.bereiche) {
+    const rang = id => b.ablauf.findIndex(s => s.szene === id || s.auswahl?.includes(id));
+    for (let saat = 1; saat <= 100; saat++) {
+      const z = erzeugeGespraech(b, zufallAus(saat));
+      assert.ok(z.filter(x => x.wer === 'du').length >= 2, `${b.titel}: zu wenig eigene Zeilen`);
+      assert.ok(z.every(x => !x.ref && (x.wer === 'info' ? x.de : x.zh && x.py && x.de)));
+      for (let k = 1; k < z.length; k++) assert.ok(rang(z[k - 1].szene) <= rang(z[k].szene), b.titel);
+    }
+  }
 });
 
 test('Wiederholungen zählen Items: Bedeutung und Lesung zusammen eine', () => {

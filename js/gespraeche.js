@@ -1,15 +1,19 @@
-// Gespräche nach Bereichen (Convenience Store, Bestellen, Vorstellen …).
+// Gespräche als eigener Lernpfad (Kilian, 13.12.2026).
 //
-// Pro Bereich: die Sätze lernen (laufen im selben SRS wie Zeichen und Wörter,
-// Frage: Was heißt das? selbst bewertet) und das Gespräch üben.
+// Ein Level ist ein Bereich (Grundlagen, Convenience Store, Essen bestellen,
+// Sich vorstellen …; Daten: data/mandarin/dialoge.json). Darin:
+//   1. Muster  — typische Sätze mit Lücke, Karten mit SRS (vorn Deutsch)
+//   2. Wörter  — die Wörter des Bereichs, Karten mit SRS (vorn Deutsch)
+//   3. Dialog  — Gespräche als Chat, ohne SRS
+// Jede Stufe wird frei, wenn ⌈90 %⌉ der vorigen einmal Guru waren. Das Level
+// ist geschafft nach 3 ganzen Gesprächen mit mindestens 80 % der eigenen
+// Zeilen gewusst; dann wird das nächste Level frei (Logik: js/dialoge.js).
 //
-// Üben als Chat (Kilian, 13.12.2026), für Bereiche mit Szenen in
-// data/mandarin/dialoge.json: links spricht die andere Person (Ton zuerst
-// oder Text zuerst, dann Deutsch), rechts steht auf Deutsch, was du sagen
-// willst — überlegen, B, dann kommt das Mandarin. „Gespräch starten“ nimmt
-// einen zufälligen Weg durch die Szenen (js/dialoge.js), jede Szene lässt
-// sich auch einzeln üben. Pedale: A alles zeigen, B weiter, C nochmal hören.
-// Bereiche ohne Szenen behalten die alte Dialogansicht.
+// Chat: links spricht die andere Person (Ton zuerst oder Text zuerst, dann
+// Deutsch), rechts steht oben auf Deutsch, was du sagen willst — überlegen,
+// B deckt das Mandarin auf, dann selbst bewerten: A gewusst, C nicht gewusst.
+// Bei der anderen Person: A alles zeigen, B weiter, C nochmal hören.
+// „Muster & Kontext“ ist das Schema-Blatt eines Bereichs zum Nachlesen.
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
@@ -18,7 +22,7 @@ import { starteLektionen } from './lernen.js';
 import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
-import { erzeugeGespraech, szenenUebung, stufen, schemaBeispiele } from './dialoge.js';
+import { erzeugeGespraech, szenenUebung, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
 // Szenen der Bereiche (nur Mandarin), einmal geladen.
 let szenenDaten = null;
@@ -41,108 +45,63 @@ addEventListener('keydown', ev => {
   chatTasten.f(ev);
 });
 
-function bereiche(items) {
-  const m = new Map();
-  for (const i of items.filter(i => i.typ === 'satz')) {
-    if (!m.has(i.d.bereich)) m.set(i.d.bereich, { nr: i.d.bereich, titel: i.d.titel, situation: i.d.situation, saetze: [] });
-    m.get(i.d.bereich).saetze.push(i);
-  }
-  for (const b of m.values()) b.saetze.sort((a, b) => a.position - b.position);
-  return [...m.values()].sort((a, b) => a.nr - b.nr);
-}
+export function hatGespraeche(items) { return items.some(i => i.typ === 'muster' || i.typ === 'gwort'); }
 
-export function hatGespraeche(items) { return items.some(i => i.typ === 'satz'); }
+const erfolgeVon = () => einstellung().gespraechErfolge || {};
+const balken = (n, von) => `<div class="balken duenn"><div style="width:${von ? 100 * Math.min(n, von) / von : 100}%"></div></div>`;
 
 // ctx: wie in lernen.js, dazu zurueck() zum Überblick
 export async function zeigeGespraeche(ziel, ctx) {
   aufraeumen();
-  const liste = bereiche(ctx.items);
   const szenen = await ladeSzenen(ctx.lang);
-  const szenenVon = b => szenen.find(x => x.nr === b.nr);
+  const pfad = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon());
+  const bereich = nr => szenen.find(x => x.nr === nr);
+  const aktuell = pfad.find(p => p.aktuell);
+  const schritt = (nr, titel, frei, inhalt, zuText) => `
+    <div class="pfad-schritt${frei ? '' : ' zu'}"><div class="zeile zwischen"><b>${nr} · ${titel}</b>${frei ? '' : `<span class="leise klein-text">🔒 ${zuText}</span>`}</div>${frei ? inhalt : ''}</div>`;
   ziel.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Überblick</button><span class="leise">${e(SPRACHEN[ctx.lang].name)}</span></div>
-    <h1>Gespräche</h1>
+    <h1>Gespräche${aktuell ? ` · Level ${aktuell.nr}` : ''}</h1>
+    <p class="leise">Je Level: erst die Muster, dann die Wörter, dann der Dialog. Ein Level ist geschafft nach
+      ${ERFOLGE_NOETIG} Gesprächen, in denen du mindestens ${Math.round(QUOTE_NOETIG * 100)} % deiner Zeilen wusstest.</p>
     <div style="display:grid;gap:12px">
-      ${liste.map(b => {
-        const gelernt = b.saetze.filter(s => ctx.stand.get(s.key)?.started_at).length;
-        return `<div class="kachel">
-          <div class="zeile zwischen"><b>${b.nr}. ${e(b.titel)}</b><span class="leise">${gelernt} / ${b.saetze.length} Sätze gelernt</span></div>
-          <div class="leise" style="margin:6px 0 10px">${e(b.situation)}</div>
-          ${szenenVon(b) ? `
-          <div class="zeile">
-            ${szenenVon(b).schema ? `<button data-schema="${b.nr}">📋 Muster & Kontext</button>` : ''}
-            <button class="haupt" data-chat="${b.nr}">▶ Gespräch starten</button>
-            <button data-lernen="${b.nr}" ${gelernt < b.saetze.length ? '' : 'disabled'}>Sätze lernen (${b.saetze.length - gelernt})</button>
-          </div>
-          <div class="szenen-liste"><span class="leise klein-text">Szenen einzeln:</span>
-            ${szenenVon(b).szenen.map(s => `<button class="klein" data-szene="${b.nr}" data-id="${e(s.id)}">${e(s.titel)}</button>`).join('')}
-          </div>` : `
-          <div class="zeile">
-            <button data-dialog="${b.nr}">▶ Dialog</button>
-            <button class="haupt" data-lernen="${b.nr}" ${gelernt < b.saetze.length ? '' : 'disabled'}>Sätze lernen (${b.saetze.length - gelernt})</button>
-          </div>`}</div>`;
+      ${pfad.map(p => {
+        const b = bereich(p.nr);
+        if (!p.frei) return `<div class="kachel gesperrt-level"><b>🔒 Level ${p.nr} · ${e(p.titel)}</b>
+          <div class="leise klein-text">wird frei, wenn Level ${p.nr - 1} geschafft ist</div></div>`;
+        return `<div class="kachel gespraech-level">
+          <div class="zeile zwischen"><b>Level ${p.nr} · ${e(p.titel)}</b><span class="leise">${p.geschafft ? '✓ geschafft' : 'aktuell'}</span></div>
+          <div class="leise" style="margin:4px 0 8px">${e(b.situation)}</div>
+          ${b.schema ? `<button class="klein" data-schema="${p.nr}">📋 Muster &amp; Kontext</button>` : ''}
+          ${schritt(1, '句型 Muster', true, `
+            <div class="leise klein-text">${p.muster.guru} / ${p.muster.gesamt} einmal Guru</div>${balken(p.muster.guru, p.muster.noetig)}
+            <button data-lernen="${p.nr}" data-typ="muster" ${p.muster.neu.length ? '' : 'disabled'}>Muster lernen (${p.muster.neu.length})</button>`)}
+          ${schritt(2, '生詞 Wörter', p.woerterFrei, `
+            <div class="leise klein-text">${p.woerter.guru} / ${p.woerter.gesamt} einmal Guru</div>${balken(p.woerter.guru, p.woerter.noetig)}
+            <button data-lernen="${p.nr}" data-typ="gwort" ${p.woerter.neu.length ? '' : 'disabled'}>Wörter lernen (${p.woerter.neu.length})</button>`,
+            `noch ${p.muster.noetig - p.muster.guru} Muster auf Guru`)}
+          ${schritt(3, '對話 Dialog', p.dialogFrei, `
+            <div class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</div>${balken(p.erfolge, ERFOLGE_NOETIG)}
+            <button class="haupt" data-chat="${p.nr}">▶ Gespräch starten</button>
+            <div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
+              ${b.szenen.map(s => `<button class="klein" data-szene="${p.nr}" data-id="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>`,
+            p.woerterFrei ? `noch ${p.woerter.noetig - p.woerter.guru} Wörter auf Guru` : 'nach den Wörtern')}
+        </div>`;
       }).join('')}
     </div>`;
   ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
   const zurueckHier = { ...ctx, zurueck: () => zeigeGespraeche(ziel, ctx) };
-  ziel.querySelectorAll('[data-dialog]').forEach(k => k.onclick = () => zeigeDialog(ziel, zurueckHier, liste.find(b => b.nr === Number(k.dataset.dialog))));
-  ziel.querySelectorAll('[data-schema]').forEach(k => k.onclick = () => zeigeSchema(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.schema))));
-  ziel.querySelectorAll('[data-chat]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.chat))));
-  ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, szenen.find(x => x.nr === Number(k.dataset.szene)), k.dataset.id));
+  ziel.querySelectorAll('[data-schema]').forEach(k => k.onclick = () => zeigeSchema(ziel, zurueckHier, bereich(Number(k.dataset.schema))));
+  ziel.querySelectorAll('[data-chat]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, bereich(Number(k.dataset.chat))));
+  ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, bereich(Number(k.dataset.szene)), k.dataset.id));
+  // Lektionen: die noch nicht gelernten Muster bzw. Wörter dieses Levels (immer frisch gerechnet)
   ziel.querySelectorAll('[data-lernen]').forEach(k => k.onclick = () => {
-    const b = liste.find(x => x.nr === Number(k.dataset.lernen));
-    starteLektionen(ziel, zurueckHier, () => b.saetze.filter(s => !ctx.stand.get(s.key)?.started_at));
+    const nr = Number(k.dataset.lernen), typ = k.dataset.typ;
+    starteLektionen(ziel, zurueckHier, () => {
+      const p = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
+      return typ === 'muster' ? p.muster.neu : p.woerterFrei ? p.woerter.neu : [];
+    });
   });
-}
-
-function zeigeDialog(ziel, ctx, b) {
-  aufraeumen();
-  b = { ...b, saetze: b.saetze.filter(s => !s.d.muster) };   // Satzmuster sind keine Dialogzeilen
-  const sprache = SPRACHEN[ctx.lang].audio;
-  // Standard: erst nur hören und lesen — Lesung und Deutsch zuschaltbar.
-  ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(b.titel)}</span></div>
-    <h1>${e(b.titel)}</h1>
-    <p class="leise">${e(b.situation)}</p>
-    <div class="zeile" style="margin-bottom:12px">
-      <button class="haupt" data-a="alle">▶ Alles abspielen</button>
-      <button data-a="lesung">Lesung zeigen</button>
-      <button data-a="de">Deutsch zeigen</button>
-    </div>
-    <div class="dialog ohne-lesung ohne-de" id="dialog">
-      ${b.saetze.map((s, i) => `
-        <div class="z ${s.d.rolle === 'du' ? 'du' : 'andere'}" data-i="${i}">
-          <div class="wer">${s.d.rolle === 'du' ? 'Du' : e(s.d.rolle)}${s.d.dialog ? '' : ' · nützlich'}</div>
-          <div class="zh">${e(s.d.zh)}</div>
-          <button class="klein" data-zeile="${i}" data-ton-text="${e(s.d.zh)}" aria-label="Anhören">🔊</button>
-          <div class="lesung">${e(s.d.zhuyin)}</div>
-          <div class="de">${e(s.d.de)}</div>
-        </div>`).join('')}
-    </div>
-    <p class="leise" id="audioHinweis"></p>`;
-  const dialog = ziel.querySelector('#dialog');
-  vorladen(b.saetze.map(s => s.d.zh), sprache);   // alle Zeilen schon im Hintergrund laden
-  let laeuft = 0;
-  const markiere = i => dialog.querySelectorAll('.z').forEach(z => z.classList.toggle('spielt', Number(z.dataset.i) === i));
-  const spieleZeile = async (i, bisEnde = false) => {
-    markiere(i);
-    const ok = await spiele(b.saetze[i].d.zh, sprache, { bisEnde });
-    const h = !ok && dialog.isConnected && ziel.querySelector('#audioHinweis');
-    if (h) h.textContent = 'Für manche Sätze gibt es noch keine Aufnahme (scripts/audio_zh.js).';
-    return ok;
-  };
-  ziel.querySelector('[data-a=zurueck]').onclick = () => { laeuft++; stopp(); ctx.zurueck(); };
-  ziel.querySelectorAll('[data-zeile]').forEach(k => k.onclick = () => { laeuft++; spieleZeile(Number(k.dataset.zeile)); });
-  ziel.querySelector('[data-a=lesung]').onclick = ev => { dialog.classList.toggle('ohne-lesung'); ev.target.textContent = dialog.classList.contains('ohne-lesung') ? 'Lesung zeigen' : 'Lesung ausblenden'; };
-  ziel.querySelector('[data-a=de]').onclick = ev => { dialog.classList.toggle('ohne-de'); ev.target.textContent = dialog.classList.contains('ohne-de') ? 'Deutsch zeigen' : 'Deutsch ausblenden'; };
-  ziel.querySelector('[data-a=alle]').onclick = async () => {
-    const meiner = ++laeuft;
-    for (let i = 0; i < b.saetze.length && meiner === laeuft; i++) {
-      await spieleZeile(i, true);
-      await new Promise(r => setTimeout(r, 700));   // kurze Pause zwischen den Sprechern
-    }
-    if (meiner === laeuft) markiere(-1);
-  };
 }
 
 // ── Gespräch als Chat ────────────────────────────────────────────────────────
@@ -156,17 +115,18 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
   const T = k => `<span class="taste">${e(p[k].toUpperCase())}</span>`;
   const szene = szeneId ? bereich.szenen.find(s => s.id === szeneId) : null;
   ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}${szene ? ' · ' + e(szene.titel) : ''}</span></div>
+    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">Level ${bereich.nr} · ${e(bereich.titel)}${szene ? ' · ' + e(szene.titel) : ''}</span></div>
     <div class="chat-optionen">
       <button class="klein" data-a="reihenfolge" title="Wie die andere Person zuerst erscheint"></button>
       <button class="klein" data-a="zhuyin" title="Zhuyin unter dem Mandarin"></button>
+      <span class="leise klein-text" id="stand"></span>
     </div>
     <div class="chat" id="chat"></div>
     <div class="chat-leiste pedal3" id="leiste"></div>
     <p class="leise klein-text" id="audioHinweis"></p>`;
   const chat = ziel.querySelector('#chat');
   const leiste = ziel.querySelector('#leiste');
-  let zeilen = [], i = -1, schritte = [], gezeigt = 0;
+  let zeilen = [], i = -1, schritte = [], gezeigt = 0, gewusst = 0, bewertet = 0;
 
   const optionen = () => {
     ziel.querySelector('[data-a=reihenfolge]').textContent = ein().dialogReihenfolge === 'ton' ? '🎧 Ton zuerst' : '👁 Text zuerst';
@@ -178,7 +138,9 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     speichereEinstellungen({ dialogReihenfolge: ein().dialogReihenfolge === 'ton' ? 'text' : 'ton' }); optionen();
   };
   ziel.querySelector('[data-a=zhuyin]').onclick = () => { speichereEinstellungen({ dialogZhuyin: !ein().dialogZhuyin }); optionen(); };
-  ziel.querySelector('[data-a=zurueck]').onclick = () => { stopp(); chatTasten = null; ctx.zurueck(); };
+  const raus = () => { stopp(); chatTasten = null; ctx.zurueck(); };
+  ziel.querySelector('[data-a=zurueck]').onclick = raus;
+  const standAnzeigen = () => { ziel.querySelector('#stand').textContent = bewertet ? `${gewusst} / ${bewertet} gewusst` : ''; };
 
   const sprich = async z => {
     if (await spiele(z.zh, sprache)) return;
@@ -192,19 +154,26 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     const ton = `<button class="klein" data-ton="${nr}" aria-label="Anhören">🔊</button>`;
     const zh = sicht.has('zh') ? `<div class="zh"><span>${e(z.zh)}</span>${ton}</div><div class="zy">${e(zhuyinAusPinyin(z.py))}</div>` : '';
     if (z.wer === 'du') {
+      const urteil = z.gewusst == null ? '' : `<span class="urteil ${z.gewusst ? 'ja' : 'nein'}">${z.gewusst ? '✓ gewusst' : '✗ nicht gewusst'}</span>`;
       // Oben steht auf Deutsch, was du sagen willst; das Mandarin kommt darunter.
-      return `<div class="blase du${sicht.has('zh') ? '' : ' offen'}"><div class="wer">Du willst sagen</div><div class="de">${e(z.de)}</div>${zh}</div>`;
+      return `<div class="blase du${sicht.has('zh') ? '' : ' offen'}"><div class="wer">Du willst sagen ${urteil}</div><div class="de">${e(z.de)}</div>${zh}</div>`;
     }
     const warte = !sicht.has('zh') ? `<div class="warte">${ton}<span>hör zu …</span></div>` : '';
     return `<div class="blase andere"><div class="wer">${e(bereich.andere.zh)} · ${e(bereich.andere.de)}</div>${warte}${zh}${sicht.has('de') ? `<div class="de">${e(z.de)}</div>` : ''}</div>`;
   };
-  const zeichne = () => {
-    const el = chat.querySelector(`[data-i="${i}"]`);
-    el.innerHTML = innen(zeilen[i], new Set(schritte.slice(0, gezeigt)), i);
-    el.querySelectorAll('[data-ton]').forEach(k => k.onclick = () => sprich(zeilen[Number(k.dataset.ton)]));
-    el.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  const zeichne = (k = i, rollen = true) => {
+    const el = chat.querySelector(`[data-i="${k}"]`);
+    el.innerHTML = innen(zeilen[k], new Set(k === i ? schritte.slice(0, gezeigt) : ['zh', 'de']), k);
+    el.querySelectorAll('[data-ton]').forEach(b => b.onclick = () => sprich(zeilen[Number(b.dataset.ton)]));
+    if (rollen) el.scrollIntoView({ block: 'end', behavior: 'smooth' });
   };
 
+  // Zustand der aktuellen Zeile: andere | du-zu (nur Deutsch) | du-bewerten | ende
+  const zustand = () => {
+    if (i >= zeilen.length) return 'ende';
+    if (zeilen[i].wer !== 'du') return 'andere';
+    return gezeigt < schritte.length ? 'du-zu' : 'du-bewerten';
+  };
   const naechsteZeile = () => {
     i++;
     if (i >= zeilen.length) return ende();
@@ -216,50 +185,87 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     if (z.wer === 'andere') sprich(z);
     if (!schritte.length) naechsteZeile();             // Info: gleich die nächste Zeile dazu
   };
+  // B: nächster Schritt — bei der anderen Person aufdecken bzw. weiter, bei dir aufdecken.
   const weiter = () => {
-    if (i >= zeilen.length) return start();
+    const zu = zustand();
+    if (zu === 'ende') return start();
+    if (zu === 'du-bewerten') return sprich(zeilen[i]);  // erst bewerten; B spielt nochmal ab
     if (gezeigt < schritte.length) {
       gezeigt++;
       zeichne();
       if (zeilen[i].wer === 'du' && schritte[gezeigt - 1] === 'zh') sprich(zeilen[i]);
-      return;
-    }
-    naechsteZeile();
+    } else naechsteZeile();
+    knoepfe();
   };
-  // A: „weiß ich“ — die ganze Zeile auf einmal zeigen.
+  // A bei der anderen Person: „weiß ich“ — die ganze Zeile auf einmal zeigen.
   const alles = () => {
-    if (i >= zeilen.length || gezeigt >= schritte.length) return;
-    const zhSchonDa = schritte.slice(0, gezeigt).includes('zh');
+    if (zustand() !== 'andere' || gezeigt >= schritte.length) return;
     gezeigt = schritte.length;
     zeichne();
-    if (zeilen[i].wer === 'du' && !zhSchonDa) sprich(zeilen[i]);
+    knoepfe();
+  };
+  // Eigene Zeile selbst bewerten (A gewusst, C nicht gewusst), dann gleich weiter.
+  const bewerte = ja => {
+    if (zustand() !== 'du-bewerten') return;
+    zeilen[i].gewusst = ja;
+    bewertet++; if (ja) gewusst++;
+    zeichne(i, false);
+    standAnzeigen();
+    naechsteZeile();
+    knoepfe();
   };
   // C: die letzte Zeile nochmal hören (deine eigene erst, wenn ihr Mandarin da ist).
   const hoeren = () => {
     for (let k = Math.min(i, zeilen.length - 1); k >= 0; k--) {
       const z = zeilen[k];
-      if (!z.zh || (z.wer === 'du' && k === i && !schritte.slice(0, gezeigt).includes('zh'))) continue;
+      if (!z.zh || (z.wer === 'du' && k === i && zustand() === 'du-zu')) continue;
       return sprich(z);
     }
   };
+
   const ende = () => {
-    chat.insertAdjacentHTML('beforeend', `<div class="chat-info ende">${szene ? 'Alle Varianten durch.' : 'Gespräch zu Ende.'}</div>`);
+    let text = szene ? 'Alle Varianten durch.' : 'Gespräch zu Ende.';
+    if (bewertet) text += ` Du wusstest ${gewusst} von ${bewertet} (${Math.round(100 * gewusst / bewertet)} %).`;
+    // Nur ganze Gespräche zählen fürs Level — und erst, wenn der Dialog frei ist.
+    if (!szene) {
+      const p = lernpfad(szenenDaten || [], ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === bereich.nr);
+      if (p?.dialogFrei && !p.geschafft) {
+        if (gespraechGeschafft(gewusst, bewertet)) {
+          const n = (erfolgeVon()[bereich.nr] || 0) + 1;
+          speichereEinstellungen({ gespraechErfolge: { ...erfolgeVon(), [bereich.nr]: n } });
+          const naechstes = (szenenDaten || []).filter(b => b.nr > bereich.nr).sort((a, b) => a.nr - b.nr)[0];
+          text += n >= ERFOLGE_NOETIG
+            ? ` 🎉 Level ${bereich.nr} geschafft!${naechstes ? ` Level ${naechstes.nr} (${naechstes.titel}) ist jetzt frei.` : ''}`
+            : ` Geschafft: ${n} / ${ERFOLGE_NOETIG} Gespräche.`;
+        } else if (bewertet) text += ` Fürs Level zählen Gespräche ab ${Math.round(QUOTE_NOETIG * 100)} %.`;
+      }
+    }
+    chat.insertAdjacentHTML('beforeend', `<div class="chat-info ende">${e(text)}</div>`);
     chat.lastElementChild.scrollIntoView({ block: 'end', behavior: 'smooth' });
-    knoepfe();
   };
   const knoepfe = () => {
-    leiste.innerHTML = i >= zeilen.length
+    const zu = zustand();
+    leiste.innerHTML = zu === 'ende'
       ? `<button class="haupt ganz" data-a="neu">${szene ? 'Nochmal' : 'Neues Gespräch'} ${T('anhoeren')}</button>`
-      : `<button data-a="alles">Alles ${T('richtig')}</button>
-         <button class="haupt" data-a="weiter">Weiter ${T('anhoeren')}</button>
-         <button data-a="hoeren">🔊 ${T('falsch')}</button>`;
-    leiste.querySelectorAll('[data-a]').forEach(k => k.onclick = () => ({ neu: start, alles, weiter, hoeren })[k.dataset.a]());
+      : zu === 'du-bewerten'
+        ? `<button class="ok" data-a="ja">Gewusst ${T('richtig')}</button>
+           <button data-a="selbst">🔊 ${T('anhoeren')}</button>
+           <button class="nein" data-a="nein">Nicht gewusst ${T('falsch')}</button>`
+        : zu === 'du-zu'
+          ? `<span></span><button class="haupt" data-a="weiter">Aufdecken ${T('anhoeren')}</button><button data-a="hoeren">🔊 ${T('falsch')}</button>`
+          : `<button data-a="alles">Alles ${T('richtig')}</button>
+             <button class="haupt" data-a="weiter">Weiter ${T('anhoeren')}</button>
+             <button data-a="hoeren">🔊 ${T('falsch')}</button>`;
+    leiste.querySelectorAll('[data-a]').forEach(k => k.onclick = () => ({
+      neu: start, alles, weiter, hoeren, ja: () => bewerte(true), nein: () => bewerte(false), selbst: () => sprich(zeilen[i]),
+    })[k.dataset.a]());
   };
   const start = () => {
     zeilen = szene ? szenenUebung(bereich, szeneId) : erzeugeGespraech(bereich);
     vorladen(zeilen.filter(z => z.zh).map(z => z.zh), sprache);
     chat.innerHTML = szene ? '' : `<div class="chat-info ort">📍 ${e(bereich.situation)}</div>`;
-    i = -1;
+    i = -1; gewusst = 0; bewertet = 0;
+    standAnzeigen();
     naechsteZeile();
     knoepfe();
   };
@@ -268,12 +274,15 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     el: chat,
     f: ev => {
       const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
-      if (k === p.anhoeren || k === 'Enter' || k === ' ' || k === 'ArrowRight') { ev.preventDefault(); weiter(); }
-      else if (k === p.richtig) { ev.preventDefault(); alles(); }
-      else if (k === p.falsch) {
-        ev.preventDefault();
-        if (i >= zeilen.length) { stopp(); chatTasten = null; ctx.zurueck(); } else hoeren();
-      }
+      const zu = zustand();
+      const taste = k === p.richtig ? 'A' : k === p.anhoeren || k === 'Enter' || k === ' ' || k === 'ArrowRight' ? 'B' : k === p.falsch ? 'C' : null;
+      if (!taste) return;
+      ev.preventDefault();
+      if (zu === 'ende') { if (taste === 'B') start(); else if (taste === 'C') raus(); return; }
+      if (zu === 'du-bewerten') { if (taste === 'A') bewerte(true); else if (taste === 'C') bewerte(false); else sprich(zeilen[i]); return; }
+      if (taste === 'B') weiter();
+      else if (taste === 'A') alles();
+      else hoeren();
     },
   };
   start();

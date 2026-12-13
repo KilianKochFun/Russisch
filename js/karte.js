@@ -28,12 +28,12 @@ export function tastenAus() { tastenHandler = null; }
 
 const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
 
-// Satzmuster-Karten (Gespräche, Schema-Blatt) gehen andersherum: vorn das
+// Karten der Gespräche (Muster, Gesprächswörter) gehen andersherum: vorn das
 // Deutsche, gefragt ist das Mandarin (Kilian, 13.12.2026).
-const istMuster = item => !!item.d?.muster;
+const istMuster = item => item.typ === 'muster' || item.typ === 'gwort';
 
 function vorderseite(item, lang, frage, kopfRechts) {
-  const typTitel = istMuster(item) ? '句型 Satzmuster' : typName(lang, item.typ);
+  const typTitel = typName(lang, item.typ);
   const klasse = zeichenKlasse(item);
   const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : istMuster(item) ? 'Auf Mandarin' : FRAGE_TITEL[frage];
   return `
@@ -57,7 +57,7 @@ export function zeigeKarte(ziel, opt) {
   const modus = item.selbstBewerten ? 'pedal' : opt.modus;
   const taste = k => `<span class="taste">${e(p[k].toUpperCase())}</span>`;
   const modusKnopf = item.selbstBewerten
-    ? '<span class="modus-label" title="Sätze werden immer selbst bewertet">selbst bewerten</span>'
+    ? '<span class="modus-label" title="Gesprächskarten werden immer selbst bewertet">selbst bewerten</span>'
     : `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
   const zurueckKnopf = opt.onZurueck
     ? `<button class="klein" data-a="zurueck" title="Letzte Karte zurückholen und neu bewerten">↩ Zurück${modus === 'pedal' ? ' ' + taste('falsch') : ''}</button>` : '';
@@ -89,8 +89,6 @@ export function zeigeKarte(ziel, opt) {
   const antworten = richtig => { beantwortet = true; if (modusKnopfEl) modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
 
   if (modus === 'tippen') tippmodus(); else pedalmodus();
-  // Ein Satz wird gleich vorgespielt: erst hören, dann verstehen.
-  if (item.typ === 'satz' && !istMuster(item) && ein.audioAuto) sprich();
 
   // ── Tippen ────────────────────────────────────────────────────────────────
   function tippmodus() {

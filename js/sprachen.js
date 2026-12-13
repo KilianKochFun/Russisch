@@ -18,11 +18,12 @@ export const SPRACHEN = {
       component: { titel: 'Baustein', mehrzahl: 'Bausteine', nativ: '部件', fragen: ['bedeutung'] },
       character: { titel: 'Zeichen',  mehrzahl: 'Zeichen',   nativ: '字',   fragen: ['bedeutung', 'lesung'] },
       word:      { titel: 'Wort',     mehrzahl: 'Wörter',    nativ: '詞',   fragen: ['bedeutung', 'lesung'] },
-      // Sätze aus den Gesprächen: werden über den Gespräche-Bildschirm gelernt
-      // (nicht in den normalen Lektionen), laufen dann im selben SRS mit.
-      // Nur Bedeutung, selbst bewertet — eine getippte Übersetzung ließe sich
-      // nicht verlässlich prüfen.
-      satz:      { titel: 'Satz',     mehrzahl: 'Sätze',     nativ: '句子', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
+      // Gespräche (eigener Lernpfad, Level = Bereich, js/gespraeche.js):
+      // Satzmuster und Wörter je Bereich, gelernt über den Gespräche-Bildschirm
+      // (nicht in den normalen Lektionen), laufen dann im selben SRS mit. Auf
+      // der Karte vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
+      muster:    { titel: 'Muster',   mehrzahl: 'Muster',    nativ: '句型', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
+      gwort:     { titel: 'Gesprächswort', mehrzahl: 'Gesprächswörter', nativ: '生詞', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
   },
   kurdish: {
@@ -53,7 +54,8 @@ export function itemKey(typ, d) {
   switch (typ) {
     case 'alfabe': return 'alfabe:' + d.form;
     case 'kuwort': return 'kuwort:' + (d.id || d.wort);
-    case 'satz':   return 'satz:' + d.zh;
+    case 'muster': return 'muster:' + d.zh;
+    case 'gwort':  return 'gwort:' + d.zh;
     case 'component': return 'component:' + (d.key || d.zeichen);   // CNS-Bausteine ohne Zeichen: 'cns49'
     default:       return typ + ':' + d.zeichen;
   }
@@ -76,7 +78,7 @@ export function anzeigeHtml(item) {
 
 // Schriftgröße auf der Karte: lateinisch kleiner, lange Wörter kleiner.
 export function zeichenKlasse(item) {
-  if (item.typ === 'satz') return 'satz';
+  if (item.typ === 'muster') return 'satz';
   if (item.d.bild && !item.d.zeichen) return '';
   const text = anzeige(item);
   return /^[\p{Script=Latin}\s\/\-]+$/u.test(text) ? 'latein' : [...text].length > 2 ? 'lang' : '';

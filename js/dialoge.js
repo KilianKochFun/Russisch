@@ -148,3 +148,40 @@ export function stufen(zeile, reihenfolge) {
   if (zeile.wer === 'du') return ['de', 'zh'];
   return reihenfolge === 'ton' ? ['ton', 'zh', 'de'] : ['zh', 'de'];
 }
+
+// ── Lernpfad der Gespräche (Kilian, 13.12.2026) ──────────────────────────────
+// Ein Level ist ein Bereich (nr). Darin erst die Muster, dann die Wörter (beides
+// Karten mit SRS), dann der Dialog (ohne SRS). Die nächste Stufe wird frei,
+// wenn ⌈90 %⌉ der vorigen EINMAL Guru waren (wie der Level-Aufstieg der
+// Zeichen). Ein Level ist geschafft nach 3 ganzen Gesprächen, in denen man
+// mindestens 80 % der eigenen Zeilen wusste; dann wird das nächste frei.
+// `erfolge`: { [nr]: Anzahl geschaffter Gespräche } (Einstellungen, synchron).
+
+export const ERFOLGE_NOETIG = 3;
+export const QUOTE_NOETIG = 0.8;
+export const ANTEIL_GURU = 0.9;
+
+export const gespraechGeschafft = (gewusst, bewertet) => bewertet > 0 && gewusst / bewertet >= QUOTE_NOETIG;
+
+export function lernpfad(bereiche, items, stand, erfolge = {}) {
+  const sortiert = [...bereiche].sort((a, b) => a.nr - b.nr);
+  const aktuell = sortiert.find(b => (erfolge[b.nr] || 0) < ERFOLGE_NOETIG)?.nr ?? Infinity;
+  return sortiert.map(b => {
+    const stufe = typ => {
+      const liste = items.filter(i => i.typ === typ && i.d.bereich === b.nr).sort((x, y) => x.position - y.position);
+      const guru = liste.filter(i => stand.get(i.key)?.passed_at != null).length;
+      const noetig = Math.ceil(liste.length * ANTEIL_GURU);
+      return { gesamt: liste.length, guru, noetig, fertig: guru >= noetig, neu: liste.filter(i => stand.get(i.key)?.started_at == null) };
+    };
+    const muster = stufe('muster'), woerter = stufe('gwort');
+    const frei = b.nr <= aktuell;
+    const erfolg = erfolge[b.nr] || 0;
+    return {
+      nr: b.nr, titel: b.titel, frei, aktuell: b.nr === aktuell,
+      geschafft: erfolg >= ERFOLGE_NOETIG, erfolge: Math.min(erfolg, ERFOLGE_NOETIG),
+      muster, woerter,
+      woerterFrei: frei && muster.fertig,
+      dialogFrei: frei && muster.fertig && woerter.fertig,
+    };
+  });
+}
