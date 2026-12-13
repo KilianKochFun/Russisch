@@ -320,6 +320,20 @@
   .schema-wort .cjk { font-size: 1.25rem; }
   .schema-kontext p { margin: 6px 0 0; }
   /* Gespräche als Lernpfad: je Level Muster → Wörter → Dialog */
+  .typ-rand-muster { border-top-color: #c2185b; } .typ-rand-gwort { border-top-color: #00897b; }
+  .typ-rand-dialog { border-top-color: var(--akzent); } .typ-bg-dialog { background: var(--akzent) !important; }
+  .level-liste { display: grid; gap: 10px; }
+  .level-karte { display: grid; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+  .level-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .level-mini-teil { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: baseline; font-size: .85rem; }
+  .level-mini-teil .balken { grid-column: 1 / -1; }
+  .level-mini-teil.zu { color: var(--leise); }
+  .level-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+  .mini.typ-muster { font-size: 1.05rem; padding: 0 10px; }
+  .dialog-punkte { display: flex; align-items: center; gap: 10px; }
+  .dialog-punkte .punkte { display: flex; gap: 6px; }
+  .dialog-punkte i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--akzent); display: inline-block; }
+  .dialog-punkte i.voll { background: var(--akzent); }
   .gespraech-level { display: grid; gap: 4px; }
   .gespraech-level > [data-schema] { justify-self: start; }
   .pfad-schritt { border-top: 1px solid var(--rand); padding-top: 10px; margin-top: 8px; display: grid; gap: 6px; }

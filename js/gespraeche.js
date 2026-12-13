@@ -22,6 +22,9 @@ import { starteLektionen } from './lernen.js';
 import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
+import { anzeigeHtml } from './sprachen.js';
+import { STUFEN } from './srs.js';
+import { stufenAnteil } from './statistik.js';
 import { erzeugeGespraech, szenenUebung, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
 // Szenen der Bereiche (nur Mandarin), einmal geladen.
@@ -48,58 +51,96 @@ addEventListener('keydown', ev => {
 export function hatGespraeche(items) { return items.some(i => i.typ === 'muster' || i.typ === 'gwort'); }
 
 const erfolgeVon = () => einstellung().gespraechErfolge || {};
-const balken = (n, von) => `<div class="balken duenn"><div style="width:${von ? 100 * Math.min(n, von) / von : 100}%"></div></div>`;
+const prozentBalken = (n, von, typ) => `<div class="balken duenn"><div class="typ-bg-${typ}" style="width:${von ? 100 * Math.min(n, von) / von : 100}%"></div></div>`;
+
+// ── Übersicht: ein Kärtchen je Level, antippen öffnet das Level ──────────────
 
 // ctx: wie in lernen.js, dazu zurueck() zum Überblick
 export async function zeigeGespraeche(ziel, ctx) {
   aufraeumen();
   const szenen = await ladeSzenen(ctx.lang);
   const pfad = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon());
-  const bereich = nr => szenen.find(x => x.nr === nr);
   const aktuell = pfad.find(p => p.aktuell);
-  const schritt = (nr, titel, frei, inhalt, zuText) => `
-    <div class="pfad-schritt${frei ? '' : ' zu'}"><div class="zeile zwischen"><b>${nr} · ${titel}</b>${frei ? '' : `<span class="leise klein-text">🔒 ${zuText}</span>`}</div>${frei ? inhalt : ''}</div>`;
+  const mini = (name, n, von, typ, zu) => `<div class="level-mini-teil${zu ? ' zu' : ''}"><span>${name}</span><b>${zu ? '🔒' : `${n} / ${von}`}</b>${prozentBalken(zu ? 0 : n, von, typ)}</div>`;
   ziel.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Überblick</button><span class="leise">${e(SPRACHEN[ctx.lang].name)}</span></div>
     <h1>Gespräche${aktuell ? ` · Level ${aktuell.nr}` : ''}</h1>
-    <p class="leise">Je Level: erst die Muster, dann die Wörter, dann der Dialog. Ein Level ist geschafft nach
-      ${ERFOLGE_NOETIG} Gesprächen, in denen du mindestens ${Math.round(QUOTE_NOETIG * 100)} % deiner Zeilen wusstest.</p>
-    <div style="display:grid;gap:12px">
-      ${pfad.map(p => {
-        const b = bereich(p.nr);
-        if (!p.frei) return `<div class="kachel gesperrt-level"><b>🔒 Level ${p.nr} · ${e(p.titel)}</b>
-          <div class="leise klein-text">wird frei, wenn Level ${p.nr - 1} geschafft ist</div></div>`;
-        return `<div class="kachel gespraech-level">
-          <div class="zeile zwischen"><b>Level ${p.nr} · ${e(p.titel)}</b><span class="leise">${p.geschafft ? '✓ geschafft' : 'aktuell'}</span></div>
-          <div class="leise" style="margin:4px 0 8px">${e(b.situation)}</div>
-          ${b.schema ? `<button class="klein" data-schema="${p.nr}">📋 Muster &amp; Kontext</button>` : ''}
-          ${schritt(1, '句型 Muster', true, `
-            <div class="leise klein-text">${p.muster.guru} / ${p.muster.gesamt} einmal Guru</div>${balken(p.muster.guru, p.muster.noetig)}
-            <button data-lernen="${p.nr}" data-typ="muster" ${p.muster.neu.length ? '' : 'disabled'}>Muster lernen (${p.muster.neu.length})</button>`)}
-          ${schritt(2, '生詞 Wörter', p.woerterFrei, `
-            <div class="leise klein-text">${p.woerter.guru} / ${p.woerter.gesamt} einmal Guru</div>${balken(p.woerter.guru, p.woerter.noetig)}
-            <button data-lernen="${p.nr}" data-typ="gwort" ${p.woerter.neu.length ? '' : 'disabled'}>Wörter lernen (${p.woerter.neu.length})</button>`,
-            `noch ${p.muster.noetig - p.muster.guru} Muster auf Guru`)}
-          ${schritt(3, '對話 Dialog', p.dialogFrei, `
-            <div class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</div>${balken(p.erfolge, ERFOLGE_NOETIG)}
-            <button class="haupt" data-chat="${p.nr}">▶ Gespräch starten</button>
-            <div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
-              ${b.szenen.map(s => `<button class="klein" data-szene="${p.nr}" data-id="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>`,
-            p.woerterFrei ? `noch ${p.woerter.noetig - p.woerter.guru} Wörter auf Guru` : 'nach den Wörtern')}
-        </div>`;
-      }).join('')}
+    <p class="leise">Je Level erst die Muster, dann die Wörter, dann der Dialog. Antippen öffnet das Level.</p>
+    <div class="level-liste">
+      ${pfad.map(p => p.frei ? `
+        <button class="kachel level-karte" data-level="${p.nr}">
+          <div class="zeile zwischen"><b>Level ${p.nr} · ${e(p.titel)}</b><span class="leise klein-text">${p.geschafft ? '✓ geschafft' : 'aktuell'}</span></div>
+          <div class="level-mini">
+            ${mini('Muster', p.muster.guru, p.muster.gesamt, 'muster', false)}
+            ${mini('Wörter', p.woerter.guru, p.woerter.gesamt, 'gwort', !p.woerterFrei)}
+            ${mini('Dialog', p.erfolge, ERFOLGE_NOETIG, 'dialog', !p.dialogFrei)}
+          </div>
+        </button>` : `
+        <div class="kachel gesperrt-level"><b>🔒 Level ${p.nr} · ${e(p.titel)}</b>
+          <div class="leise klein-text">wird frei, wenn Level ${p.nr - 1} geschafft ist</div></div>`).join('')}
     </div>`;
   ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
-  const zurueckHier = { ...ctx, zurueck: () => zeigeGespraeche(ziel, ctx) };
-  ziel.querySelectorAll('[data-schema]').forEach(k => k.onclick = () => zeigeSchema(ziel, zurueckHier, bereich(Number(k.dataset.schema))));
-  ziel.querySelectorAll('[data-chat]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, bereich(Number(k.dataset.chat))));
-  ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, zurueckHier, bereich(Number(k.dataset.szene)), k.dataset.id));
+  ziel.querySelectorAll('[data-level]').forEach(k => k.onclick = () => zeigeLevel(ziel, ctx, Number(k.dataset.level)));
+}
+
+// ── Ein Level: Kästen mit Balken und Kacheln wie das Level-Widget ────────────
+
+async function zeigeLevel(ziel, ctx, nr) {
+  aufraeumen();
+  const szenen = await ladeSzenen(ctx.lang);
+  const b = szenen.find(x => x.nr === nr);
+  const p = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
+  const naechstes = szenen.filter(x => x.nr > nr).sort((x, y) => x.nr - y.nr)[0];
+  const liste = typ => ctx.items.filter(i => i.typ === typ && i.d.bereich === nr).sort((x, y) => x.position - y.position);
+  // Kachel wie im Überblick: Balken bis Guru; wer einmal Guru war, ist fertig.
+  const kachel = (i, frei) => {
+    const st = ctx.stand.get(i.key);
+    const klasse = !frei ? 'gesperrt' : st?.burned_at ? 'gebrannt' : st?.passed_at != null ? 'bestanden' : st?.started_at ? 'stufe' : 'frei';
+    const titel = st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt';
+    return `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}" title="${e(titel)} · ${e(i.d.de)}"${klasse === 'stufe' ? ` style="--s:${stufenAnteil(st)}"` : ''}>${anzeigeHtml(i)}</button>`;
+  };
+  const kasten = (typ, name, n, von, zu) => `<div class="kasten typ-rand-${typ}"><span>${name}</span><b>${zu ? '🔒' : `${n} / ${von}`}</b>${prozentBalken(zu ? 0 : n, von, typ)}</div>`;
+  const status = !p.woerterFrei ? `Noch <b>${p.muster.noetig - p.muster.guru}</b> Muster auf Guru, dann kommen die Wörter.`
+    : !p.dialogFrei ? `Noch <b>${p.woerter.noetig - p.woerter.guru}</b> Wörter auf Guru, dann kommt der Dialog.`
+    : !p.geschafft ? `Noch <b>${ERFOLGE_NOETIG - p.erfolge}</b> ${ERFOLGE_NOETIG - p.erfolge === 1 ? 'Gespräch' : 'Gespräche'} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`
+    : 'Geschafft — üben kannst du jederzeit weiter.';
+  const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
+  ziel.innerHTML = `
+    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(SPRACHEN[ctx.lang].name)}</span></div>
+    <h1>Level ${nr} · ${e(b.titel)}</h1>
+    <p class="leise">${e(b.situation)}</p>
+    <section class="kachel widget level-seite">
+      <div class="kaesten">
+        ${kasten('muster', '句型 Muster', p.muster.guru, p.muster.gesamt, false)}
+        ${kasten('gwort', '生詞 Wörter', p.woerter.guru, p.woerter.gesamt, !p.woerterFrei)}
+        ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG, !p.dialogFrei)}
+      </div>
+      <p class="klein-text">${status}</p>
+      <div class="level-knoepfe">
+        <button data-lernen="muster" ${p.muster.neu.length ? '' : 'disabled'}>Muster lernen (${p.muster.neu.length})</button>
+        <button data-lernen="gwort" ${p.woerterFrei && p.woerter.neu.length ? '' : 'disabled'}>Wörter lernen (${p.woerterFrei ? p.woerter.neu.length : 0})</button>
+        <button class="haupt" data-a="chat" ${p.dialogFrei ? '' : 'disabled'}>▶ Gespräch starten</button>
+        ${b.schema ? '<button data-a="schema">📋 Muster &amp; Kontext</button>' : ''}
+      </div>
+      <h4>句型 Muster</h4><div class="kacheln">${liste('muster').map(i => kachel(i, true)).join('')}</div>
+      <h4>生詞 Wörter${p.woerterFrei ? '' : ' 🔒'}</h4><div class="kacheln">${liste('gwort').map(i => kachel(i, p.woerterFrei)).join('')}</div>
+      <h4>對話 Dialog${p.dialogFrei ? '' : ' 🔒'}</h4>
+      <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
+      ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
+        ${b.szenen.map(s => `<button class="klein" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}
+    </section>`;
+  const hier = { ...ctx, zurueck: () => zeigeLevel(ziel, ctx, nr) };
+  ziel.querySelector('[data-a=zurueck]').onclick = () => zeigeGespraeche(ziel, ctx);
+  ziel.querySelector('[data-a=chat]').onclick = () => zeigeChat(ziel, hier, b);
+  ziel.querySelector('[data-a=schema]')?.addEventListener('click', () => zeigeSchema(ziel, hier, b));
+  ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, hier, b, k.dataset.szene));
+  ziel.querySelectorAll('.kacheln [data-key]').forEach(k => k.onclick = () => ctx.oeffne?.(k.dataset.key));
   // Lektionen: die noch nicht gelernten Muster bzw. Wörter dieses Levels (immer frisch gerechnet)
   ziel.querySelectorAll('[data-lernen]').forEach(k => k.onclick = () => {
-    const nr = Number(k.dataset.lernen), typ = k.dataset.typ;
-    starteLektionen(ziel, zurueckHier, () => {
-      const p = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
-      return typ === 'muster' ? p.muster.neu : p.woerterFrei ? p.woerter.neu : [];
+    const typ = k.dataset.lernen;
+    starteLektionen(ziel, hier, () => {
+      const q = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
+      return typ === 'muster' ? q.muster.neu : q.woerterFrei ? q.woerter.neu : [];
     });
   });
 }

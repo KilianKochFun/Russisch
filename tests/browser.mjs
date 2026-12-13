@@ -219,12 +219,17 @@ try {
   await seite.waitForSelector('[data-a=gespraeche]');
   await seite.click('[data-a=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche")');
-  pruefe(await seite.isVisible('.gespraech-level') && await seite.locator('.gesperrt-level').count() === 3, 'Level 1 offen, Level 2–4 gesperrt');
-  pruefe(await seite.isVisible('[data-lernen="1"][data-typ="muster"]') && await seite.locator('.pfad-schritt.zu').count() === 2, 'Level 1: Muster offen, Wörter und Dialog zu');
+  pruefe(await seite.locator('.level-karte').count() === 1 && await seite.locator('.gesperrt-level').count() === 3, 'Übersicht: Level 1 offen, Level 2–4 gesperrt');
   await bild('11-gespraeche');
+  await seite.click('[data-level="1"]');
+  await seite.waitForSelector('.level-seite');
+  pruefe(await seite.locator('.level-seite .kasten').count() === 3 && await seite.locator('.level-seite .mini.typ-muster').count() === 8 && await seite.locator('.level-seite .mini.typ-gwort.gesperrt').count() === 16,
+    'Level-Seite: 3 Kästen, 8 Muster-Kacheln, 16 gesperrte Wort-Kacheln');
+  pruefe(await seite.isEnabled('[data-lernen="muster"]') && !(await seite.isEnabled('[data-lernen="gwort"]')) && !(await seite.isEnabled('[data-a=chat]')), 'Level 1: Muster offen, Wörter und Dialog zu');
+  await bild('11b-level');
 
   // Schema-Blatt
-  await seite.click('[data-schema="1"]');
+  await seite.click('[data-a=schema]');
   await seite.waitForSelector('.schema-muster');
   pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() >= 4,
     'Schema-Blatt Level 1: 8 Muster, Wörter, Kontext');
@@ -232,7 +237,7 @@ try {
   await seite.click('[data-a=zurueck]');
 
   // Muster lernen: Karten vorn Deutsch, gefragt Mandarin
-  await seite.click('[data-lernen="1"][data-typ="muster"]');
+  await seite.click('[data-lernen="muster"]');
   await seite.waitForSelector('[data-a=quiz]');
   await seite.click('[data-a=quiz]');
   await seite.waitForSelector('[data-a=auf]');
@@ -257,15 +262,17 @@ try {
     await seite.click('.sprache >> nth=0');
     await seite.waitForSelector('[data-a=gespraeche]');
     await seite.click('[data-a=gespraeche]');
-    await seite.waitForSelector('.gespraech-level');
+    await seite.click('[data-level="1"]');
+    await seite.waitForSelector('.level-seite');
   };
   await guru(daten.schema.muster.map(m => 'muster:' + m.zh));
-  pruefe(await seite.isEnabled('[data-lernen="1"][data-typ="gwort"]') && await seite.locator('.pfad-schritt.zu').count() === 1, 'Muster auf Guru → Wörter frei, Dialog noch zu');
+  pruefe(await seite.isEnabled('[data-lernen="gwort"]') && !(await seite.isEnabled('[data-a=chat]')) && await seite.locator('.level-seite .mini.typ-muster.bestanden').count() === 8,
+    'Muster auf Guru → Kacheln fertig (ohne Balken), Wörter frei, Dialog noch zu');
   await guru(daten.schema.woerter.map(w => 'gwort:' + w.zh));
-  pruefe(await seite.isVisible('[data-chat="1"]') && await seite.locator('.pfad-schritt.zu').count() === 0, 'Wörter auf Guru → Dialog frei');
+  pruefe(await seite.isEnabled('[data-a=chat]'), 'Wörter auf Guru → Dialog frei');
 
   console.log('Gesprächs-Chat');
-  await seite.click('[data-chat="1"]');
+  await seite.click('[data-a=chat]');
   await seite.waitForSelector('.chat .chat-info.ort');
   await bild('13-chat-0');
   // bis zur ersten eigenen Zeile: B deckt auf, dann A gewusst; bei der anderen Person B weiter
@@ -288,13 +295,16 @@ try {
   const einst = await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json();
   pruefe(einst[0]?.data?.app2?.gespraechErfolge?.['1'] === 1, 'Erfolg ist gespeichert');
   await seite.click('[data-a=zurueck]');
-  await seite.waitForSelector('.gespraech-level');
-  pruefe((await seite.textContent('.gespraech-level')).includes('1 / 3 Gespräche'), 'Gespräche-Seite zeigt 1 / 3');
-  await seite.click('[data-szene="1"][data-id="danke"]');
+  await seite.waitForSelector('.level-seite');
+  pruefe((await seite.textContent('.level-seite')).includes('1 / 3 Gespräche') && await seite.locator('.dialog-punkte i.voll').count() === 1, 'Level-Seite zeigt 1 / 3 (ein voller Punkt)');
+  await bild('11c-level-dialog');
+  await seite.click('[data-szene="danke"]');
   await seite.waitForSelector('.chat .chat-info.trenner');
   pruefe(true, 'Szene einzeln üben');
   await seite.click('[data-a=zurueck]');
-  await seite.waitForSelector('.gespraech-level');
+  await seite.waitForSelector('.level-seite');
+  await seite.click('.kopf [data-a=zurueck]');           // → Gespräche
+  await seite.waitForSelector('.level-karte');
   await seite.click('.kopf [data-a=zurueck]');           // → Überblick Mandarin
   await seite.waitForSelector('[data-a=lekt] b');
   const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
