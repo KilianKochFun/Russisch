@@ -81,6 +81,15 @@ seite.on('requestfailed', r => konsole.push('request failed: ' + r.url() + ' ' +
 seite.on('response', r => { if (r.status() >= 400) konsole.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
 fs.mkdirSync(BILDER, { recursive: true });
 const bild = name => seite.screenshot({ path: path.join(BILDER, name + '.png'), fullPage: true });
+// Pedal: B deckt auf, A bewertet richtig — bis die Zusammenfassung kommt.
+async function pedalBis(titel, max = 40) {
+  for (let i = 0; i < max; i++) {
+    if (await seite.isVisible(`h1:has-text("${titel}")`)) return;
+    if (await seite.isVisible('[data-a=auf]')) await seite.keyboard.press('b');
+    else await seite.keyboard.press('a');
+    await seite.waitForTimeout(120);
+  }
+}
 
 try {
   await seite.goto(`http://127.0.0.1:${srv.address().port}/`);
@@ -128,27 +137,29 @@ try {
   }
   pruefe(await seite.isVisible('.karte .frage'), 'Lektion lässt sich mit A bis ins Quiz durchblättern');
 
-  console.log('Quiz: erste Karte falsch tippen, „Zurück“, nochmal falsch, dann Pedal');
+  console.log('Quiz: erste Karte falsch tippen, auf der nächsten „Zurück“, nochmal falsch, dann Pedal');
   await seite.waitForSelector('#eingabe');
+  pruefe(!(await seite.isVisible('[data-a=zurueck]')), 'erste Karte hat kein „Zurück“');
+  const ersteKarte = await seite.textContent('.karte .zeichen');
   await seite.fill('#eingabe', 'qqq');
   await seite.keyboard.press('Enter');
   await seite.waitForSelector('.antwort.falsch');
   pruefe(await seite.isVisible('.loesung'), 'falsche Antwort zeigt die Lösung');
   await bild('4-falsch');
-  pruefe(await seite.isVisible('[data-a=zurueck]') && !(await seite.isVisible('[data-a=modus]')), 'nach falsch steht oben „Zurück“ statt des Modus-Knopfs');
+  await seite.keyboard.press('Enter');                   // Weiter
+  await seite.waitForSelector('#eingabe:not([readonly])');
+  pruefe(await seite.isVisible('[data-a=zurueck]'), 'nächste Karte hat oben „Zurück“');
   await seite.click('[data-a=zurueck]');
-  pruefe(!(await seite.isVisible('.antwort.falsch')) && await seite.isEditable('#eingabe') && !(await seite.isVisible('.loesung')), '„Zurück“ öffnet die Frage wieder');
-  await seite.keyboard.press('Enter');                   // noch „qqq“ im Feld → wieder falsch
+  pruefe(await seite.textContent('.karte .zeichen') === ersteKarte && await seite.isEditable('#eingabe') && !(await seite.isVisible('[data-a=zurueck]')),
+    '„Zurück“ holt die letzte Karte wieder, ohne weiteres Zurück');
+  await seite.fill('#eingabe', 'qqq');
+  await seite.keyboard.press('Enter');
   await seite.waitForSelector('.antwort.falsch');
   await seite.keyboard.press('Enter');
   await seite.click('[data-a=modus]');
   await seite.waitForSelector('[data-a=auf]');
   pruefe(true, 'Umschalten auf Pedal');
-  for (let i = 0; i < 40; i++) {
-    if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;
-    await seite.keyboard.press('a');
-    await seite.waitForTimeout(120);
-  }
+  await pedalBis('neue Items gelernt');
   pruefe(await seite.isVisible('h1:has-text("neue Items gelernt")'), 'Quiz endet mit Zusammenfassung');
   await bild('5-quiz-ende');
   await seite.waitForTimeout(2500);   // Warteschlange abschicken lassen
@@ -167,21 +178,31 @@ try {
   await seite.click('[data-a=wdh]');
   await seite.waitForSelector('[data-a=auf]');
   pruefe((await seite.textContent('.sitzung-kopf .leise')).startsWith('5 übrig'), 'Kopf zählt Items („5 übrig“)');
-  // erste Frage falsch, Rest richtig
+  // erste Frage falsch, Rest richtig — Pedal B deckt auf, C falsch geht sofort weiter
   await seite.keyboard.press('a'); await seite.waitForTimeout(100);
+  pruefe(!(await seite.isVisible('[data-a=ja]')), 'Pedal A deckt nicht auf');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
   const falschesItem = await seite.textContent('.karte .zeichen');
-  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
+  await seite.keyboard.press('c'); await seite.waitForTimeout(150);
+  pruefe(await seite.isVisible('[data-a=auf]') && await seite.isVisible('[data-a=zurueck]'), 'Falsch geht sofort zur nächsten Karte, dort „Zurück“');
   await bild('6-wdh-falsch');
-  // Pedal C nach falsch = Zurück zum Bewerten; dann wirklich falsch
-  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
-  pruefe(await seite.isVisible('[data-a=ja]') && !(await seite.isVisible('[data-a=zurueck]')), 'Pedal C nach falsch geht zurück zum Bewerten');
-  await seite.keyboard.press('c'); await seite.waitForTimeout(100);
-  await seite.keyboard.press('a'); await seite.waitForTimeout(100);
-  for (let i = 0; i < 40; i++) {
-    if (await seite.isVisible('h1:has-text("wiederholt")')) break;
-    await seite.keyboard.press('a');
-    await seite.waitForTimeout(120);
-  }
+  // Pedal C auf der neuen Karte = letzte Karte zurück, gleich aufgedeckt; dann wirklich falsch
+  await seite.keyboard.press('c'); await seite.waitForTimeout(150);
+  pruefe(await seite.textContent('.karte .zeichen') === falschesItem && await seite.isVisible('[data-a=ja]') && !(await seite.isVisible('[data-a=zurueck]')),
+    'Pedal C holt die letzte Karte zum neu Bewerten');
+  await seite.keyboard.press('c'); await seite.waitForTimeout(150);
+  // nächste Karte richtig (Item damit fertig und gespeichert), dann zurück und nochmal richtig
+  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
+  const richtigesItem = await seite.textContent('.karte .zeichen');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(150);
+  pruefe(richtigesItem !== falschesItem && await seite.isVisible('[data-a=zurueck]'), 'richtig geht sofort weiter, dort „Zurück“');
+  await seite.keyboard.press('c'); await seite.waitForTimeout(150);   // fertiges Item zurückholen
+  pruefe(await seite.textContent('.karte .zeichen') === richtigesItem && await seite.isVisible('[data-a=ja]'), 'auch ein schon gespeichertes Item lässt sich zurückholen');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(150);   // nochmal richtig
+  await seite.keyboard.press('b'); await seite.waitForTimeout(100);
+  pruefe(!(await seite.isVisible('[data-a=zurueck]')), 'nach dem Aufdecken ist „Zurück“ weg');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(150);
+  await pedalBis('wiederholt');
   pruefe(await seite.isVisible('h1:has-text("5 Items wiederholt")'), 'Wiederholung endet mit Zusammenfassung');
   await bild('7-wdh-ende');
   await seite.waitForTimeout(2500);
@@ -211,11 +232,7 @@ try {
   await seite.waitForSelector('[data-a=auf]');
   pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Sätze werden immer selbst bewertet');
   await bild('12-satz');
-  for (let i = 0; i < 30; i++) {
-    if (await seite.isVisible('h1:has-text("neue Items gelernt")')) break;
-    await seite.keyboard.press('a');
-    await seite.waitForTimeout(120);
-  }
+  await pedalBis('neue Items gelernt');
   await seite.waitForTimeout(2500);
   const saetze = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.satz:*&select=item_key,srs`)).json();
   pruefe(saetze.length === 5 && saetze.every(z => z.srs === 1), `5 Sätze gelernt (${saetze.length})`);

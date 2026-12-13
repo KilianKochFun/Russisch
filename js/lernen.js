@@ -21,6 +21,7 @@ import { spiele, vorladen } from './audio.js';
 import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } from './daten.js';
 
 const typReihenfolge = lang => Object.keys(SPRACHEN[lang].typen);
+const UNGELERNT = { srs: 0, started_at: null, passed_at: null, burned_at: null, available_at: null };
 
 // ctx: { lang, items, stand, level, zurueck(), nachSpeichern(), lektionenRest() }
 
@@ -77,13 +78,21 @@ export function starteLektionen(ziel, ctx, quelle = null) {
 
   const quiz = () => {
     const sitzung = neueSitzung(ordne(paket));
-    let gelernt = 0;
+    let gelernt = 0, gespeichert = null;
     fragenSchleife(ziel, ctx, sitzung, {
       titel: () => `Quiz · ${gelernt} / ${paket.length}`,
+      zaehle: () => { gespeichert = null; },
       fertig: ({ item }) => {
+        gespeichert = { key: item.key, alt: ctx.stand.get(item.key) };
         speichereZustand(ctx.lang, ctx.stand, item.key, nachLektion(item.level, Date.now()));
         gelernt++;
         ctx.nachSpeichern();
+      },
+      // Zurückgeholt, nachdem das Item damit gelernt war: wieder ungelernt.
+      zurueck: z => {
+        if (!z.fertig || gespeichert?.key !== z.item.key) return;
+        speichereZustand(ctx.lang, ctx.stand, z.item.key, gespeichert.alt || UNGELERNT);
+        gelernt--; gespeichert = null;
       },
       ende: () => zusammenfassung(ziel, ctx, `${gelernt} neue Items gelernt`, paket.map(i => ({ item: i, fehler: 0 })), {
         nochmal: offeneItems().length ? 'Weitere Lektionen' : null,
@@ -104,7 +113,7 @@ export function starteWiederholung(ziel, ctx) {
   vorladen(liste.slice(0, 150).map(i => audioText(i, ctx.lang)), SPRACHEN[ctx.lang].audio);
   const sitzung = neueSitzung(liste);
   const erledigt = [];
-  let antworten = 0, richtigeAntworten = 0, letzte = null, ueberschreiben = null;
+  let antworten = 0, richtigeAntworten = 0, letzte = null, ueberschreiben = null, gespeichert = null;
   fragenSchleife(ziel, ctx, sitzung, {
     titel: () => `${sitzung.rest} übrig · ${antworten ? Math.round(100 * richtigeAntworten / antworten) : 100} %`,
     abschluss: true,
@@ -113,15 +122,24 @@ export function starteWiederholung(ziel, ctx) {
     zaehle: (richtig, f) => {
       antworten++; if (richtig) richtigeAntworten++;
       letzte = protokolliere(ctx.lang, f.item.key, f.frage, richtig, ueberschreiben);
-      ueberschreiben = null;
+      ueberschreiben = null; gespeichert = null;
     },
-    zurueck: f => {
-      antworten--;   // die zurückgenommene Antwort war falsch
-      if (letzte?.item_key === f.item.key && letzte.frage === f.frage) ueberschreiben = letzte;
+    // Letzte Karte zurückgeholt: Zähler und Protokoll zurück; war das Item
+    // damit fertig und gespeichert, den alten Stand wiederherstellen.
+    zurueck: z => {
+      antworten--; if (z.richtig) richtigeAntworten--;
+      if (letzte?.item_key === z.item.key && letzte.frage === z.frage) ueberschreiben = letzte;
+      if (z.fertig && gespeichert?.key === z.item.key) {
+        speichereZustand(ctx.lang, ctx.stand, z.item.key, gespeichert.alt);
+        erledigt.pop();
+        gespeichert = null;
+        ctx.nachSpeichern();
+      }
     },
     fertig: ({ item, fehler }) => {
       const alt = ctx.stand.get(item.key);
       const neu = nachWiederholung(alt, item.level, fehler, Date.now());
+      gespeichert = { key: item.key, alt };
       speichereZustand(ctx.lang, ctx.stand, item.key, neu);
       erledigt.push({ item, fehler, von: alt.srs, nach: neu.srs });
       ctx.nachSpeichern();
@@ -145,6 +163,7 @@ export function starteUeben(ziel, ctx, items, name) {
   fragenSchleife(ziel, ctx, sitzung, {
     titel: () => `${name} · ${sitzung.rest} übrig`,
     fertig: r => fertig.push(r),
+    zurueck: z => { if (z.fertig) fertig.pop(); },
     ende: () => zusammenfassung(ziel, ctx, `${fertig.length} Items geübt`, fertig, {
       unterzeile: 'Üben ändert nichts am SRS.',
       nochmal: 'Nochmal üben',
@@ -175,7 +194,8 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
   setzeTasten(null);
   let frage = sitzung.naechste();
 
-  const zeige = () => {
+  // wiederholt: Karte wurde mit „Zurück“ zurückgeholt.
+  const zeige = (wiederholt = false) => {
     if (!frage) { aufraeumen(); return opt.ende(); }
     const oben = `
       <div class="kopf sitzung-kopf">
@@ -185,19 +205,22 @@ function fragenSchleife(ziel, ctx, sitzung, opt) {
       </div>`;
     zeigeKarte(ziel, {
       item: frage.item, frage: frage.frage, lang: ctx.lang, alle: ctx.items,
-      modus: einstellung().modus, oben,
+      modus: einstellung().modus, oben, wiederholt,
       onAntwort: richtig => {
         opt.zaehle?.(richtig, frage);
         const r = sitzung.antwort(richtig);
         if (r.fertig) opt.fertig(r.fertig);
       },
-      onZurueck: () => {
-        if (!sitzung.zuruecknehmen()) return false;
-        opt.zurueck?.(frage);
-        return true;
-      },
+      // Die letzte Karte zurückholen (nur solange die neue noch zu ist).
+      onZurueck: sitzung.kannZurueck ? () => {
+        const z = sitzung.zuruecknehmen();
+        if (!z) return;
+        opt.zurueck?.(z);
+        frage = { item: z.item, frage: z.frage };
+        zeige(true);
+      } : null,
       onWeiter: () => { frage = sitzung.naechste(); zeige(); },
-      onModus: neu => { speichereEinstellungen({ modus: neu }); zeige(); },
+      onModus: neu => { speichereEinstellungen({ modus: neu }); zeige(wiederholt); },
     });
     // Ohne Nachfrage: Fertige Items sind schon gespeichert; ein angefangenes
     // (nur eine Frage beantwortet) bleibt einfach offen und kommt wieder.

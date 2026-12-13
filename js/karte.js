@@ -2,17 +2,17 @@
 // nimmt die Antwort entgegen — getippt oder per Pedal selbst bewertet.
 //
 // Der Knopf oben rechts wechselt zwischen den Modi, ohne dass die Frage
-// verbraucht wird. Tastatur: Im Tippmodus Enter = abschicken/weiter. Im
-// Pedalmodus die drei belegten Tasten (richtig, anhören, falsch); vorn deckt
-// jede davon auf.
+// verbraucht wird.
 //
 // Die Knöpfe stehen immer an derselben Stelle: eine Reihe direkt unter der
-// Frage bzw. dem Eingabefeld, Lösung und Info kommen darunter. So bleibt beim
-// Antippen alles an seinem Platz (Aufdecken → Richtig/🔊/Falsch → Weiter).
-// Links → rechts entspricht Pedal A, B, C.
+// Frage bzw. dem Eingabefeld, Lösung und Info kommen darunter. Links → rechts
+// entspricht Pedal A, B, C; „Weiter“ (Aufdecken, Weiter nach dem Tippen) liegt
+// immer auf B.
 //
-// Nach einer falschen Antwort steht oben rechts „↩ Zurück“ (Pedal C): nimmt
-// die Antwort zurück, die Frage ist wieder offen (Tippfehler, falsches Pedal).
+// Pedal (Kilian, 13.12.2026): B deckt auf, dann A richtig / B anhören /
+// C falsch — Bewerten geht sofort zur nächsten Karte, ohne Weiter. Solange
+// die neue Karte noch zu ist, steht oben rechts „↩ Zurück“ (C): holt die
+// letzte Karte zurück, um sie neu zu bewerten. Nach dem Aufdecken ist es weg.
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN, FRAGE_TITEL, anzeigeHtml, zeichenKlasse, typName } from './sprachen.js';
@@ -42,18 +42,21 @@ function vorderseite(item, lang, frage, kopfRechts) {
 }
 
 // opt: { item, frage, lang, alle, modus, oben (HTML über der Karte),
-//        onAntwort(richtig), onZurueck() → true, wenn zurückgenommen,
+//        wiederholt (zurückgeholte Karte: im Pedalmodus gleich aufgedeckt),
+//        onAntwort(richtig), onZurueck (null = keine letzte Karte),
 //        onWeiter(), onModus(neu) }
 export function zeigeKarte(ziel, opt) {
   const { item, frage, lang, alle } = opt;
   const ein = einstellung();
+  const p = ein.pedal;
   // Sätze werden immer selbst bewertet; der Knopf zeigt das nur an.
   const modus = item.selbstBewerten ? 'pedal' : opt.modus;
-  const taste = k => `<span class="taste">${e(ein.pedal[k].toUpperCase())}</span>`;
+  const taste = k => `<span class="taste">${e(p[k].toUpperCase())}</span>`;
   const modusKnopf = item.selbstBewerten
     ? '<span class="modus-label" title="Sätze werden immer selbst bewertet">selbst bewerten</span>'
     : `<button class="klein" data-a="modus" title="Eingabe umschalten">${modus === 'tippen' ? '⌨ Tippen' : '🦶 Pedal'}</button>`;
-  const zurueckKnopf = `<button class="klein" data-a="zurueck" hidden title="Antwort zurücknehmen und neu beantworten">↩ Zurück ${taste('falsch')}</button>`;
+  const zurueckKnopf = opt.onZurueck
+    ? `<button class="klein" data-a="zurueck" title="Letzte Karte zurückholen und neu bewerten">↩ Zurück${modus === 'pedal' ? ' ' + taste('falsch') : ''}</button>` : '';
   const ton = audioText(item, lang);
   const sprich = () => ton && spiele(ton, SPRACHEN[lang].audio);
   const tasteVon = ev => (ev.key.length === 1 ? ev.key.toLowerCase() : ev.key);
@@ -66,25 +69,20 @@ export function zeigeKarte(ziel, opt) {
   ziel.innerHTML = `
     ${opt.oben || ''}
     <div class="karte typ-${item.typ}">
-      ${vorderseite(item, lang, frage, modusKnopf + zurueckKnopf)}
+      ${vorderseite(item, lang, frage, zurueckKnopf + modusKnopf)}
       <div class="antwort" id="antwort"></div>
     </div>`;
   const feld = ziel.querySelector('#antwort');
-  const modusEl = ziel.querySelector('.kopf-rechts > :first-child');
   const modusKnopfEl = ziel.querySelector('[data-a=modus]');
   const zurueckEl = ziel.querySelector('[data-a=zurueck]');
   if (modusKnopfEl) modusKnopfEl.onclick = () => { if (!beantwortet) opt.onModus(modus === 'tippen' ? 'pedal' : 'tippen'); };
-  // Nach der Antwort ist die Frage verbraucht — Umschalten erst wieder auf der
-  // nächsten Karte (oder nach „Zurück“).
+  if (zurueckEl) zurueckEl.onclick = () => zurueck();
+  // Zurück geht nur, solange die neue Karte noch zu ist.
+  let zurueckOffen = !!opt.onZurueck;
+  const zurueck = () => { if (zurueckOffen) { zurueckOffen = false; opt.onZurueck(); } };
+  const zurueckWeg = () => { zurueckOffen = false; zurueckEl?.remove(); };
+  // Nach der Antwort ist die Frage verbraucht — Umschalten erst wieder auf der nächsten Karte.
   const antworten = richtig => { beantwortet = true; if (modusKnopfEl) modusKnopfEl.disabled = true; opt.onAntwort(richtig); };
-  // Oben rechts: nach einer falschen Antwort „Zurück“ statt des Modus-Knopfs.
-  const zeigeZurueck = an => {
-    zurueckEl.hidden = !an;
-    modusEl.hidden = an;
-    if (!an && modusKnopfEl) modusKnopfEl.disabled = false;
-  };
-  let zurueckAktion = () => {};
-  zurueckEl.onclick = () => zurueckAktion();
 
   if (modus === 'tippen') tippmodus(); else pedalmodus();
   // Ein Satz wird gleich vorgespielt: erst hören, dann verstehen.
@@ -96,15 +94,12 @@ export function zeigeKarte(ziel, opt) {
       <input type="text" id="eingabe" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
              placeholder="${frage === 'bedeutung' ? 'Bedeutung …' : 'Lesung …'}">
       <div class="hinweis" id="hinweis"></div>
-      <div class="pedal3" id="knoepfe"></div>
+      <div class="pedal3" id="knoepfe"><button class="haupt ganz" data-a="los">Prüfen ↵</button></div>
       <div id="danach"></div>`;
     const eingabe = feld.querySelector('#eingabe');
     const hinweis = feld.querySelector('#hinweis');
     const knoepfe = feld.querySelector('#knoepfe');
     const danach = feld.querySelector('#danach');
-    let warFalsch = false;
-    const pruefenKnopf = () => { knoepfe.innerHTML = '<button class="haupt ganz" data-a="los">Prüfen ↵</button>'; verdrahte(); };
-    pruefenKnopf();
     setTimeout(() => eingabe.focus(), 30);
 
     // Pinyin wird nur angenommen, nie angezeigt: jede Silbe wird zu Zhuyin,
@@ -126,34 +121,19 @@ export function zeigeKarte(ziel, opt) {
         return;
       }
       const richtig = r.ergebnis === 'richtig';
-      warFalsch = !richtig;
+      zurueckWeg();
       eingabe.readOnly = true;
       feld.classList.add(richtig ? 'richtig' : 'falsch');
       hinweis.textContent = r.hinweis || '';
       antworten(richtig);
       if (frage === 'lesung' && ein.audioAuto) sprich();
       if (!richtig) danach.innerHTML = loesungHtml();
-      // Nach der Antwort gehen auch hier die Pedale: A Weiter, B Anhören,
-      // C Info (richtig) bzw. Zurück (falsch, Knopf oben rechts).
+      // Ergebnis ansehen, dann Weiter auf B (Mitte, auch Enter); A anhören, C Info.
       knoepfe.innerHTML = `
-        <button class="haupt" data-a="los">Weiter ↵ ${taste('richtig')}</button>
-        ${ton ? `<button data-a="hoeren" title="Anhören">🔊 ${taste('anhoeren')}</button>` : '<span></span>'}
+        ${ton ? `<button data-a="hoeren" title="Anhören">🔊 ${taste('richtig')}</button>` : '<span></span>'}
+        <button class="haupt" data-a="los">Weiter ↵ ${taste('anhoeren')}</button>
         ${richtig ? `<button data-a="info">Info ${taste('falsch')}</button>` : '<span></span>'}`;
-      if (!richtig) zeigeZurueck(true);
       verdrahte();
-    };
-
-    // Falsche Antwort zurücknehmen: Feld wieder offen, Eingabe bleibt zum Verbessern.
-    zurueckAktion = () => {
-      if (!beantwortet || !warFalsch || !opt.onZurueck()) return;
-      beantwortet = false; warFalsch = false;
-      eingabe.readOnly = false;
-      feld.classList.remove('richtig', 'falsch');
-      hinweis.textContent = '';
-      danach.innerHTML = '';
-      zeigeZurueck(false);
-      pruefenKnopf();
-      eingabe.focus();
     };
 
     function verdrahte() {
@@ -166,70 +146,58 @@ export function zeigeKarte(ziel, opt) {
         };
       });
     }
+    verdrahte();
 
     tastenHandler = ev => {
       if (ev.key === 'Enter') { ev.preventDefault(); abschicken(); return; }
       if (!beantwortet) return;                       // vorher wird getippt
-      const k = tasteVon(ev), p = ein.pedal;
-      if (k === p.richtig) { ev.preventDefault(); opt.onWeiter(); }
-      else if (k === p.anhoeren) { ev.preventDefault(); sprich(); }
-      else if (k === p.falsch) { ev.preventDefault(); if (warFalsch) zurueckAktion(); else knoepfe.querySelector('[data-a=info]')?.click(); }
+      const k = tasteVon(ev);
+      if (k === p.anhoeren) { ev.preventDefault(); opt.onWeiter(); }
+      else if (k === p.richtig) { ev.preventDefault(); sprich(); }
+      else if (k === p.falsch) { ev.preventDefault(); knoepfe.querySelector('[data-a=info]')?.click(); }
     };
   }
 
   // ── Pedal ─────────────────────────────────────────────────────────────────
   function pedalmodus() {
-    const p = ein.pedal;
     feld.innerHTML = `
-      <div class="pedal3" id="knoepfe"><button class="haupt ganz" data-a="auf">Aufdecken ${taste('richtig')}</button></div>
+      <div class="pedal3" id="knoepfe"><button class="haupt ganz" data-a="auf">Aufdecken ${taste('anhoeren')}</button></div>
       <div id="danach"></div>`;
     const knoepfe = feld.querySelector('#knoepfe');
     const danach = feld.querySelector('#danach');
     let aufgedeckt = false;
-    let wartetNachFalsch = false;
 
     // Drei feste Spalten in Pedal-Reihenfolge (links, Mitte, rechts) — auch
     // ohne Aufnahme bleibt die Mitte frei, damit die Knöpfe nicht springen.
-    const bewertenKnoepfe = () => {
+    const aufdecken = () => {
+      aufgedeckt = true;
+      zurueckWeg();
+      if (frage === 'lesung' && ein.audioAuto && !opt.wiederholt) sprich();
+      danach.innerHTML = loesungHtml();
       knoepfe.innerHTML = `
         <button class="ok" data-a="ja">Richtig ${taste('richtig')}</button>
         ${ton ? `<button data-a="hoeren">🔊 ${taste('anhoeren')}</button>` : '<span></span>'}
         <button class="nein" data-a="nein">Falsch ${taste('falsch')}</button>`;
       verdrahte();
     };
-    const aufdecken = () => {
-      aufgedeckt = true;
-      if (frage === 'lesung' && ein.audioAuto) sprich();
-      danach.innerHTML = loesungHtml();
-      bewertenKnoepfe();
-    };
+    // Bewerten geht sofort zur nächsten Karte; ein Fehlgriff lässt sich dort
+    // mit „Zurück“ korrigieren.
     const bewerte = richtig => {
       if (beantwortet) return;
       antworten(richtig);
-      if (richtig) return opt.onWeiter();
-      // Falsch: Weiter über die ganze Reihe; ein Fehlgriff lässt sich oben
-      // mit „Zurück“ korrigieren.
-      wartetNachFalsch = true;
-      knoepfe.innerHTML = `<button class="haupt ganz" data-a="weiter">Weiter ${taste('richtig')}</button>`;
-      zeigeZurueck(true);
-      verdrahte();
-    };
-    zurueckAktion = () => {
-      if (!wartetNachFalsch || !opt.onZurueck()) return;
-      wartetNachFalsch = false; beantwortet = false;
-      zeigeZurueck(false);
-      bewertenKnoepfe();
+      opt.onWeiter();
     };
 
     function verdrahte() {
       knoepfe.querySelectorAll('[data-a]').forEach(k => {
         k.onclick = () => ({
-          auf: aufdecken, ja: () => bewerte(true), nein: () => bewerte(false),
-          hoeren: sprich, weiter: () => opt.onWeiter(),
+          auf: aufdecken, ja: () => bewerte(true), nein: () => bewerte(false), hoeren: sprich,
         })[k.dataset.a]();
       });
     }
     verdrahte();
+    // Zurückgeholte Karte: Lösung war schon zu sehen, gleich neu bewerten.
+    if (opt.wiederholt) aufdecken();
 
     tastenHandler = ev => {
       const k = tasteVon(ev);
@@ -237,13 +205,11 @@ export function zeigeKarte(ziel, opt) {
       const enter = ev.key === 'Enter' || ev.key === ' ';
       if (!welche && !enter) return;
       ev.preventDefault();
-      if (wartetNachFalsch) {
-        if (welche === 'falsch') zurueckAktion();
-        else if (welche === 'anhoeren') sprich();
-        else opt.onWeiter();
+      if (!aufgedeckt) {
+        if (welche === 'anhoeren' || enter) aufdecken();
+        else if (welche === 'falsch') zurueck();
         return;
       }
-      if (!aufgedeckt) { if (welche === 'anhoeren') return; aufdecken(); return; }
       if (welche === 'richtig' || enter) bewerte(true);
       else if (welche === 'falsch') bewerte(false);
       else if (welche === 'anhoeren') sprich();

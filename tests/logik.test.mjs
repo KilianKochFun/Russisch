@@ -125,24 +125,32 @@ test('Sitzung: Item ist erst fertig, wenn Bedeutung UND Lesung richtig waren; Fe
   assert.equal(s.naechste(), null);
 });
 
-test('Sitzung: „Zurück“ nimmt den Fehler zurück, dieselbe Frage ist wieder offen', () => {
+test('Sitzung: „Zurück“ holt die letzte Antwort zurück, richtig oder falsch', () => {
+  // falsch → zurück → richtig: kein Fehler
   const s = neueSitzung([nach('component:亻')]);
-  s.naechste();
-  s.antwort(false);
-  assert.equal(s.zuruecknehmen(), true);
-  assert.equal(s.zuruecknehmen(), false);              // nur einmal, direkt danach
-  const r = s.antwort(true);                            // ohne naechste(): dieselbe Frage
-  assert.equal(r.fertig.item.key, 'component:亻');
-  assert.equal(r.fertig.fehler, 0);
-  // Zurück und wieder falsch: bleibt ein Fehler
+  s.naechste(); s.antwort(false);
+  assert.ok(s.kannZurueck);
+  assert.deepEqual({ ...s.zuruecknehmen(), item: undefined }, { item: undefined, frage: 'bedeutung', richtig: false, fertig: false });
+  assert.equal(s.zuruecknehmen(), null);                // nur ein Schritt
+  assert.equal(s.antwort(true).fertig.fehler, 0);       // ohne naechste(): dieselbe Frage
+  // richtig (Item fertig) → zurück → falsch: Item wieder offen, ein Fehler
   const t = neueSitzung([nach('component:亻')]);
-  t.naechste(); t.antwort(false); t.zuruecknehmen(); t.antwort(false);
   t.naechste();
+  assert.ok(t.antwort(true).fertig);
+  assert.equal(t.rest, 0);
+  assert.equal(t.zuruecknehmen().fertig, true);
+  assert.equal(t.rest, 1);
+  t.antwort(false);
+  assert.equal(t.naechste().item.key, 'component:亻');
   assert.equal(t.antwort(true).fertig.fehler, 1);
-  // nach einer richtigen Antwort gibt es nichts zurückzunehmen
-  const u = neueSitzung([nach('character:休')]);
-  u.naechste(); u.antwort(true);
-  assert.equal(u.zuruecknehmen(), false);
+  // die nächste Karte ist schon gezogen: Zurück holt trotzdem die letzte
+  const u = neueSitzung([nach('character:休')], { zufall: () => 0 });
+  u.naechste(); u.antwort(true);                        // Bedeutung richtig
+  assert.equal(u.naechste().frage, 'lesung');
+  assert.equal(u.zuruecknehmen().frage, 'bedeutung');
+  assert.deepEqual(u.antwort(true), {});                // Lesung noch offen
+  assert.equal(u.naechste().frage, 'lesung');
+  assert.ok(u.antwort(true).fertig);
 });
 
 test('Sitzung: Abschluss nimmt keine neuen Items mehr', () => {

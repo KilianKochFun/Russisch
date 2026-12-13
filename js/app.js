@@ -468,8 +468,8 @@ async function zeigeEinstellungen(opt = {}) {
     </div>
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
-      ${pedalZeile('richtig', 1, 'Aufdecken / Richtig')}
-      ${pedalZeile('anhoeren', 2, 'Anhören')}
+      ${pedalZeile('richtig', 1, 'Richtig')}
+      ${pedalZeile('anhoeren', 2, 'Aufdecken / Weiter / Anhören')}
       ${pedalZeile('falsch', 3, 'Falsch / Zurück')}
       <div class="leise" id="pedalHinweis" style="font-size:.9rem">Zum Ändern die Taste antippen und dann das Pedal drücken.</div>
     </div>

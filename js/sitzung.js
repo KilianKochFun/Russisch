@@ -11,6 +11,10 @@
 //   Dann meldet die Sitzung { item, fehler } — und erst dann wird gespeichert.
 // - Abschluss („wrap up“): Es kommen keine neuen Items mehr in den Pool, nur
 //   die angefangenen werden zu Ende gebracht.
+// - „Zurück“: Die letzte Antwort (richtig oder falsch) lässt sich zurücknehmen,
+//   solange die nächste Karte noch nicht beantwortet ist; dann kommt dieselbe
+//   Frage noch einmal. War das Item damit fertig, ist es wieder offen — der
+//   Aufrufer muss das Gespeicherte zurückdrehen (`zuruecknehmen` sagt es ihm).
 
 export const POOL = 10;
 
@@ -37,7 +41,6 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
       const andere = kandidaten.filter(k => !(k.eintrag === letzteFrage.eintrag && k.frage === letzteFrage.frage));
       if (andere.length) kandidaten = andere;
     }
-    zuletztFalsch = null;
     aktuell = kandidaten[Math.floor(zufall() * kandidaten.length)];
     letzteFrage = aktuell;
     return { item: aktuell.eintrag.item, frage: aktuell.frage };
@@ -45,40 +48,44 @@ export function neueSitzung(items, { zufall = Math.random, poolGroesse = POOL } 
 
   // richtig: true/false. Gibt { fertig: { item, fehler } } zurück, wenn das
   // Item damit abgeschlossen ist, sonst {}.
-  let zuletztFalsch = null;    // { eintrag, frage } — für „Zurück“
-
-  function richtigVerbuchen(eintrag, frage) {
-    eintrag.offen = eintrag.offen.filter(f => f !== frage);
-    if (eintrag.offen.length) return {};
-    pool.splice(pool.indexOf(eintrag), 1);
-    return { fertig: { item: eintrag.item, fehler: eintrag.fehler } };
-  }
+  let letzte = null;           // { eintrag, frage, richtig, fertig } — für „Zurück“
 
   function antwort(richtig) {
     if (!aktuell) throw new Error('Keine Frage offen');
     const { eintrag, frage } = aktuell;
     aktuell = null;
-    if (!richtig) { eintrag.fehler++; zuletztFalsch = { eintrag, frage }; return {}; }
-    zuletztFalsch = null;
-    return richtigVerbuchen(eintrag, frage);
+    letzte = { eintrag, frage, richtig, fertig: false };
+    if (!richtig) { eintrag.fehler++; return {}; }
+    eintrag.offen = eintrag.offen.filter(f => f !== frage);
+    if (eintrag.offen.length) return {};
+    pool.splice(pool.indexOf(eintrag), 1);
+    letzte.fertig = true;
+    return { fertig: { item: eintrag.item, fehler: eintrag.fehler } };
   }
 
-  // „Zurück“ nach einer falschen Antwort (Tippfehler, falsches Pedal): Der
-  // Fehler wird zurückgenommen und dieselbe Frage ist wieder offen, um sie neu
-  // zu beantworten. Geht nur direkt danach, vor „Weiter“.
+  // Letzte Antwort zurücknehmen (Fehlgriff, Tippfehler): Dieselbe Frage ist
+  // wieder offen und kommt als nächste. Gibt { item, frage, richtig, fertig }
+  // zurück (fertig: das Item war damit abgeschlossen und ist es nicht mehr)
+  // oder null, wenn es nichts zurückzunehmen gibt. Nur einen Schritt.
   function zuruecknehmen() {
-    if (!zuletztFalsch) return false;
-    const { eintrag, frage } = zuletztFalsch;
-    zuletztFalsch = null;
-    eintrag.fehler--;
+    if (!letzte) return null;
+    const { eintrag, frage, richtig, fertig } = letzte;
+    letzte = null;
+    if (!richtig) eintrag.fehler--;
+    else {
+      eintrag.offen.push(frage);
+      if (fertig) pool.unshift(eintrag);
+    }
     aktuell = { eintrag, frage };
-    return true;
+    letzteFrage = aktuell;
+    return { item: eintrag.item, frage, richtig, fertig };
   }
 
   return {
     naechste,
     antwort,
     zuruecknehmen,
+    get kannZurueck() { return letzte != null; },
     abschliessen() { abschluss = true; },
     get imAbschluss() { return abschluss; },
     // Noch offene Wiederholungen = Items (Bedeutung und Lesung zusammen eine).

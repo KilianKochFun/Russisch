@@ -41,15 +41,22 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
   und zählen nicht als Fehler.
 - Zhuyin selbst ist KEIN Lernstoff (Kilian kann es lesen); die
   `zhuyin`-Zeilen in `vocab_items` werden ignoriert.
-- Pedal: aufdecken und selbst bewerten, drei frei belegbare Tasten
-  (richtig, anhören, falsch).
+- Pedal: aufdecken und selbst bewerten, drei frei belegbare Tasten A, B, C
+  (in den Einstellungen „richtig“, „anhören“, „falsch“). **Weiter liegt immer
+  auf B** (Kilian, 13.12.2026): B deckt auf, dann A Richtig · B 🔊 · C Falsch.
+  Bewerten geht **sofort zur nächsten Karte**, es gibt keinen Weiter-Knopf.
+- Solange die neue Karte noch zu ist, steht oben rechts **„↩ Zurück“** (Pedal
+  C, im Tipp-Modus nur antippen): holt die letzte Karte zurück — im Pedalmodus
+  gleich aufgedeckt — und sie wird neu bewertet. Nach dem Aufdecken bzw.
+  Abschicken ist es weg. Ein Schritt; auch ein dadurch schon gespeichertes
+  Item wird wieder zurückgedreht (Stand, Protokollzeile, Zähler).
+  „Doch richtig“ gibt es nicht mehr.
+- Tippen: nach dem Prüfen bleibt das Ergebnis stehen, Weiter auf B (Mitte,
+  auch Enter), A 🔊, C Info.
 - Knöpfe der Karte stehen immer als Reihe direkt unter der Frage bzw. dem
   Eingabefeld (links → rechts = A, B, C), Lösung und Info darunter — beim
-  Antippen bleibt alles an seinem Platz. Aufdecken, Prüfen und „Weiter“ nach
-  falsch gehen über die ganze Reihe.
-- Nach einer falschen Antwort steht oben rechts **„↩ Zurück“** (Pedal C): nimmt
-  die Antwort zurück, dieselbe Frage ist wieder offen (Tippen: Eingabe bleibt
-  zum Verbessern). „Doch richtig“ gibt es nicht mehr (Kilian, 13.12.2026). Pedale gelten im ganzen Lernbereich:
+  Antippen bleibt alles an seinem Platz.
+- Pedale gelten im ganzen Lernbereich:
   Lektion und Item-Fenster (A nächster Reiter/Item, C zurück, B anhören),
   Karten (auch im Tipp-Modus nach der Antwort), Zusammenfassung (A nächste
   Runde, C Überblick). Überblick und Einstellungen sind Touch. Ein Tastendruck
