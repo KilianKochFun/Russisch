@@ -225,12 +225,13 @@ try {
   await seite.waitForSelector('.level-seite');
   pruefe(await seite.locator('.level-seite .kasten').count() === 3 && await seite.locator('.level-seite .mini.typ-muster').count() === 8 && await seite.locator('.level-seite .mini.typ-gwort.gesperrt').count() === 16,
     'Level-Seite: 3 Kästen, 8 Muster-Kacheln, 16 gesperrte Wort-Kacheln');
-  pruefe(await seite.isEnabled('[data-lernen="muster"]') && !(await seite.isEnabled('[data-lernen="gwort"]')) && !(await seite.isEnabled('[data-a=chat]')), 'Level 1: Muster offen, Wörter und Dialog zu');
+  pruefe(await seite.isVisible('[data-lernen="muster"]') && !(await seite.isVisible('[data-lernen="gwort"]')) && !(await seite.isVisible('[data-a=chat]')), 'Level 1: nur „Muster lernen“, Wörter und Dialog zu');
   await bild('11b-level');
 
   // Schema-Blatt
   await seite.click('[data-a=schema]');
   await seite.waitForSelector('.schema-muster');
+  pruefe(!(await seite.isVisible('[data-a=chat]')), 'Muster & Kontext bietet kein Gespräch an, solange der Dialog zu ist');
   pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() >= 4,
     'Schema-Blatt Level 1: 8 Muster, Wörter, Kontext');
   await bild('14-schema');
@@ -266,10 +267,10 @@ try {
     await seite.waitForSelector('.level-seite');
   };
   await guru(daten.schema.muster.map(m => 'muster:' + m.zh));
-  pruefe(await seite.isEnabled('[data-lernen="gwort"]') && !(await seite.isEnabled('[data-a=chat]')) && await seite.locator('.level-seite .mini.typ-muster.bestanden').count() === 8,
+  pruefe(await seite.isVisible('[data-lernen="gwort"]') && !(await seite.isVisible('[data-a=chat]')) && await seite.locator('.level-seite .mini.typ-muster.bestanden').count() === 8,
     'Muster auf Guru → Kacheln fertig (ohne Balken), Wörter frei, Dialog noch zu');
   await guru(daten.schema.woerter.map(w => 'gwort:' + w.zh));
-  pruefe(await seite.isEnabled('[data-a=chat]'), 'Wörter auf Guru → Dialog frei');
+  pruefe(await seite.isVisible('[data-a=chat]'), 'Wörter auf Guru → Dialog frei');
 
   console.log('Gesprächs-Chat');
   await seite.click('[data-a=chat]');

@@ -105,8 +105,13 @@ async function zeigeLevel(ziel, ctx, nr) {
     : !p.geschafft ? `Noch <b>${ERFOLGE_NOETIG - p.erfolge}</b> ${ERFOLGE_NOETIG - p.erfolge === 1 ? 'Gespräch' : 'Gespräche'} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`
     : 'Geschafft — üben kannst du jederzeit weiter.';
   const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
+  // Jeder Abschnitt hat seinen Knopf rechts in der Überschrift — nur, wenn er
+  // geht; sonst steht da, worauf er wartet.
+  const abschnitt = (titel, knopf) => `<div class="level-abschnitt"><h4>${titel}</h4>${knopf}</div>`;
+  const wartet = text => `<span class="leise klein-text">🔒 ${text}</span>`;
   ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(SPRACHEN[ctx.lang].name)}</span></div>
+    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button>
+      ${b.schema ? '<button class="klein" data-a="schema">📋 Muster &amp; Kontext</button>' : ''}</div>
     <h1>Level ${nr} · ${e(b.titel)}</h1>
     <p class="leise">${e(b.situation)}</p>
     <section class="kachel widget level-seite">
@@ -116,22 +121,19 @@ async function zeigeLevel(ziel, ctx, nr) {
         ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG, !p.dialogFrei)}
       </div>
       <p class="klein-text">${status}</p>
-      <div class="level-knoepfe">
-        <button data-lernen="muster" ${p.muster.neu.length ? '' : 'disabled'}>Muster lernen (${p.muster.neu.length})</button>
-        <button data-lernen="gwort" ${p.woerterFrei && p.woerter.neu.length ? '' : 'disabled'}>Wörter lernen (${p.woerterFrei ? p.woerter.neu.length : 0})</button>
-        <button class="haupt" data-a="chat" ${p.dialogFrei ? '' : 'disabled'}>▶ Gespräch starten</button>
-        ${b.schema ? '<button data-a="schema">📋 Muster &amp; Kontext</button>' : ''}
-      </div>
-      <h4>句型 Muster</h4><div class="kacheln">${liste('muster').map(i => kachel(i, true)).join('')}</div>
-      <h4>生詞 Wörter${p.woerterFrei ? '' : ' 🔒'}</h4><div class="kacheln">${liste('gwort').map(i => kachel(i, p.woerterFrei)).join('')}</div>
-      <h4>對話 Dialog${p.dialogFrei ? '' : ' 🔒'}</h4>
+      ${abschnitt('句型 Muster', p.muster.neu.length ? `<button class="klein haupt" data-lernen="muster">Lernen (${p.muster.neu.length})</button>` : '')}
+      <div class="kacheln">${liste('muster').map(i => kachel(i, true)).join('')}</div>
+      ${abschnitt('生詞 Wörter', !p.woerterFrei ? wartet('nach den Mustern')
+        : p.woerter.neu.length ? `<button class="klein haupt" data-lernen="gwort">Lernen (${p.woerter.neu.length})</button>` : '')}
+      <div class="kacheln">${liste('gwort').map(i => kachel(i, p.woerterFrei)).join('')}</div>
+      ${abschnitt('對話 Dialog', p.dialogFrei ? '<button class="klein haupt" data-a="chat">▶ Gespräch starten</button>' : wartet('nach den Wörtern'))}
       <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
       ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
         ${b.szenen.map(s => `<button class="klein" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}
     </section>`;
   const hier = { ...ctx, zurueck: () => zeigeLevel(ziel, ctx, nr) };
   ziel.querySelector('[data-a=zurueck]').onclick = () => zeigeGespraeche(ziel, ctx);
-  ziel.querySelector('[data-a=chat]').onclick = () => zeigeChat(ziel, hier, b);
+  ziel.querySelector('[data-a=chat]')?.addEventListener('click', () => zeigeChat(ziel, hier, b));
   ziel.querySelector('[data-a=schema]')?.addEventListener('click', () => zeigeSchema(ziel, hier, b));
   ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, hier, b, k.dataset.szene));
   ziel.querySelectorAll('.kacheln [data-key]').forEach(k => k.onclick = () => ctx.oeffne?.(k.dataset.key));
@@ -341,6 +343,8 @@ function zeigeSchema(ziel, ctx, bereich) {
   const zy = py => e(zhuyinAusPinyin(py));
   const ton = zh => `<button class="klein" data-spiel="${e(zh)}" aria-label="Anhören">🔊</button>`;
   const beispiele = s.muster.flatMap(m => schemaBeispiele(bereich, m));
+  // „Gespräch starten“ nur, wenn der Dialog dieses Levels schon frei ist.
+  const dialogFrei = lernpfad(szenenDaten || [], ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === bereich.nr)?.dialogFrei;
   ziel.innerHTML = `
     <div class="schema-seite">
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>
@@ -362,11 +366,11 @@ function zeigeSchema(ziel, ctx, bereich) {
       <div class="schema-wort"><div><span class="cjk">${e(w.zh)}</span> ${ton(w.zh)}<div class="zy">${zy(w.py)}</div></div><div>${e(w.de)}</div></div>`).join('')}</div>
     <h2>Gut zu wissen</h2>
     <div style="display:grid;gap:10px">${(s.kontext || []).map(k => `<div class="kachel schema-kontext"><b>${e(k.titel)}</b><p>${e(k.text)}</p></div>`).join('')}</div>
-    <div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>
+    ${dialogFrei ? '<div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>' : ''}
     </div>`;
   vorladen([...beispiele.map(z => z.zh), ...(s.woerter || []).map(w => w.zh)], sprache);
   ziel.querySelectorAll('[data-spiel]').forEach(k => k.onclick = () => spiele(k.dataset.spiel, sprache));
   ziel.querySelector('[data-a=zurueck]').onclick = () => { stopp(); ctx.zurueck(); };
-  ziel.querySelector('[data-a=chat]').onclick = () => zeigeChat(ziel, ctx, bereich);
+  ziel.querySelector('[data-a=chat]')?.addEventListener('click', () => zeigeChat(ziel, ctx, bereich));
   scrollTo(0, 0);
 }
