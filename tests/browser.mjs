@@ -73,7 +73,7 @@ const nutzer = await testNutzer();
 await raeumeAuf(nutzer.id);
 const srv = await server();
 const browser = await chromium.launch({ headless: !sichtbar });
-const seite = await browser.newPage({ viewport: { width: 900, height: 1100 } });
+const seite = await browser.newPage({ viewport: { width: Number(process.env.TEST_BREITE) || 900, height: 1100 } });   // TEST_BREITE=412 für Handy
 const konsole = [];
 seite.on('console', m => { if (m.type() === 'error') konsole.push(m.text()); });
 seite.on('pageerror', e => konsole.push('pageerror: ' + e.message));
@@ -217,10 +217,36 @@ try {
   await seite.waitForSelector('[data-a=gespraeche]');
   await seite.click('[data-a=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche")');
-  pruefe(await seite.locator('[data-dialog]').count() === 4, '4 Bereiche');
-  await seite.click('[data-dialog="2"]');
+  pruefe(await seite.locator('[data-dialog]').count() + await seite.locator('[data-chat]').count() === 4, '4 Bereiche');
+  pruefe(await seite.isVisible('[data-chat="2"]') && await seite.locator('[data-szene="2"]').count() > 5, 'Convenience Store hat den Chat und Szenen einzeln');
+
+  console.log('Gesprächs-Chat');
+  await seite.click('[data-chat="2"]');
+  await seite.waitForSelector('.chat .chat-info.ort');
+  pruefe(await seite.isVisible('.chat .blase.andere'), 'Chat beginnt mit der anderen Person');
+  pruefe(!(await seite.isVisible('.chat .blase.andere .zh')) && await seite.isVisible('.chat .warte'), 'Ton zuerst: erst nur hören');
+  await bild('13-chat-0-ton');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(80);
+  pruefe(await seite.isVisible('.chat .blase.andere .zh') && !(await seite.isVisible('.chat .blase.andere .de')), 'B: Mandarin, noch kein Deutsch');
+  await seite.keyboard.press('b'); await seite.waitForTimeout(80);
+  pruefe(await seite.isVisible('.chat .blase.andere .de'), 'B: Deutsch');
+  for (let n = 0; n < 6 && !(await seite.isVisible('.chat .blase.du.offen')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(80); }
+  pruefe(await seite.isVisible('.chat .blase.du.offen .de') && !(await seite.isVisible('.chat .blase.du.offen .zh')), 'deine Zeile: erst Deutsch');
+  await bild('13a-chat-du-deutsch');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(80);
+  pruefe(!(await seite.isVisible('.chat .blase.du.offen')) && await seite.isVisible('.chat .blase.du .zh'), 'A: alles zeigen');
+  await bild('13b-chat-du-aufgedeckt');
+  for (let n = 0; n < 80 && !(await seite.isVisible('.chat .chat-info.ende')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(40); }
+  pruefe(await seite.isVisible('.chat .chat-info.ende') && await seite.isVisible('[data-a=neu]'), 'Gespräch läuft bis zum Ende');
+  await seite.click('[data-a=zurueck]');
+  await seite.click('[data-szene="2"][data-id="tuete"]');
+  await seite.waitForSelector('.chat .chat-info.trenner');
+  pruefe(true, 'Szene einzeln üben');
+  await seite.click('[data-a=zurueck]');
+
+  await seite.click('[data-dialog="3"]');
   await seite.waitForSelector('#dialog');
-  pruefe(await seite.locator('#dialog .z').count() === 15, 'Dialog Convenience Store hat 15 Zeilen');
+  pruefe(await seite.locator('#dialog .z').count() === 15, 'alte Dialogansicht (Essen bestellen) hat 15 Zeilen');
   pruefe(!(await seite.isVisible('#dialog .de >> nth=0')), 'Deutsch zuerst ausgeblendet');
   await seite.click('[data-a=de]');
   pruefe(await seite.isVisible('#dialog .de >> nth=0'), 'Deutsch zuschaltbar');

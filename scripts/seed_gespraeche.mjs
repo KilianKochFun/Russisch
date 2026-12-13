@@ -9,21 +9,11 @@
 // Braucht SUPABASE_SECRET_KEY in .env (wird nie ausgegeben).
 
 import { readFileSync } from 'node:fs';
-import { lautVonPinyin } from '../js/zhuyin.js';
+import { zhuyinAusPinyin } from '../js/zhuyin.js';
 
 const SUPA_URL = 'https://qqvmovinqupunbsexiev.supabase.co';
 const WURZEL = new URL('..', import.meta.url);
-const TON = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ' };
-
-export function zhuyinAusPinyin(py) {
-  return py.split(' ').map(t => {
-    const m = t.match(/^([a-zü:]+)([1-5])$/);
-    if (!m) return t;                                   // Name in Lateinschrift (Kilian)
-    const laut = lautVonPinyin(m[1]);
-    if (!laut) throw new Error(`Keine Pinyin-Silbe: ${t}`);
-    return m[2] === '5' ? '˙' + laut : laut + TON[m[2]];
-  }).join(' ');
-}
+export { zhuyinAusPinyin };   // früher hier definiert, jetzt in js/zhuyin.js (auch für die App)
 
 const quelle = JSON.parse(readFileSync(new URL('data/mandarin/gespraeche.json', WURZEL), 'utf8'));
 const zeilen = [];

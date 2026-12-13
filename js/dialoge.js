@@ -1,0 +1,126 @@
+// Gespräche als Chat — die reine Logik (ohne Browser, getestet in
+// tests/logik.test.mjs). Daten: data/mandarin/dialoge.json.
+//
+// Ein Bereich (z. B. Convenience Store) besteht aus Szenen (Reinkommen,
+// Bezahlen …), jede mit mehreren Varianten. Ein Gespräch nimmt einen
+// zufälligen Weg durch den „ablauf“: Die Reihenfolge bleibt logisch, die
+// Varianten, optionale Szenen und Rückfragen wechseln — damit man es nicht
+// gleich auswendig kann (Kilian, 13.12.2026).
+//
+// Zeile: { wer: 'andere' | 'du' | 'info', zh, py, de, szene }.
+
+import { zhuyinAusPinyin } from './zhuyin.js';
+
+function mische(liste, zufall) {
+  const a = [...liste];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(zufall() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const waehle = (liste, zufall) => liste[Math.floor(zufall() * liste.length)];
+
+// Zeilen einer Variante; {ref} wird aus dem Gemerkten eingesetzt (fehlt es,
+// fällt die Zeile weg — z. B. kein Gesamtpreis, wenn man nach dem Preis fragt).
+function zeilenVon(variante, merke, szene) {
+  const aus = [];
+  for (const z of variante.zeilen) {
+    if (z.ref) { if (merke[z.ref]) aus.push({ ...merke[z.ref], szene }); }
+    else aus.push({ ...z, szene });
+  }
+  return aus;
+}
+
+// Ein ganzes Gespräch: zufälliger Weg durch den Ablauf eines Bereichs.
+export function erzeugeGespraech(bereich, zufall = Math.random) {
+  const szene = id => bereich.szenen.find(s => s.id === id);
+  const merkmale = new Set();
+  const merke = {};
+  const zeilen = [];
+  const passt = s => !s.braucht || merkmale.has(s.braucht);
+  const nimm = s => {
+    const v = waehle(s.varianten, zufall);
+    for (const m of v.setzt || []) merkmale.add(m);
+    Object.assign(merke, v.merke || {});
+    zeilen.push(...zeilenVon(v, merke, s.id));
+  };
+  for (const schritt of bereich.ablauf) {
+    if (schritt.szene) {
+      const s = szene(schritt.szene);
+      if (!passt(s)) continue;
+      if (schritt.chance != null && zufall() >= schritt.chance) continue;
+      nimm(s);
+    } else if (schritt.auswahl) {
+      const moeglich = mische(schritt.auswahl.map(szene).filter(passt), zufall);
+      if (!moeglich.length) continue;
+      const min = Math.min(schritt.min ?? 1, moeglich.length);
+      const max = Math.min(schritt.max ?? moeglich.length, moeglich.length);
+      moeglich.slice(0, min + Math.floor(zufall() * (max - min + 1))).forEach(nimm);
+    }
+  }
+  return zeilen;
+}
+
+// Eine Szene einzeln üben: alle ihre Varianten in zufälliger Reihenfolge,
+// getrennt durch eine Info-Zeile. Gemerktes (Preis) aus einer zufälligen
+// Variante des Bereichs.
+export function szenenUebung(bereich, id, zufall = Math.random) {
+  const s = bereich.szenen.find(x => x.id === id);
+  const merkeListe = bereich.szenen.flatMap(x => x.varianten.map(v => v.merke).filter(Boolean));
+  const varianten = mische(s.varianten, zufall);
+  return varianten.flatMap((v, i) => [
+    { wer: 'info', de: `${s.titel} · ${i + 1} von ${varianten.length}`, szene: s.id, trenner: true },
+    ...zeilenVon(v, waehle(merkeListe, zufall) || {}, s.id),
+  ]);
+}
+
+// Alle Sätze eines Bereichs (für Aufnahmen und Prüfung).
+export function alleSaetze(bereich) {
+  const s = [];
+  for (const sz of bereich.szenen) for (const v of sz.varianten) {
+    for (const z of v.zeilen) if (z.zh) s.push(z);
+    for (const z of Object.values(v.merke || {})) if (z.zh) s.push(z);
+  }
+  return s;
+}
+
+// Prüft einen Bereich; gibt eine Liste von Fehlern zurück (leer = gut).
+export function pruefeBereich(b) {
+  const fehler = [];
+  const ids = new Set(b.szenen.map(s => s.id));
+  const merkmale = new Set(b.szenen.flatMap(s => s.varianten.flatMap(v => v.setzt || [])));
+  const refs = new Set(b.szenen.flatMap(s => s.varianten.flatMap(v => Object.keys(v.merke || {}))));
+  for (const schritt of b.ablauf) {
+    for (const id of schritt.szene ? [schritt.szene] : schritt.auswahl || []) if (!ids.has(id)) fehler.push(`Ablauf: Szene „${id}“ fehlt`);
+  }
+  for (const s of b.szenen) {
+    if (!s.varianten?.length) fehler.push(`${s.id}: keine Varianten`);
+    if (s.braucht && !merkmale.has(s.braucht)) fehler.push(`${s.id}: braucht „${s.braucht}“, das nie gesetzt wird`);
+    for (const v of s.varianten || []) for (const z of v.zeilen) {
+      if (z.ref) { if (!refs.has(z.ref)) fehler.push(`${s.id}: ref „${z.ref}“ wird nirgends gemerkt`); }
+      else if (z.wer === 'info') { if (!z.de) fehler.push(`${s.id}: Info ohne Text`); }
+      else if (z.wer !== 'du' && z.wer !== 'andere') fehler.push(`${s.id}: unbekanntes wer „${z.wer}“`);
+    }
+  }
+  for (const z of alleSaetze(b)) {
+    if (!z.py || !z.de) { fehler.push(`„${z.zh}“: Pinyin oder Deutsch fehlt`); continue; }
+    const hanzi = [...z.zh].filter(c => /\p{Script=Han}/u.test(c)).length;
+    const silben = z.py.split(' ').filter(t => /^[a-zü:]+[1-5]$/.test(t)).length;
+    if (hanzi !== silben) fehler.push(`„${z.zh}“: ${hanzi} Zeichen, aber ${silben} Silben`);
+    try { zhuyinAusPinyin(z.py); } catch (err) { fehler.push(`„${z.zh}“: ${err.message}`); }
+  }
+  return fehler;
+}
+
+// Wie eine Zeile aufgedeckt wird, Schritt für Schritt (Kilian, 13.12.2026):
+// - andere, „Ton zuerst“: erst nur hören → Mandarin → Deutsch
+// - andere, „Text zuerst“: Mandarin mit Ton → Deutsch
+// - du: erst Deutsch (was du sagen willst) → Mandarin mit Ton
+// - info: steht einfach da
+export function stufen(zeile, reihenfolge) {
+  if (zeile.wer === 'info') return [];
+  if (zeile.wer === 'du') return ['de', 'zh'];
+  return reihenfolge === 'ton' ? ['ton', 'zh', 'de'] : ['zh', 'de'];
+}

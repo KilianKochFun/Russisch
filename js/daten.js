@@ -184,6 +184,8 @@ export const STANDARD = {
   audioAuto: true,
   widgets: null,                                     // [{ id, an }] — null = alle in Standardreihenfolge
   tageslimit: 0,                                     // höchstens so viele neue Lektionen pro Tag (0 = aus)
+  dialogReihenfolge: 'ton',                          // Gesprächs-Chat: 'ton' (erst hören) | 'text'
+  dialogZhuyin: true,                                // Zhuyin unter dem Mandarin im Chat
 };
 
 let einstellungen = null;

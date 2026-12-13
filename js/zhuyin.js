@@ -173,3 +173,16 @@ const TON_ZEICHEN = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ' };
 export function zhuyinText(silbenListe) {
   return silbenListe.map(s => s.ton === 5 ? '˙' + s.laut : s.laut + (s.ton ? TON_ZEICHEN[s.ton] : '')).join(' ');
 }
+
+// Pinyin mit Tonzahlen („ni3 hao3“, 5 = Neutralton) → Zhuyin mit Tonzeichen.
+// Tokens ohne Tonzahl (Namen in Lateinschrift) bleiben, wie sie sind.
+const TONZEICHEN = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ' };
+export function zhuyinAusPinyin(py) {
+  return py.split(' ').map(t => {
+    const m = t.match(/^([a-zü:]+)([1-5])$/);
+    if (!m) return t;
+    const laut = lautVonPinyin(m[1]);
+    if (!laut) throw new Error(`Keine Pinyin-Silbe: ${t}`);
+    return m[2] === '5' ? '˙' + laut : laut + TONZEICHEN[m[2]];
+  }).join(' ');
+}

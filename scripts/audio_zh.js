@@ -58,6 +58,11 @@ async function texte() {
     }
     if (zeilen.length < 1000) break;
   }
+  // Gesprächs-Chat (data/mandarin/dialoge.json): alle Sätze aller Szenen
+  const dialoge = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'mandarin', 'dialoge.json'), 'utf-8'));
+  for (const b of dialoge.bereiche) for (const sz of b.szenen) for (const v of sz.varianten) {
+    for (const z of [...v.zeilen, ...Object.values(v.merke || {})]) if (z.zh) alle.add(z.zh.trim());
+  }
   return [...alle];
 }
 

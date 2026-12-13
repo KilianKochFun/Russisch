@@ -137,7 +137,23 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
   abspielen), „Sätze lernen“. Sätze stehen NICHT in den normalen Lektionen,
   laufen aber in den Wiederholungen mit. Nur Frage „Bedeutung“, immer selbst
   bewertet; der Satz wird beim Aufdecken der Karte gleich vorgespielt.
-- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit. Das Skript holt die
+- **Gesprächs-Chat** (Kilian, 13.12.2026) für Bereiche mit Szenen in
+  `data/mandarin/dialoge.json` (bisher nur Convenience Store; die anderen
+  Bereiche haben noch die alte Dialogansicht). Ein Bereich = Szenen mit
+  Varianten; „Gespräch starten“ nimmt einen zufälligen Weg durch den
+  `ablauf` (feste Reihenfolge, zufällige Varianten, optionale Szenen,
+  Rückfragen gemischt, `setzt`/`braucht` halten es stimmig, `merke`/`ref`
+  setzen z. B. den passenden Preis ein). Jede Szene auch einzeln übbar.
+  Logik rein und getestet in `js/dialoge.js`; `npm test` prüft die Daten
+  (Silben = Zeichen, Pinyin, Verweise).
+- Ansicht: Kontext (Info-Zeile, nur Deutsch) → links die andere Person:
+  „Ton zuerst“ (erst nur hören, B Mandarin, B Deutsch) oder „Text zuerst“
+  (Mandarin mit Ton, B Deutsch), umschaltbar, Zhuyin ein/aus →
+  rechts du: **oben auf Deutsch, was du sagen willst**, überlegen, B, dann
+  erscheint darunter das Mandarin mit Ton. Pedale: A alles zeigen, B weiter,
+  C nochmal hören (am Ende: B neues Gespräch, C zurück). Noch kein SRS für
+  den Chat — erst das Dialogsystem, dann entscheiden.
+- Aufnahmen: `scripts/audio_zh.js` nimmt die Sätze mit (auch die aus dialoge.json). Das Skript holt die
   MP3s über eine inoffizielle Google-Schnittstelle mit Browser-Kennung. Kilian
   erlaubt ausdrücklich (10.12.2026), dass die KI es nach neuen Inhalten selbst
   startet (`node scripts/audio_zh.js`, nur Fehlende, 1 Anfrage/s).
@@ -155,7 +171,8 @@ erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwö
 | `js/karte.js` | eine Lernkarte (Tippen/Pedal) |
 | `js/lernen.js` | Lektionen und Wiederholungen |
 | `js/app.js` | Login, Sprachwahl, Überblick, Einstellungen, Bestenliste |
-| `js/gespraeche.js` | Gespräche nach Bereichen |
+| `js/gespraeche.js` | Gespräche nach Bereichen, Gesprächs-Chat |
+| `js/dialoge.js` | Gespräch aus Szenen bauen, Daten prüfen — rein, getestet |
 | `js/widgets.js` | Widgets des Überblicks |
 | `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |

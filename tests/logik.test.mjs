@@ -439,3 +439,50 @@ test('Fehlermeldungen auf Deutsch', async () => {
   assert.match(fehlerText(new Error('JWT expired')), /abgelaufen/);
   assert.match(fehlerText(new Error('xyz')), /schiefgegangen: xyz/);
 });
+
+// ── Gespräche als Chat (js/dialoge.js, data/mandarin/dialoge.json) ───────────
+
+const { readFileSync: lies } = await import('node:fs');
+
+test('Dialog-Daten: jede Szene stimmt (Silben, Pinyin, Verweise)', async () => {
+  const { pruefeBereich } = await import('../js/dialoge.js');
+  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  assert.ok(daten.bereiche.length >= 1);
+  for (const b of daten.bereiche) assert.deepEqual(pruefeBereich(b), [], b.titel);
+});
+
+test('Gespräch: logische Reihenfolge, zufällige Varianten, Rückfragen passen zum Einkauf', async () => {
+  const { erzeugeGespraech, szenenUebung, stufen } = await import('../js/dialoge.js');
+  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const laden = daten.bereiche.find(b => b.titel === 'Convenience Store');
+  const zufallAus = saat => () => ((saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const reihenfolge = laden.ablauf.flatMap(s => s.szene ? [s.szene] : s.auswahl);
+  const verschiedene = new Set();
+  for (let saat = 1; saat <= 300; saat++) {
+    const z = erzeugeGespraech(laden, zufallAus(saat));
+    verschiedene.add(z.map(x => x.zh || x.de).join('|'));
+    assert.equal(z[0].szene, 'rein');
+    assert.equal(z.at(-1).szene, 'raus');
+    assert.ok(z.every(x => !x.ref && (x.wer === 'info' ? x.de : x.zh && x.py && x.de)));
+    // Szenen kommen in der Reihenfolge des Ablaufs (Rückfragen untereinander gemischt)
+    const rang = id => { const r = laden.ablauf.findIndex(s => s.szene === id || s.auswahl?.includes(id)); return r; };
+    const szenen = z.map(x => x.szene);
+    for (let k = 1; k < szenen.length; k++) assert.ok(rang(szenen[k - 1]) <= rang(szenen[k]), szenen.join(' '));
+    const kaffee = z.some(x => x.zh === '我要一杯拿鐵。');
+    assert.equal(z.some(x => x.szene.startsWith('kaffee_')), kaffee);
+    if (z.some(x => x.szene === 'aufwaermen')) assert.ok(z.some(x => x.de?.includes('Bento')));
+    assert.ok(z.filter(x => x.szene === 'bezahlen').length >= 2);
+    assert.ok(reihenfolge.includes(szenen[1]));
+  }
+  assert.ok(verschiedene.size > 100, `nur ${verschiedene.size} verschiedene Gespräche`);
+  // Szene einzeln: alle Varianten, je mit Trenner
+  const u = szenenUebung(laden, 'tuete', zufallAus(7));
+  assert.equal(u.filter(x => x.trenner).length, laden.szenen.find(s => s.id === 'tuete').varianten.length);
+  const b = szenenUebung(laden, 'bezahlen', zufallAus(3));
+  assert.ok(b.every(x => !x.ref));
+  // Aufdecken: andere Ton → Mandarin → Deutsch (oder Text zuerst), du Deutsch → Mandarin
+  assert.deepEqual(stufen({ wer: 'andere' }, 'ton'), ['ton', 'zh', 'de']);
+  assert.deepEqual(stufen({ wer: 'andere' }, 'text'), ['zh', 'de']);
+  assert.deepEqual(stufen({ wer: 'du' }, 'ton'), ['de', 'zh']);
+  assert.deepEqual(stufen({ wer: 'info' }, 'ton'), []);
+});
