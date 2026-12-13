@@ -146,6 +146,12 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   eigenen Zeilen wusste (Szenen einzeln üben zählt nicht). Dann wird das
   nächste Level frei. Stand in `settings.data.app2.gespraechErfolge`
   (`{ [Level]: Anzahl }`). Logik rein und getestet: `lernpfad()` in `js/dialoge.js`.
+- **Ansicht:** Gespräche-Übersicht = ein Kärtchen je Level (Muster, Wörter,
+  Dialog mit Mini-Balken; gesperrte Level grau). Antippen öffnet die
+  Level-Seite wie das Level-Widget des Überblicks: Kästen mit Balken,
+  Kacheln je Muster/Wort (Balken bis Guru, danach fertig; antippen öffnet das
+  Item-Fenster), Dialog als Punkte (●○○), Knöpfe Lernen / Gespräch starten /
+  Muster & Kontext, Szenen einzeln üben. Alles kehrt zur Level-Seite zurück.
 - **Szenen:** Ein Bereich besteht aus Szenen (Bausteine wie „Tüte?“,
   „Bezahlen“), jede mit Varianten (feste Mini-Dialoge). „Gespräch starten“
   nimmt einen zufälligen Weg durch den `ablauf` (feste Reihenfolge, zufällige
