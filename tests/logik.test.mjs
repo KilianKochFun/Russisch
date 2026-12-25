@@ -7,7 +7,7 @@ import { neueStufe, termin, nachLektion, nachWiederholung, wartezeitStunden } fr
 import { baueItems } from '../js/sprachen.js';
 import { istFrei, lektionen, faellig, neuesLevel, levelFortschritt } from '../js/freischalten.js';
 import { neueSitzung } from '../js/sitzung.js';
-import { pruefe, erwartet, zeigePinyin, lesungsKandidaten } from '../js/pruefen.js';
+import { pruefe, erwartet, zeigePinyin } from '../js/pruefen.js';
 import { silben, silbenAusPinyin, silbenAusZhuyin, zhuyinText, tippeZhuyin } from '../js/zhuyin.js';
 import { infoHtml } from '../js/info.js';
 
@@ -260,15 +260,6 @@ test('Bedeutung: Teile, Klammern, Artikel, Tippfehler', () => {
   assert.equal(pruefe(mensch, 'bedeutung', 'Hand').ergebnis, 'falsch');
 });
 
-test('Kurzlesungen: kurdische Buchstaben', () => {
-  const c = { typ: 'alfabe', d: { form: 'c', de: 'dsch' } };
-  assert.equal(pruefe(c, 'lesung', 'dsch').ergebnis, 'richtig');
-  const w = { typ: 'alfabe', d: { form: 'w', de: 'w (englisch)' } };
-  assert.equal(pruefe(w, 'lesung', 'w').ergebnis, 'richtig');
-  const i = { typ: 'alfabe', d: { form: 'i', de: '(e)' } };
-  assert.equal(pruefe(i, 'lesung', 'e').ergebnis, 'richtig');
-});
-
 // ── Service Worker ───────────────────────────────────────────────────────────
 
 test('sw.js führt jedes Modul aus js/ (sonst fehlt es offline)', async () => {
@@ -467,7 +458,6 @@ test('Typnamen mit dem Wort der Sprache', async () => {
   const { typName } = await import('../js/sprachen.js');
   assert.equal(typName('chinese-tw', 'character'), '字 Zeichen');
   assert.equal(typName('chinese-tw', 'component', true), '部件 Bausteine');
-  assert.equal(typName('kurdish', 'kuwort', true), 'peyv Wörter');
 });
 
 test('Neue Mandarin-Daten: Bausteine mit Schlüssel und Bild, Zerlegung über Schlüssel', async () => {
@@ -572,13 +562,12 @@ test('Ton eines Satzmusters: nur was im Muster steht, Lücke als Pause, Einzelze
 
 // ── Bereiche: Vokabeln und Gespräche getrennt ────────────────────────────────
 
-test('Bereiche: jeder Mandarin-Typ gehört zu genau einem Bereich, Kurdisch hat keine', async () => {
+test('Bereiche: jeder Mandarin-Typ gehört zu genau einem Bereich', async () => {
   const { SPRACHEN, typenVon } = await import('../js/sprachen.js');
   const { vokabeln, gespraeche } = SPRACHEN['chinese-tw'].bereiche;
   assert.deepEqual([...vokabeln.typen, ...gespraeche.typen].sort(), typenVon('chinese-tw').sort());
   assert.deepEqual(typenVon('chinese-tw', 'gespraeche'), ['muster', 'gwort']);
-  assert.equal(SPRACHEN.kurdish.bereiche, undefined);
-  assert.deepEqual(typenVon('kurdish'), ['alfabe', 'kuwort']);
+  assert.deepEqual(Object.keys(SPRACHEN), ['chinese-tw']);   // nur Mandarin
 });
 
 test('Statistik je Bereich: nur die Antworten der eigenen Typen, je Tag zusammengezählt', async () => {

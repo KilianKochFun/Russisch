@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Sprachen lernen</title>
+<title>Mandarin lernen</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#121212">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sprachen">
+<meta name="apple-mobile-web-app-title" content="Mandarin">
 <style>
   :root {
     --bg: #121212; --flaeche: #1c1c1c; --flaeche2: #262626; --rand: #333;
@@ -66,7 +66,7 @@
   .kachel { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 16px; padding: 16px; }
   .raster { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
-  /* Sprachwahl und Dashboard */
+  /* Startseite und Überblick */
   .sprache { text-align: left; display: block; width: 100%; padding: 18px; }
   .sprache .gross { font-size: 1.6rem; font-weight: 700; }
   .sprache [data-z] > span { display: block; }
@@ -112,7 +112,7 @@
   .kasten .balken { grid-column: 1 / -1; height: 6px; }
   .typ-rand-component { border-top-color: var(--baustein); } .typ-bg-component { background: var(--baustein) !important; }
   .typ-rand-character { border-top-color: var(--zeichen); } .typ-bg-character { background: var(--zeichen) !important; }
-  .typ-rand-word, .typ-rand-kuwort { border-top-color: var(--wort); } .typ-bg-word, .typ-bg-kuwort { background: var(--wort) !important; }
+  .typ-rand-word { border-top-color: var(--wort); } .typ-bg-word { background: var(--wort) !important; }
   .wochenliste { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px 10px; align-items: center; font-size: .92rem; }
   .balken.duenn { height: 6px; }
   .balken.duenn > div { background: var(--akzent); }
@@ -134,7 +134,7 @@
   .hz.zukunft { background: transparent; }
   .legende { display: inline-flex; gap: 3px; align-items: center; }
   .legende .hz { width: 11px; }
-  .typ-bg-muster { background: #c2185b !important; } .typ-bg-gwort { background: #00897b !important; } .typ-bg-zhuyin, .typ-bg-alfabe { background: var(--laut) !important; }
+  .typ-bg-muster { background: #c2185b !important; } .typ-bg-gwort { background: #00897b !important; } .typ-bg-zhuyin { background: var(--laut) !important; }
   .legende-typen { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .8rem; margin-bottom: 8px; }
   .vt-zeile { display: grid; grid-template-columns: 1fr auto 2.6em; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--rand); }
   .vt-name { white-space: nowrap; font-size: .92rem; }
@@ -185,8 +185,8 @@
   /* Item-Ansicht (itemseite.js), wie die Lektionsseite bei WaniKani */
   .is-kopf { color: #fff; border-radius: 18px 18px 0 0; padding: 10px 12px 20px; text-align: center; position: relative; }
   .is-kopf.typ-component { background: var(--baustein); } .is-kopf.typ-character { background: var(--zeichen); }
-  .is-kopf.typ-word, .is-kopf.typ-kuwort { background: var(--wort); } .is-kopf.typ-muster { background: #c2185b; } .is-kopf.typ-gwort { background: #00897b; }
-  .is-kopf.typ-alfabe, .is-kopf.typ-zhuyin { background: var(--laut); }
+  .is-kopf.typ-word { background: var(--wort); } .is-kopf.typ-muster { background: #c2185b; } .is-kopf.typ-gwort { background: #00897b; }
+  .is-kopf.typ-zhuyin { background: var(--laut); }
   .is-oben { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
   .is-oben > :first-child { justify-self: start; } .is-oben > :last-child { justify-self: end; }
   .is-untertitel { font-size: .85rem; opacity: .92; }
@@ -362,8 +362,8 @@
   .dialog .z.spielt { outline: 2px solid var(--akzent); }
   .typ-component .vorn, .mini.typ-component { background: var(--baustein); }
   .typ-character .vorn, .mini.typ-character { background: var(--zeichen); }
-  .typ-word .vorn, .mini.typ-word, .typ-kuwort .vorn, .mini.typ-kuwort { background: var(--wort); }
-  .typ-zhuyin .vorn, .mini.typ-zhuyin, .typ-alfabe .vorn, .mini.typ-alfabe { background: var(--laut); }
+  .typ-word .vorn, .mini.typ-word { background: var(--wort); }
+  .typ-zhuyin .vorn, .mini.typ-zhuyin { background: var(--laut); }
   .mini.gesperrt { background: var(--flaeche2); color: var(--leise); }
   .mini.frei { opacity: .5; }                       /* freigeschaltet, aber noch nicht gelernt */
   .mini.gebrannt { background: var(--burned); }

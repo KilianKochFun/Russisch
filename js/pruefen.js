@@ -8,7 +8,7 @@
 // Die Tippfehler-Toleranz bei Bedeutungen ist eine eigene Regel — WaniKani
 // hat seine nicht veröffentlicht. Kurze Wörter müssen exakt stimmen.
 
-import { silben, silbenAusPinyin, silbenAusZhuyin } from './zhuyin.js';
+import { silben, silbenAusZhuyin } from './zhuyin.js';
 
 // ── Normalisieren ────────────────────────────────────────────────────────────
 
@@ -53,7 +53,6 @@ export function toleranz(laenge) {
 export function bedeutungen(item) {
   const d = item.d;
   const quellen = item.typ === 'component' ? [d.name]
-    : item.typ === 'kuwort' ? [d.de, d.gloss]
     : [d.de, ...(d.defs_de || []), d.meaning, ...(d.defs || [])];
   const set = new Set();
   for (let q of quellen) {
@@ -101,7 +100,7 @@ function vergleicheSilben(ein, soll) {
 // Wie bei WaniKani stehen sie alle auf der Karte, und jede zählt als richtig.
 export const lesungen = d => [d.zhuyin, ...(d.auch_lesungen || [])].filter(Boolean);
 
-function pruefeMandarinLesung(item, eingabe) {
+function pruefeLesung(item, eingabe) {
   const d = item.d;
   const ein = silben(eingabe);
   if (!ein) {
@@ -125,34 +124,6 @@ function pruefeMandarinLesung(item, eingabe) {
     return { ergebnis: 'warnung', hinweis: 'Gefragt ist die Lesung, nicht die Bedeutung.' };
   }
   return { ergebnis: 'falsch', hinweis: v === 'tonFalsch' ? 'Der Laut stimmt, der Ton nicht.' : undefined };
-}
-
-// Kandidaten aus Texten wie „dsch“, „w (englisch)“, „(e)“ (kurdische Buchstaben).
-export function lesungsKandidaten(text) {
-  const k = new Set();
-  for (const teil of String(text).split('/')) {
-    const t = teil.trim();
-    const klammer = [...t.matchAll(/\(([^)]*)\)/g)].map(m => m[1]);
-    const ohne = ohneKlammern(t);
-    if (ohne) k.add(ohne);
-    for (const kl of klammer) if (kl && !ohne) k.add(kl);           // „(e)“ → e
-    for (const kl of klammer) if (/[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]|^[a-zü]+[0-5]?$/i.test(kl)) k.add(kl); // „(mā)“
-    const zahl = ohne.match(/^(\d)\./);
-    if (zahl) k.add(zahl[1]);                                         // „1. Ton“ → 1
-  }
-  return [...k];
-}
-
-function gleicheKurzlesung(eingabe, kandidat) {
-  const a = silbenAusPinyin(eingabe.replace(/-/g, '')), b = silbenAusPinyin(kandidat.replace(/-/g, ''));
-  if (a && b && gleicheLaute(a, b)) return a.every((s, i) => s.ton === b[i].ton);
-  const n = s => normal(s.replace(/ü/g, 'v').replace(/-/g, ''));
-  return n(eingabe) === n(kandidat) && n(eingabe) !== '';
-}
-
-function pruefeKurzlesung(text, eingabe) {
-  return lesungsKandidaten(text).some(k => gleicheKurzlesung(eingabe, k))
-    ? { ergebnis: 'richtig' } : { ergebnis: 'falsch' };
 }
 
 // ── Einstieg ─────────────────────────────────────────────────────────────────
@@ -194,6 +165,5 @@ export function pruefe(item, frage, eingabe) {
     }
     return passtBedeutung(item, eingabe) ? { ergebnis: 'richtig' } : { ergebnis: 'falsch' };
   }
-  if (item.typ === 'character' || item.typ === 'word') return pruefeMandarinLesung(item, eingabe);
-  return pruefeKurzlesung(item.d.de, eingabe);   // kurdische Buchstaben
+  return pruefeLesung(item, eingabe);
 }

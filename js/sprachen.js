@@ -1,9 +1,13 @@
-// Welche Sprachen es gibt und wie aus einer Zeile von `vocab_items` ein Lern-Item wird.
+// Item-Typen und Bereiche, und wie aus einer Zeile von `vocab_items` ein Lern-Item wird.
+// Die App lernt nur Mandarin (Kilian, 25.12.2026); die Tabellen haben weiter eine
+// Spalte `lang`, deshalb bleibt der Schlüssel.
 //
 // Ein Item hat: key (stabil, unabhängig von der Datenbank-ID), typ, level,
 // fragen ('bedeutung' und/oder 'lesung'), voraus (keys, die erst bestanden sein
 // müssen) und die Rohdaten. Die Logik in srs.js, freischalten.js und
 // sitzung.js kennt keine Sprache — alles Sprachspezifische steht hier.
+
+export const LANG = 'chinese-tw';
 
 export const SPRACHEN = {
   'chinese-tw': {
@@ -33,21 +37,9 @@ export const SPRACHEN = {
       gwort:     { titel: 'Gesprächswort', mehrzahl: 'Gesprächswörter', nativ: '生詞', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
   },
-  kurdish: {
-    name: 'Kurdisch (Kurmancî)',
-    kurz: 'Kurdî',
-    audio: null,
-    // Kurdisch hat keine Bausteine; ein Level ist geschafft, wenn 90 % seiner
-    // Wörter sitzen.
-    levelTyp: 'kuwort',
-    typen: {
-      alfabe: { titel: 'Buchstabe', mehrzahl: 'Buchstaben', nativ: 'tîp', fragen: ['lesung'], ohneLevel: true },
-      kuwort: { titel: 'Wort',      mehrzahl: 'Wörter',     nativ: 'peyv', fragen: ['bedeutung'] },
-    },
-  },
 };
 
-// Typen eines Bereichs; ohne Bereich (Kurdisch, „Alle Wiederholungen“) alle.
+// Typen eines Bereichs; ohne Bereich („Alle Wiederholungen“) alle.
 export function typenVon(lang, bereich = null) {
   const s = SPRACHEN[lang];
   return bereich ? s.bereiche[bereich].typen : Object.keys(s.typen);
@@ -55,18 +47,15 @@ export function typenVon(lang, bereich = null) {
 
 export const FRAGE_TITEL = { bedeutung: 'Bedeutung', lesung: 'Lesung' };
 
-// Typname mit dem Wort der Sprache davor: „字 Zeichen“, „peyv Wörter“.
+// Typname mit dem Wort der Sprache davor: „字 Zeichen“.
 export function typName(lang, typ, mehrzahl = false) {
   const t = SPRACHEN[lang].typen[typ];
   return `${t.nativ ? t.nativ + ' ' : ''}${mehrzahl ? t.mehrzahl : t.titel}`;
 }
 
-// Stabiler Schlüssel je Item. Kurdische Wörter über ihre id, weil dasselbe
-// Wort mehrmals vorkommt (ew, jin, mêr, roj).
+// Stabiler Schlüssel je Item.
 export function itemKey(typ, d) {
   switch (typ) {
-    case 'alfabe': return 'alfabe:' + d.form;
-    case 'kuwort': return 'kuwort:' + (d.id || d.wort);
     case 'muster': return 'muster:' + d.zh;
     case 'gwort':  return 'gwort:' + d.zh;
     case 'component': return 'component:' + (d.key || d.zeichen);   // CNS-Bausteine ohne Zeichen: 'cns49'
@@ -77,7 +66,7 @@ export function itemKey(typ, d) {
 // Was auf der Vorderseite steht (als Text; Bausteine ohne Zeichen: ihr Name).
 export function anzeige(item) {
   const d = item.d;
-  return d.zeichen || d.zh || d.wort || d.form || d.name || '?';
+  return d.zeichen || d.zh || d.name || '?';
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

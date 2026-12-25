@@ -1,7 +1,7 @@
 {
-  "name": "Sprachen lernen",
-  "short_name": "Sprachen",
-  "description": "Mandarin (Taiwan) und Kurdisch nach dem WaniKani-System",
+  "name": "Mandarin lernen",
+  "short_name": "Mandarin",
+  "description": "Mandarin (Taiwan) nach dem WaniKani-System",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

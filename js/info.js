@@ -56,16 +56,6 @@ export function infoHtml(item, alle = []) {
       else if (d.beispiele?.length) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiele[0])}</span> <span class="leise klein-text">(教育部《國語辭典簡編本》)</span>`);
       break;
     }
-    case 'alfabe':
-      html += zeile('klingt wie', e(d.de));
-      if (d.merk) html += zeile('Merke', e(d.merk));
-      if (d.bsp?.length) html += zeile('Beispiel', d.bsp.map(b => `${e(b[0])} [${e(b[1])}] ${e(b[2] || '')}`).join(' · '));
-      break;
-    case 'kuwort':
-      html += zeile('Bedeutung', e(d.de));
-      if (d.aussprache) html += zeile('Aussprache', e(d.aussprache));
-      if (d.gloss) html += zeile('Englisch', e(d.gloss));
-      break;
     case 'muster':
     case 'gwort':
       html += zeile('Bedeutung', e(d.de));

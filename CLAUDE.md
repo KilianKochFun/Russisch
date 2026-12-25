@@ -1,7 +1,9 @@
-# Sprachen lernen — Mandarin (Taiwan) und Kurdisch nach WaniKani
+# Mandarin lernen — Mandarin (Taiwan) nach WaniKani
 
 Statische Web-App (Vanilla JS, ES-Module, kein Build), läuft von GitHub Pages.
-Login und Daten über Supabase. Neubau vom Dezember 2026; die alte App
+Login und Daten über Supabase. **Nur Mandarin** (Kilian, 25.12.2026): Kurdisch
+ist aus der App entfernt. Seine Karten und ein alter Lernstand liegen noch in
+der Datenbank, der Code in der Git-History (bis a30801e). Neubau vom Dezember 2026; die alte App
 (Russisch, Französisch, Japanisch, Bücherregal, Merksätze) steht in der
 Git-History auf `main` vor dem Neubau.
 
@@ -21,12 +23,12 @@ API-Referenz docs.api.wanikani.com.
 - Freischalten: Level ≤ eigenes Level und alle Voraussetzungen haben EINMAL
   Guru erreicht (`passed_at`). Bausteine → Zeichen → Wörter (`js/sprachen.js`).
 - Level-Aufstieg bei ⌈90 %⌉ der Zeichen des Levels, die EINMAL Guru waren
-  (`passed_at`, Kurdisch: Wörter). Fällt eins später zurück, zählt es
+  (`passed_at`). Fällt eins später zurück, zählt es
   trotzdem; das Level sinkt nie. Die Kachel ist dann fertig: kein
   Fortschrittsbalken mehr (Kilian, 13.12.2026).
 - Lektionen in Paketen (Standard 5) mit Quiz; Quiz-Fehler zählen nicht.
 - **Wiederholungen werden pro ITEM gezählt** — Bedeutung und Lesung zusammen
-  sind eine (Kilian, 13.12.2026; so zählt auch WaniKani): Sprachwahl,
+  sind eine (Kilian, 13.12.2026; so zählt auch WaniKani): Startseite,
   Überblick, „übrig“ in der Sitzung, Vorschau, „Erledigt“, Heatmap. Nur
   Trefferquote und Fehlerzahlen zählen einzelne Antworten.
 - Sitzung: aktiver Pool von 10 Items, „Abschluss“ nimmt keine neuen mehr.
@@ -68,15 +70,13 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 
 ## Zwei Bereiche: Vokabeln und Gespräche (Kilian, 25.12.2026)
 
-Nach der Sprachwahl kommt bei Mandarin die Bereichswahl (`zeigeBereiche` in
-`js/app.js`): **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
+Die Startseite (`zeigeStart` in `js/app.js`) bietet zwei Bereiche: **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
 Gespräche** (Muster, Wörter, Dialog). Beide sind eigene WaniKani-Systeme mit
 eigenem Level, eigenen Lektionen, Wiederholungen, Statistik und
 Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
 „Alle Wiederholungen“ über der Auswahl, keine gemeinsamen Lektionen.
 - Die Daten liegen zusammen und unterscheiden sich nur im Typ
-  (`SPRACHEN[lang].bereiche`, `typenVon()` in `js/sprachen.js`). Kurdisch hat
-  keine Bereiche und geht direkt in den Überblick.
+  (`SPRACHEN[lang].bereiche`, `typenVon()` in `js/sprachen.js`).
 - `ctx.items` sind immer ALLE Karten der Sprache (für Verweise und
   Beispielsätze), `ctx.auswahl` nur die des Bereichs (für Wiederholungen).
 
@@ -84,7 +84,7 @@ Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
 
 An jeder Karte und jeder Dialog-Szene steht unten „💬 Frage oder Vorschlag“,
 getrennt von den Eselsbrücken (`js/fragen.js`, Tabelle `meldungen`, Schlüssel
-der Szenen `szene:<Level>:<id>`). „💬 Fragen“ in der Bereichswahl und im
+der Szenen `szene:<Level>:<id>`). „💬 Fragen“ auf der Startseite und im
 Überblick zeigt alle. **Sagt Kilian „guck die Fragen durch“:**
 `node --env-file=.env scripts/fragen.mjs` listet die offenen,
 `… <id> bleibt|geaendert "Antwort"` beantwortet sie; die Antwort steht dann in
@@ -228,14 +228,14 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | Datei | Zweck |
 |---|---|
 | `js/srs.js` | Stufen, Abstände, Strafe — rein, getestet |
-| `js/sprachen.js` | Sprachen, Item-Typen, Fragen, Voraussetzungen |
+| `js/sprachen.js` | Bereiche, Item-Typen, Fragen, Voraussetzungen |
 | `js/freischalten.js` | frei / fällig / Level / Verteilung / Vorschau — rein, getestet |
 | `js/sitzung.js` | Ablauf einer Sitzung (Pool, Fehler, Abschluss) — rein, getestet |
 | `js/pruefen.js`, `js/zhuyin.js` | Antworten prüfen, Pinyin ↔ Zhuyin — rein, getestet |
 | `js/daten.js` | Supabase: Inhalte, Lernstand, Level, Einstellungen, Warteschlange (offline) |
 | `js/karte.js` | eine Lernkarte (Tippen/Pedal) |
 | `js/lernen.js` | Lektionen und Wiederholungen |
-| `js/app.js` | Login, Sprachwahl, Bereichswahl, Überblick, Einstellungen, Bestenliste |
+| `js/app.js` | Login, Startseite, Überblick, Einstellungen, Bestenliste |
 | `js/gespraeche.js` | Gespräche: Dialoge durchlesen, Chat, Schema-Blatt |
 | `js/fragen.js` | Fragen und Vorschläge an Karten und Szenen, Liste |
 | `js/dialoge.js` | Gespräch aus Szenen bauen, Lernpfad, Daten prüfen — rein, getestet |
@@ -254,9 +254,8 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 ## Datenbank
 
 - `vocab_items` — Inhalte (nur eingeloggt lesbar). Item-Schlüssel ist stabil
-  und unabhängig von der ID: `character:好`, `word:我們`, `component:亻`,
-  `alfabe:c`, `kuwort:<id>` (kurdische Wörter über `id`, weil
-  ew/jin/mêr/roj doppelt vorkommen).
+  und unabhängig von der ID: `character:好`, `word:我們`, `component:亻`.
+  `lang` ist immer `chinese-tw`; `kurdish` und `french` sind Reste.
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.
 - `antworten` — eine Zeile je beantworteter Frage einer Wiederholung (id von

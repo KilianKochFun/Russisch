@@ -35,7 +35,7 @@ const istMuster = item => item.typ === 'muster' || item.typ === 'gwort';
 function vorderseite(item, lang, frage, kopfRechts) {
   const typTitel = typName(lang, item.typ);
   const klasse = zeichenKlasse(item);
-  const frageTitel = item.typ === 'alfabe' ? 'Aussprache' : istMuster(item) ? 'Auf Mandarin' : FRAGE_TITEL[frage];
+  const frageTitel = istMuster(item) ? 'Auf Mandarin' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
       <span class="typ">${e(typTitel)}</span>

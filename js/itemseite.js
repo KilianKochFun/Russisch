@@ -52,7 +52,6 @@ function reiterFuer(item) {
     case 'word':      return [['zeichen', 'Zeichen'], ['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['kontext', 'Kontext'], ['fortschritt', 'Fortschritt']];
     case 'muster':
     case 'gwort':     return [['bedeutung', 'Bedeutung'], ['lesung', 'Lesung'], ['fortschritt', 'Fortschritt']];
-    case 'alfabe':    return [['aussprache', 'Aussprache'], ['fortschritt', 'Fortschritt']];
     default:          return [['bedeutung', 'Bedeutung'], ['fortschritt', 'Fortschritt']];
   }
 }
@@ -134,8 +133,6 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Bedeutung', `<b>${e(d.de || d.name || '')}</b>`)}
           ${zeile('auch', e(weitere.join(' · ')))}
           ${zeile('Englisch', e([...new Set(englisch)].join(' · ')))}
-          ${zeile('Englisch', item.typ === 'kuwort' ? e(d.gloss || '') : '')}
-          ${zeile('Aussprache', item.typ === 'kuwort' ? e(d.aussprache || '') : '')}
           ${zeile('TOCFL', d.tocfl ? `Band ${e(d.tocfl)}` : '')}
           ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
           ${zeile('Gespräch', item.typ === 'muster' || item.typ === 'gwort' ? e(d.titel || '') : '')}
@@ -159,8 +156,6 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         const liste = beispielListe(item, alle);
         return liste.length ? liste.map(satzHtml).join('') : '<p class="leise">Noch kein Beispielsatz.</p>';
       }
-      case 'aussprache':
-        return `<dl>${zeile('klingt wie', e(d.de))}${zeile('Merke', e(d.merk || ''))}${zeile('Beispiel', (d.bsp || []).map(b => `${e(b[0])} [${e(b[1])}] ${e(b[2] || '')}`).join(' · '))}</dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke')}`;
       case 'fortschritt': {
         const s = ctx.stand.get(item.key);
         return `<dl>

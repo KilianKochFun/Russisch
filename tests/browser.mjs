@@ -98,22 +98,18 @@ try {
   await seite.fill('input[type=email]', MAIL);
   await seite.fill('input[type=password]', nutzer.passwort);
   await seite.click('form button');
-  await seite.waitForSelector('text=Sprachen');
-  await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
-  const startZeilen = await seite.locator('.sprache >> nth=0').locator('[data-z] > span').allTextContents();
-  pruefe(startZeilen.length === 3 && startZeilen[0] === 'Vokabeln Level 1 · Gespräche Level 1' && startZeilen[1] === '0 Wiederholungen' && /^\d+ Lektionen$/.test(startZeilen[2]),
-    `Sprachwahl zeigt Level, Wiederholungen, Lektionen je in einer Zeile (${startZeilen.join(' | ')})`);
-  await bild('1-sprachen');
+  await seite.waitForSelector('#bereiche', { timeout: 30000 });
 
-  console.log('Bereichswahl');
-  await seite.click('.sprache >> nth=0');
-  await seite.waitForSelector('#bereiche');
+  console.log('Startseite');
+  const startZeilen = await seite.locator('[data-bereich=vokabeln] [data-z] > span').allTextContents();
+  pruefe(startZeilen.length === 3 && startZeilen[0] === 'Level 1' && startZeilen[1] === '0 Wiederholungen' && /^\d+ Lektionen$/.test(startZeilen[2]),
+    `Startseite zeigt Level, Wiederholungen, Lektionen je in einer Zeile (${startZeilen.join(' | ')})`);
   pruefe(await seite.locator('#bereiche [data-bereich]').count() === 2 && !(await seite.isEnabled('[data-a=alle]')), 'Vokabeln und Gespräche zur Wahl, „Alle Wiederholungen“ leer');
-  await bild('1b-bereiche');
-  // von der Sprachwahl in einen Bereich
+  pruefe(!/kurd/i.test(await seite.textContent('body')) && await seite.title() === 'Mandarin lernen', 'nur Mandarin');
+  await bild('1-start');
+  // von der Startseite in einen Bereich
   const zuBereich = async id => {
-    await seite.click('.sprache >> nth=0');
-    await seite.waitForSelector('#bereiche');
+    await seite.waitForSelector('#bereiche', { timeout: 30000 });
     await seite.click(`#bereiche [data-bereich=${id}]`);
     await seite.waitForSelector('.widgets');
   };
@@ -201,9 +197,7 @@ try {
   await rest(`lernstand?user_id=eq.${nutzer.id}`, { method: 'PATCH', body: JSON.stringify({ available_at: new Date(Date.now() - 3600e3).toISOString() }) });
   await seite.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('stand:')).forEach(k => localStorage.removeItem(k)));
   await seite.reload();
-  await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
-  await seite.click('.sprache >> nth=0');
-  await seite.waitForSelector('#bereiche');
+  await seite.waitForSelector('#bereiche', { timeout: 30000 });
   pruefe(await seite.textContent('[data-a=alle] b') === '5' && (await seite.textContent('[data-bereich=gespraeche] [data-z]')).includes('0 Wiederholungen'), 'Bereichswahl: 5 insgesamt, Gespräche 0');
   await seite.click('[data-bereich=vokabeln]');
   await seite.waitForSelector('[data-a=wdh] b');
@@ -248,7 +242,7 @@ try {
   console.log('Bereich Gespräche');
   await seite.keyboard.press('a');                       // Zusammenfassung → Überblick (Pedal A, links)
   await seite.waitForSelector('.widgets');
-  await seite.click('.kopf [data-a=zurueck]');           // → Bereiche
+  await seite.click('.kopf [data-a=zurueck]');           // → Start
   await seite.click('[data-bereich=gespraeche]');
   await seite.waitForSelector('h1:has-text("Gespräche · Level 1")');
   await seite.waitForFunction(() => !document.querySelector('.widgets .laden'), null, { timeout: 15000 });
@@ -312,7 +306,6 @@ try {
   const zumLevel = async () => {
     await seite.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('stand:')).forEach(k => localStorage.removeItem(k)));
     await seite.reload();
-    await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
     await zuBereich('gespraeche');
   };
   // Wiederholungen der Level-Karten: oben wie auf der Startseite
@@ -374,15 +367,13 @@ try {
   pruefe(true, 'Szene einzeln üben');
   await seite.click('[data-a=zurueck]');
   await seite.waitForSelector('.widgets');
-  await seite.click('.kopf [data-a=zurueck]');           // → Bereiche
+  await seite.click('.kopf [data-a=zurueck]');           // → Start
   await seite.waitForSelector('#bereiche');
 
   console.log('Fragen: Antwort von außen, Liste, erledigt');
   await rest(`meldungen?id=eq.${frage[0].id}`, { method: 'PATCH', body: JSON.stringify({ status: 'bleibt', antwort: 'Ja, der Name stimmt.' }) });
   await seite.reload();
-  await seite.waitForFunction(() => document.querySelector('.sprache [data-z]')?.textContent.includes('Level'), null, { timeout: 30000 });
-  await seite.click('.sprache >> nth=0');
-  await seite.waitForSelector('#bereiche');
+  await seite.waitForSelector('#bereiche', { timeout: 30000 });
   pruefe((await seite.textContent('[data-a=fragen]')).includes('1 Antwort · 1 offen'), 'Knopf zählt 1 Antwort, 1 offen');
   await seite.click('[data-a=fragen]');
   await seite.waitForSelector('.fr-liste');
@@ -403,14 +394,8 @@ try {
   const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
   pruefe(lektNachher === nLekt - 5, `Gesprächskarten zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
 
-  console.log('Überblick Kurdisch, Einstellungen, Bestenliste');
-  await seite.click('[data-a=zurueck]');                 // → Bereiche
-  await seite.click('[data-a=zurueck]');                 // → Sprachen
-  await seite.click('.sprache >> nth=1');
-  await seite.waitForSelector('h1:has-text("Level")');
-  pruefe(Number(await seite.textContent('[data-a=lekt] b')) > 0, 'Kurdisch hat Lektionen');
-  await bild('8-kurdisch');
-  await seite.click('[data-a=zurueck]');
+  console.log('Einstellungen, Bestenliste');
+  await seite.click('[data-a=zurueck]');                 // → Start
   await seite.click('text=Einstellungen');
   await seite.waitForSelector('h1:has-text("Einstellungen")');
   await bild('9-einstellungen');
