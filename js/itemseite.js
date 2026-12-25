@@ -10,6 +10,7 @@ import { escapeHtml as e, ladeHtml, fehlerText } from './html.js';
 import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { audioText } from './info.js';
+import { lesungen } from './pruefen.js';
 import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
@@ -144,8 +145,8 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         ${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
       }
       case 'lesung':
-        return `<div class="is-lesung">${cjk(d.zhuyin || '')}${ton ? ' <button class="klein" data-a="hoeren">🔊 Anhören</button>' : ''}</div>
-          <dl>${zeile('andere Lesungen', (d.weitere_lesungen || []).map(w => cjk(w.zhuyin)).join(' · '))}</dl>
+        return `<div class="is-lesung">${cjk(lesungen(d).join(' · '))}${ton ? ' <button class="klein" data-a="hoeren">🔊 Anhören</button>' : ''}</div>
+          <dl>${zeile('seltene Lesungen', (d.weitere_lesungen || []).map(w => cjk(w.zhuyin)).join(' · '))}</dl>
           ${notizHtml('lesung', 'Eigene Eselsbrücke zur Lesung')}`;
       case 'woerter': {
         const w = alle.filter(i => i.typ === 'word' && i.d.zeichen.includes(d.zeichen));

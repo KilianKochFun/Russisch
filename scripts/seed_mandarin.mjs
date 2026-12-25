@@ -33,11 +33,15 @@
 //
 // Aufruf: node scripts/seed_mandarin.mjs [--dry-run] [--level N]
 //   --dry-run  nur rechnen und ausgeben, nichts hochladen
+//   --abgleich zeigt, welche Felder der Karten in der App anders wären;
+//              mit --schreiben werden genau diese Karten geändert (per id,
+//              Lernstand bleibt). Für kleine Korrekturen, statt neu hochladen.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
 import { FESTGELEGT } from './bedeutungen.mjs';
 
@@ -110,15 +114,24 @@ const DE_FIX = { '刀': 'Messer; Klinge', '己': 'selbst; sich selbst', '也': '
 
 // TOCFL-Wörter
 const woerter = [];
+// Gängige Lesungen: wie oft ein Zeichen in den TOCFL-Wörtern welche Lesung hat
+// (auch in Einträgen mit Klammerteil wie „便宜(…)“, die kein eigenes Wort werden)
+const tocflLesungen = new Map();
+function zaehleLesungen(w, zy) {
+  const z = [...w], s = zy.split(/[\s　]+/);
+  if (s.length !== z.length) return;
+  z.forEach((c, i) => { const m = tocflLesungen.get(c) || {}; m[s[i]] = (m[s[i]] || 0) + 1; tocflLesungen.set(c, m); });
+}
 for (let band = 1; band <= 4; band++) {
   for (const zeile of lies(`tocfl-${band}.csv`).split('\n').slice(1)) {
     const sp = zeile.match(/("[^"]*"|[^,]*)(,|$)/g)?.map(s => s.replace(/,$/, '').replace(/^"|"$/g, '').trim()) || [];
     if (!sp[2]) continue;
     const zys = (sp[5] || '').split('/'), pys = (sp[3] || '').split('/');
+    // TOCFL schreibt optionale Teile in Klammern („電視(機)“ → „ㄉㄧㄢˋ ㄕˋ (ㄐㄧ)“): weg damit.
+    const ohneKlammer = s => (s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
     sp[2].split('/').forEach((w, i) => {
+      zaehleLesungen(ohneKlammer(w), ohneKlammer(zys[i] || zys[0]));
       if (w && /^\p{Script=Han}+$/u.test(w) && !woerter.some(x => x.w === w)) {
-        // TOCFL schreibt optionale Teile in Klammern („電視(機)“ → „ㄉㄧㄢˋ ㄕˋ (ㄐㄧ)“): weg damit.
-        const ohneKlammer = s => (s || '').replace(/[（(][^）)]*[）)]/g, '').trim();
         woerter.push({ w, zy: ohneKlammer(zys[i] || zys[0]), py: ohneKlammer(pys[i] || pys[0]), band });
       }
     });
@@ -126,6 +139,7 @@ for (let band = 1; band <= 4; band++) {
 }
 const tocflEinzel = new Map(woerter.filter(x => [...x.w].length === 1).map(x => [x.w, x]));
 const inTocfl = new Set(woerter.flatMap(x => [...x.w]));
+const gaengigeLesungen = z => Object.entries(tocflLesungen.get(z) || {}).sort((a, b) => b[1] - a[1]).map(([zy]) => zy);
 
 // Gesprächssätze
 const gData = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/gespraeche.json'), 'utf8'));
@@ -274,14 +288,19 @@ function lesung(z) {
   const eintraege = (cedict.get(z) || []).filter(e => !e.eigenname);
   let haupt = null;
   if (tocflEinzel.has(z)) haupt = { zhuyin: tocflEinzel.get(z).zy, pinyin: eintraege.find(e => pinyinToZhuyin(e.py) === tocflEinzel.get(z).zy)?.py || '', quelle: 'TOCFL' };
-  for (const e of eintraege) { if (haupt) break; const zy = pinyinToZhuyin(e.py); if (cns.includes(zy)) haupt = { zhuyin: zy, pinyin: e.py, quelle: 'CC-CEDICT, in CNS' }; }
+  // Vorn steht die erste Lesung aus dem Wörterbuch, die in den TOCFL-Wörtern
+  // vorkommt (台 ㄊㄞˊ, nicht ㄊㄞ aus Ortsnamen); ohne TOCFL-Wort die erste.
+  const gaengig = gaengigeLesungen(z);
+  const belegt = eintraege.map(e => ({ zhuyin: pinyinToZhuyin(e.py), pinyin: e.py })).filter(l => cns.includes(l.zhuyin));
+  const ausWort = belegt.find(l => gaengig.includes(l.zhuyin));
+  if (!haupt && belegt.length) haupt = { ...(ausWort || belegt[0]), quelle: 'CC-CEDICT, in CNS' };
   if (!haupt) haupt = { zhuyin: cns[0] || '', pinyin: '', quelle: 'CNS' };
+  const auch = gaengig.filter(zy => zy !== haupt.zhuyin);
   const weitere = [];
-  for (const e of eintraege) {
-    const zy = pinyinToZhuyin(e.py);
-    if (zy !== haupt.zhuyin && cns.includes(zy) && !weitere.some(w => w.zhuyin === zy)) weitere.push({ zhuyin: zy, pinyin: e.py });
+  for (const l of belegt) {
+    if (l.zhuyin !== haupt.zhuyin && !auch.includes(l.zhuyin) && !weitere.some(w => w.zhuyin === l.zhuyin)) weitere.push(l);
   }
-  return { ...haupt, weitere };
+  return { ...haupt, auch, weitere };
 }
 
 function bedeutung(z, pinyin) {
@@ -415,7 +434,7 @@ for (const lv of level) {
     const les = lesung(x.c);
     const bed = bedeutung(x.c, les.pinyin);
     rows.push({ language: 'chinese-tw', item_type: 'character', level: lv.L, position, data: {
-      zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, weitere_lesungen: les.weitere,
+      zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, ...(les.auch.length ? { auch_lesungen: les.auch } : {}), weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
       beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c),
@@ -459,6 +478,32 @@ if (args.includes('--diag')) {
 }
 if (TROCKEN) process.exit(0);
 
+const KEY = process.env.SUPABASE_SECRET_KEY;
+if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (mit --env-file=.env starten)'); process.exit(1); }
+const headers = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+const typen = 'component,character,word,zhuyin';
+
+if (args.includes('--abgleich')) {
+  const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
+  const r0 = await fetch(`${SUPA}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, { headers: { ...headers, Range: '0-9999' } });
+  if (!r0.ok) throw new Error(`Lesen: ${r0.status} ${await r0.text()}`);
+  const live = new Map((await r0.json()).map(r => [name(r), r]));
+  let anders = 0;
+  for (const neu of rows) {
+    const da = live.get(name(neu));
+    if (!da) { console.log(`${name(neu)}: fehlt in der App`); continue; }
+    const felder = [...new Set([...Object.keys(neu.data), ...Object.keys(da.data)])].filter(k => !isDeepStrictEqual(neu.data[k], da.data[k]));
+    if (!felder.length) continue;
+    anders++;
+    console.log(`L${neu.level} ${name(neu)}\n${felder.map(k => `    ${k}: ${JSON.stringify(da.data[k])} → ${JSON.stringify(neu.data[k])}`).join('\n')}`);
+    if (!args.includes('--schreiben')) continue;
+    const r = await fetch(`${SUPA}/rest/v1/vocab_items?id=eq.${da.id}`, { method: 'PATCH', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify({ data: neu.data }) });
+    if (!r.ok || (await r.json()).length !== 1) throw new Error(`${name(neu)}: nicht gespeichert (${r.status})`);
+  }
+  console.log(`${anders} Karten ${args.includes('--schreiben') ? 'geändert' : 'anders (nur Vorschau)'}`);
+  process.exit(0);
+}
+
 // ── Bilder: transparent, 96 px, nach bilder/bausteine/ ───────────────────────
 const ziel = path.join(WURZEL, 'bilder', 'bausteine');
 fs.mkdirSync(ziel, { recursive: true });
@@ -469,10 +514,6 @@ for (const id of bilderNoetig) {
 }
 
 // ── Hochladen ────────────────────────────────────────────────────────────────
-const KEY = process.env.SUPABASE_SECRET_KEY;
-if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (vorher .env laden)'); process.exit(1); }
-const headers = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
-const typen = 'component,character,word,zhuyin';
 const alt = await (await fetch(`${SUPA}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, { headers: { ...headers, Range: '0-9999' } })).json();
 const sicherung = path.join(CP, `sicherung-vocab-chinese-tw-${new Date().toISOString().slice(0, 10)}.json`);
 // Pro Tag nur die ERSTE Sicherung schreiben — ein zweiter Lauf soll den

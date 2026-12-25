@@ -40,7 +40,7 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
   Pinyin mit Tonzahl (`ni3`). **Pinyin wird nur angenommen, nie angezeigt**:
   im Feld wird jede Silbe zu Zhuyin, sobald ihre Tonzahl kommt
   (`tippeZhuyin` in `js/zhuyin.js`); Lösung, Info und Dialoge zeigen nur Zhuyin.
-  Beinahe-Treffer (Ton fehlt, andere Lesung, Bedeutung statt Lesung) wackeln
+  Beinahe-Treffer (Ton fehlt, seltene Lesung, Bedeutung statt Lesung) wackeln
   und zählen nicht als Fehler.
 - Zhuyin selbst ist KEIN Lernstoff (Kilian kann es lesen); die
   `zhuyin`-Zeilen in `vocab_items` werden ignoriert.
@@ -123,8 +123,15 @@ bis Level N; lädt mit `.env` hoch und sichert vorher die alten Zeilen nach
 Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Bedeutungen ändern wir einzeln und nur, wenn Kilian es sagt** (25.12.2026:
   keine Regel, keine Sammel-Korrektur). Eintragen in `scripts/bedeutungen.mjs`,
-  dann `node --env-file=.env scripts/bedeutungen.mjs --schreiben`; der Lernstand
-  bleibt, weil nur die Karte selbst geändert wird.
+  dann `node --env-file=.env scripts/seed_mandarin.mjs --level 5 --abgleich`
+  (zeigt alt → neu) und mit `--schreiben` live. Der Lernstand bleibt, weil nur
+  die betroffenen Karten geändert werden.
+- **Lesungen wie WaniKani** (Kilian, 25.12.2026): Alle gängigen Lesungen stehen
+  auf der Karte und jede zählt als richtig. Gängig = kommt in den TOCFL-Wörtern
+  vor (`zhuyin` vorn, weitere in `auch_lesungen`, z. B. 便 ㄅㄧㄢˋ · ㄆㄧㄢˊ).
+  Alles andere aus dem Wörterbuch ist „seltene Lesung“ (`weitere_lesungen`):
+  nur im Info-Teil, beim Tippen ein Hinweis statt falsch. Gesprochen wird die
+  vordere.
 - Bausteine: Taiwan-Norm aus CNS11643 全字庫 (data.gov.tw/dataset/5961,
   Open Government Data License v1, Quellenangabe Pflicht →
   `bilder/bausteine/LIESMICH.md`). Varianten derselben Form = ein Baustein;
@@ -146,7 +153,7 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   ggf. von Hand mit Kilian.
 - Ton: alles Google zh-TW (`scripts/audio_zh.js`, Bucket `audio`). Einzelzeichen
   und Ein-Zeichen-Wörter über ihr **Bopomofo** (Google spricht damit genau die
-  gelernte Lesung, auch bei Mehrdeutigen wie 麼 ㄇㄚˊ — per Tonhöhenmessung
+  gelernte Lesung, auch bei Mehrdeutigen — per Tonhöhenmessung
   geprüft), mehrsilbige Wörter und Sätze als Zeichen. `audioText()` in
   js/info.js und `texte()` in audio_zh.js müssen dazu passen. Fehlt eine
   Aufnahme: Gerätestimme, sonst Hinweis. (CNS-Silbenaufnahmen wurden verworfen:
@@ -238,7 +245,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `scripts/fragen.mjs` | Fragen lesen und beantworten |
-| `scripts/bedeutungen.mjs` | Mit Kilian festgelegte Bedeutungen, einzeln live eintragen |
+| `scripts/bedeutungen.mjs` | Mit Kilian festgelegte Bedeutungen (Daten für seed_mandarin) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
 | `supabase/migrations/` | Schema; neu: `20261210120000_lernstand.sql` |
 | `scripts/seed_mandarin.mjs` | Mandarin-Inhalte neu (siehe oben); ersetzt seed_hanzi/seed_words/seed_zhuyin |

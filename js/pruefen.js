@@ -97,6 +97,10 @@ function vergleicheSilben(ein, soll) {
   return fehlt ? 'tonFehlt' : 'gleich';
 }
 
+// Alle gängigen Lesungen eines Zeichens (die in den TOCFL-Wörtern vorkommen):
+// Wie bei WaniKani stehen sie alle auf der Karte, und jede zählt als richtig.
+export const lesungen = d => [d.zhuyin, ...(d.auch_lesungen || [])].filter(Boolean);
+
 function pruefeMandarinLesung(item, eingabe) {
   const d = item.d;
   const ein = silben(eingabe);
@@ -107,9 +111,12 @@ function pruefeMandarinLesung(item, eingabe) {
   const v = vergleicheSilben(ein, silbenAusZhuyin(d.zhuyin));
   if (v === 'gleich') return { ergebnis: 'richtig' };
   if (v === 'tonFehlt') return { ergebnis: 'warnung', hinweis: 'Der Ton fehlt.' };
+  const auch = (d.auch_lesungen || []).map(zy => vergleicheSilben(ein, silbenAusZhuyin(zy)));
+  if (auch.includes('gleich')) return { ergebnis: 'richtig' };
+  if (auch.includes('tonFehlt')) return { ergebnis: 'warnung', hinweis: 'Der Ton fehlt.' };
   for (const w of d.weitere_lesungen || []) {
     if (vergleicheSilben(ein, silbenAusZhuyin(w.zhuyin)) === 'gleich') {
-      return { ergebnis: 'warnung', hinweis: 'Das ist eine andere Lesung. Gesucht ist die, die du gelernt hast.' };
+      return { ergebnis: 'warnung', hinweis: 'Das ist eine seltene Lesung. Gesucht ist eine gängige.' };
     }
   }
   // „du“ ist auch eine Pinyin-Silbe — passt die Eingabe aber zur Bedeutung,
@@ -153,7 +160,7 @@ function pruefeKurzlesung(text, eingabe) {
 export function erwartet(item, frage) {
   const d = item.d;
   if (frage === 'bedeutung') return d.de || d.name || d.meaning || '';
-  if (item.typ === 'character' || item.typ === 'word') return d.zhuyin;
+  if (item.typ === 'character' || item.typ === 'word') return lesungen(d).join(' · ');
   return d.de;
 }
 

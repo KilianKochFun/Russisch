@@ -223,6 +223,21 @@ test('Lesung: Pinyin, Tonzeichen, Zhuyin; fehlender Ton warnt, falscher Ton ist 
   assert.equal(pruefe(wo, 'lesung', tippeZhuyin('wo3') + 'men').ergebnis, 'richtig');
 });
 
+test('Gängige Lesungen zählen alle, seltene geben nur einen Hinweis', () => {
+  const bian = { typ: 'character', d: { zeichen: '便', zhuyin: 'ㄅㄧㄢˋ', de: 'bequem', auch_lesungen: ['ㄆㄧㄢˊ'], weitere_lesungen: [] } };
+  const zi = { typ: 'character', d: { zeichen: '子', zhuyin: 'ㄗˇ', de: 'Sohn', auch_lesungen: ['˙ㄗ'], weitere_lesungen: [] } };
+  const can = { typ: 'character', d: { zeichen: '參', zhuyin: 'ㄘㄢ', de: 'teilnehmen', weitere_lesungen: [{ pinyin: 'san1', zhuyin: 'ㄙㄢ' }] } };
+  assert.equal(pruefe(bian, 'lesung', 'bian4').ergebnis, 'richtig');
+  assert.equal(pruefe(bian, 'lesung', 'ㄆㄧㄢˊ').ergebnis, 'richtig');
+  assert.equal(pruefe(bian, 'lesung', 'pian').ergebnis, 'warnung');      // Ton fehlt
+  assert.equal(pruefe(bian, 'lesung', 'pian4').ergebnis, 'falsch');
+  assert.equal(pruefe(zi, 'lesung', 'zi5').ergebnis, 'richtig');
+  assert.equal(pruefe(zi, 'lesung', 'zi').ergebnis, 'warnung');          // nicht heimlich als Neutralton
+  assert.equal(pruefe(can, 'lesung', 'can1').ergebnis, 'richtig');
+  assert.equal(pruefe(can, 'lesung', 'san1').ergebnis, 'warnung');
+  assert.equal(erwartet(bian, 'lesung'), 'ㄅㄧㄢˋ · ㄆㄧㄢˊ');
+});
+
 test('Angezeigt wird nur Zhuyin, nie Pinyin', () => {
   assert.equal(erwartet(ni, 'lesung'), 'ㄋㄧˇ');
   const html = infoHtml({ ...le, key: 'character:了', voraus: [] }, []);
