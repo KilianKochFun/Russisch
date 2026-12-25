@@ -39,6 +39,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { createRequire } from 'node:module';
+import { FESTGELEGT } from './bedeutungen.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadCedict, pinyinToZhuyin, deutschVon } = require('./zh_lib.js');
@@ -430,6 +431,9 @@ for (const lv of level) {
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
 }
+
+// Mit Kilian festgelegte Bedeutungen gehen vor.
+for (const r of rows) Object.assign(r.data, FESTGELEGT[`${r.item_type}:${r.data.zeichen}`]);
 
 // ── Ausgabe ──────────────────────────────────────────────────────────────────
 

@@ -121,6 +121,10 @@ Gebaut von `scripts/seed_mandarin.mjs` (`--dry-run` nur rechnen, `--level N`
 bis Level N; lädt mit `.env` hoch und sichert vorher die alten Zeilen nach
 `content-private/sicherung-vocab-chinese-tw-<Datum>.json`). **Nur belegte
 Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
+- **Bedeutungen ändern wir einzeln und nur, wenn Kilian es sagt** (25.12.2026:
+  keine Regel, keine Sammel-Korrektur). Eintragen in `scripts/bedeutungen.mjs`,
+  dann `node --env-file=.env scripts/bedeutungen.mjs --schreiben`; der Lernstand
+  bleibt, weil nur die Karte selbst geändert wird.
 - Bausteine: Taiwan-Norm aus CNS11643 全字庫 (data.gov.tw/dataset/5961,
   Open Government Data License v1, Quellenangabe Pflicht →
   `bilder/bausteine/LIESMICH.md`). Varianten derselben Form = ein Baustein;
@@ -234,6 +238,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `scripts/fragen.mjs` | Fragen lesen und beantworten |
+| `scripts/bedeutungen.mjs` | Mit Kilian festgelegte Bedeutungen, einzeln live eintragen |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
 | `supabase/migrations/` | Schema; neu: `20261210120000_lernstand.sql` |
 | `scripts/seed_mandarin.mjs` | Mandarin-Inhalte neu (siehe oben); ersetzt seed_hanzi/seed_words/seed_zhuyin |
