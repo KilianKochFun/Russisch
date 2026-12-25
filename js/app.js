@@ -97,7 +97,8 @@ function zeigeLogin(fehler = '', mail = '') {
   app.innerHTML = `
     <div style="text-align:center;margin:40px 0 24px">
       <img src="icon.svg" alt="" width="72" height="72">
-      <h1 style="margin:10px 0 4px">Mandarin lernen</h1>
+      <h1 style="margin:10px 0 4px">Mandarin (Taiwan)</h1>
+      <p class="leise" style="margin:0">mit traditionellen Zeichen</p>
     </div>
     <form id="f" class="kachel" style="display:grid;gap:12px;max-width:420px;margin:0 auto">
       <input type="email" name="mail" placeholder="E-Mail" autocomplete="username" required value="${e(mail)}">

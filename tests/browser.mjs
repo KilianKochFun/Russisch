@@ -105,7 +105,7 @@ try {
   pruefe(startZeilen.length === 3 && startZeilen[0] === 'Level 1' && startZeilen[1] === '0 Wiederholungen' && /^\d+ Lektionen$/.test(startZeilen[2]),
     `Startseite zeigt Level, Wiederholungen, Lektionen je in einer Zeile (${startZeilen.join(' | ')})`);
   pruefe(await seite.locator('#bereiche [data-bereich]').count() === 2 && !(await seite.isEnabled('[data-a=alle]')), 'Vokabeln und Gespräche zur Wahl, „Alle Wiederholungen“ leer');
-  pruefe(!/kurd/i.test(await seite.textContent('body')) && await seite.title() === 'Mandarin lernen', 'nur Mandarin');
+  pruefe(!/kurd/i.test(await seite.textContent('body')) && await seite.title() === 'Mandarin (Taiwan)', 'nur Mandarin');
   await bild('1-start');
   // von der Startseite in einen Bereich
   const zuBereich = async id => {

@@ -1,4 +1,4 @@
-# Mandarin lernen — Mandarin (Taiwan) nach WaniKani
+# Mandarin (Taiwan) — traditionelle Zeichen, nach WaniKani
 
 Statische Web-App (Vanilla JS, ES-Module, kein Build), läuft von GitHub Pages.
 Login und Daten über Supabase. **Nur Mandarin** (Kilian, 25.12.2026): Kurdisch

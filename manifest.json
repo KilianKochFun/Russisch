@@ -1,7 +1,7 @@
 {
-  "name": "Mandarin lernen",
+  "name": "Mandarin (Taiwan)",
   "short_name": "Mandarin",
-  "description": "Mandarin (Taiwan) nach dem WaniKani-System",
+  "description": "Mandarin (Taiwan) mit traditionellen Zeichen, nach dem WaniKani-System",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
