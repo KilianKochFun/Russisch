@@ -2,7 +2,9 @@
 //
 // Jedes Widget ist eine Karte im Raster. Welche erscheinen und in welcher
 // Reihenfolge, steht in den Einstellungen (`widgets`, auf allen Geräten
-// gleich). „Lernen“ (Lektionen, Wiederholungen, Gespräche) steht immer oben.
+// gleich). „Lernen“ (Lektionen, Wiederholungen) steht immer oben. Vokabeln und
+// Gespräche benutzen dieselben Widgets, nur mit ihren eigenen Karten; das
+// Level-Widget der Gespräche hat zusätzlich den Dialog.
 //
 // widgetHtml(id, d) liefert das HTML; Klicks laufen über data-key (Item-Details)
 // und data-w-a (Aktionen) und werden in app.js verdrahtet.
@@ -15,6 +17,7 @@ import {
   GRUPPEN, wochenVorschau, verteilungJeTyp, kuerzlich, stufenAnteil, quote, erledigt,
   heatmap, lektionenProTag, kuerzlicheFehler, wackelkandidaten, tagSchluessel,
 } from './statistik.js';
+import { gespraechSperre, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
 export const WIDGETS = [
   { id: 'level',      titel: 'Level-Fortschritt', breit: true },
@@ -49,7 +52,7 @@ const prozent = x => (x == null ? '–' : `${Math.round(100 * x)} %`);
 // wenn es später zurückfällt; es zählt weiter fürs Level-Up (Kilian, 13.12.2026).
 export function kachel(i, d, unten = '') {
   const st = d.stand.get(i.key);
-  const frei = istFrei(i, d.stand, d.level);
+  const frei = i.eigeneLektionen ? !gespraechSperre(d.pfad || [], i) : istFrei(i, d.stand, d.level);
   const klasse = st?.burned_at ? 'gebrannt' : st?.passed_at != null ? 'bestanden'
     : st?.started_at ? 'stufe' : frei ? 'frei' : 'gesperrt';
   const titel = st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt';
@@ -97,12 +100,14 @@ export function ordneRaster(box) {
   teile.forEach((el, i) => { el.style.gridColumn = `span ${s[i]}`; });
 }
 
-// d: { lang, s, items, stand, level, jetzt, stat (null = lädt, 'fehler', { tage, items }), ansichtLevel }
+// d: { lang, s, typen, items (nur die des Bereichs), stand, level, jetzt,
+//      stat (null = lädt, 'fehler', { tage, items }), ansichtLevel,
+//      dazu bei Gesprächen pfad (lernpfad) und szenen }
 export function widgetHtml(id, d) {
   if (BRAUCHT_STATISTIK.has(id) && !d.stat) return rahmen(id, ladeHtml('lädt …', true));
   if (BRAUCHT_STATISTIK.has(id) && d.stat === 'fehler') return rahmen(id, `<p class="fehler-klein">⚠ Statistik gerade nicht erreichbar (offline oder Server pausiert).</p>`);
   switch (id) {
-    case 'level': return levelWidget(d);
+    case 'level': return d.pfad ? gespraechLevelWidget(d) : levelWidget(d);
     case 'vorschau24': return rahmen(id, vorschau24(d));
     case 'woche': return rahmen(id, woche(d));
     case 'quote': return rahmen(id, quoteWidget(d));
@@ -125,19 +130,21 @@ export function widgetHtml(id, d) {
 
 // ── Level ────────────────────────────────────────────────────────────────────
 
+// ‹ Level 2 › oben rechts; auch gesperrte Level lassen sich ansehen.
+const blaettern = (L, max, zeichen) => `<div class="blaettern">
+      <button class="klein" data-w-a="level-" ${L <= 1 ? 'disabled' : ''} aria-label="Level zurück">‹</button>
+      <span>Level ${L}${zeichen}</span>
+      <button class="klein" data-w-a="level+" ${L >= max ? 'disabled' : ''} aria-label="Level vor">›</button></div>`;
+
+const kasten = (typ, name, n, von) => `<div class="kasten typ-rand-${typ}"><span>${e(name)}</span><b>${n} / ${von}</b>
+      <div class="balken"><div class="typ-bg-${typ}" style="width:${von ? 100 * Math.min(n, von) / von : 0}%"></div></div></div>`;
+
 function levelWidget(d) {
   const L = d.ansichtLevel, max = hoechstesLevel(d.items);
-  const typen = Object.entries(d.s.typen).filter(([, t]) => !t.ohneLevel);
-  const blaettern = `<div class="blaettern">
-      <button class="klein" data-w-a="level-" ${L <= 1 ? 'disabled' : ''} aria-label="Level zurück">‹</button>
-      <span>Level ${L}${L === d.level ? '' : L < d.level ? ' ✓' : ' 🔒'}</span>
-      <button class="klein" data-w-a="level+" ${L >= max ? 'disabled' : ''} aria-label="Level vor">›</button></div>`;
-  const kaesten = typen.map(([typ, t]) => {
+  const typen = d.typen.filter(t => !d.s.typen[t].ohneLevel);
+  const kaesten = typen.map(typ => {
     const l = d.items.filter(i => i.typ === typ && i.level === L);
-    if (!l.length) return '';
-    const guru = l.filter(i => d.stand.get(i.key)?.passed_at != null).length;
-    return `<div class="kasten typ-rand-${typ}"><span>${e(typName(d.lang, typ, true))}</span><b>${guru} / ${l.length}</b>
-      <div class="balken"><div class="typ-bg-${typ}" style="width:${100 * guru / l.length}%"></div></div></div>`;
+    return l.length ? kasten(typ, typName(d.lang, typ, true), l.filter(i => d.stand.get(i.key)?.passed_at != null).length, l.length) : '';
   }).join('');
   const f = levelFortschritt(d.items, d.stand, d.s.levelTyp, L);
   const levelTitel = d.s.typen[d.s.levelTyp].mehrzahl;
@@ -145,11 +152,49 @@ function levelWidget(d) {
     : L > d.level ? `Wird frei, sobald du Level ${L} erreichst.`
     : f.noetig - f.bestanden > 0 ? `Noch <b>${f.noetig - f.bestanden}</b> ${e(levelTitel)} auf Guru bis Level ${L + 1}.`
     : 'Level-Up steht an.';
-  const gruppen = typen.map(([typ, t]) => {
+  const gruppen = typen.map(typ => {
     const l = d.items.filter(i => i.typ === typ && i.level === L);
     return l.length ? `<h4>${e(typName(d.lang, typ, true))}</h4>${kacheln(l, d)}` : '';
   }).join('');
-  return rahmen('level', `<div class="kaesten">${kaesten}</div><p class="klein-text">${status}</p>${gruppen}`, blaettern);
+  return rahmen('level', `<div class="kaesten">${kaesten}</div><p class="klein-text">${status}</p>${gruppen}`,
+    blaettern(L, max, L === d.level ? '' : L < d.level ? ' ✓' : ' 🔒'));
+}
+
+// Dasselbe für Gespräche: Level = Situation, dazu der Dialog. Durchlesen und
+// „Muster & Kontext“ gehen immer, üben erst, wenn der Dialog frei ist.
+function gespraechLevelWidget(d) {
+  const p = d.pfad.find(x => x.nr === d.ansichtLevel);
+  const b = d.szenen.find(x => x.nr === p.nr);
+  const naechstes = d.pfad.find(x => x.nr > p.nr);
+  const noch = (n, eins, viele) => `Noch <b>${n}</b> ${n === 1 ? eins : viele}`;
+  const status = !p.frei ? `Wird frei, sobald du Level ${p.nr - 1} geschafft hast. Ansehen kannst du alles schon.`
+    : p.geschafft ? 'Geschafft. Üben kannst du jederzeit weiter.'
+    : !p.woerterFrei ? `${noch(p.muster.noetig - p.muster.guru, 'Muster', 'Muster')} auf Guru, dann kommen die Wörter.`
+    : !p.dialogFrei ? `${noch(p.woerter.noetig - p.woerter.guru, 'Wort', 'Wörter')} auf Guru, dann kommt der Dialog.`
+    : `${noch(ERFOLGE_NOETIG - p.erfolge, 'Gespräch', 'Gespräche')} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`;
+  const gruppe = typ => `<h4>${e(typName(d.lang, typ, true).replace('Gesprächswörter', 'Wörter'))}</h4>
+    ${kacheln(d.items.filter(i => i.typ === typ && i.d.bereich === p.nr).sort((x, y) => x.position - y.position), d)}`;
+  const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
+  return rahmen('level', `
+    <p class="level-situation"><b>${e(b.titel)}</b> <span class="leise">· ${e(b.situation)}</span></p>
+    <div class="kaesten">
+      ${kasten('muster', '句型 Muster', p.muster.guru, p.muster.gesamt)}
+      ${kasten('gwort', '生詞 Wörter', p.woerter.guru, p.woerter.gesamt)}
+      ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG)}
+    </div>
+    <p class="klein-text">${status}</p>
+    ${gruppe('muster')}
+    ${gruppe('gwort')}
+    <h4>對話 Dialog</h4>
+    <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
+    <div class="zeile dialog-knoepfe">
+      ${p.dialogFrei ? '<button class="haupt" data-w-a="chat">▶ Gespräch üben</button>' : ''}
+      <button data-w-a="lesen">📖 Dialoge durchlesen</button>
+      ${b.schema ? '<button data-w-a="schema">📋 Muster &amp; Kontext</button>' : ''}
+    </div>
+    ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
+      ${b.szenen.map(s => `<button class="klein" data-w-a="szene" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}`,
+    blaettern(p.nr, d.pfad.at(-1).nr, p.geschafft ? ' ✓' : p.frei ? '' : ' 🔒'));
 }
 
 // ── Vorschau ─────────────────────────────────────────────────────────────────
@@ -195,7 +240,7 @@ function erledigtWidget(d) {
     <div><b>${r.woche}</b><span>7 Tage</span><small class="leise">davor ${r.vorwoche}</small></div>
     <div><b>${r.monat}</b><span>dieser Monat</span><small class="leise">Vormonat ${r.vormonat}</small></div>
     <div><b>${r.gesamt}</b><span>gesamt</span></div></div>
-    <div class="leise klein-text" style="margin-top:8px">Eine Wiederholung = Bedeutung und Lesung eines Items.</div>`;
+    <div class="leise klein-text" style="margin-top:8px">Eine Wiederholung = ${d.pfad ? 'eine Karte' : 'Bedeutung und Lesung eines Items'}.</div>`;
 }
 
 function heatmapWidget(d) {
@@ -243,7 +288,7 @@ function wackelWidget(d) {
 
 function verteilungWidget(d) {
   // Wie bei WaniKani: Zeilen = Stufen, je Typ eine farbige Zahl, rechts die Summe.
-  const typen = Object.keys(d.s.typen);
+  const typen = d.typen;
   const v = verteilungJeTyp(d.items, d.stand, typen);
   const legende = typen.map(t => `<span><i class="punkt typ-bg-${t}"></i>${e(typName(d.lang, t, true))}</span>`).join('');
   const zeilen = GRUPPEN.map(g => `<div class="vt-zeile">

@@ -1,37 +1,39 @@
-// Gespräche als eigener Lernpfad (Kilian, 13.12.2026).
+// Gespräche als eigener Bereich (Kilian, 13. und 25.12.2026).
 //
-// Ein Level ist ein Bereich (Grundlagen, Convenience Store, Essen bestellen,
+// Ein Level ist eine Situation (Grundlagen, Convenience Store, Essen bestellen,
 // Sich vorstellen …; Daten: data/mandarin/dialoge.json). Darin:
 //   1. Muster  — typische Sätze mit Lücke, Karten mit SRS (vorn Deutsch)
-//   2. Wörter  — die Wörter des Bereichs, Karten mit SRS (vorn Deutsch)
+//   2. Wörter  — die Wörter der Situation, Karten mit SRS (vorn Deutsch)
 //   3. Dialog  — Gespräche als Chat, ohne SRS
 // Jede Stufe wird frei, wenn ⌈90 %⌉ der vorigen einmal Guru waren. Das Level
 // ist geschafft nach 3 ganzen Gesprächen mit mindestens 80 % der eigenen
 // Zeilen gewusst; dann wird das nächste Level frei (Logik: js/dialoge.js).
 //
+// Der Überblick mit Lektionen, Wiederholungen und Level-Fortschritt ist
+// derselbe wie bei den Vokabeln (app.js, widgets.js). Hier stehen die drei
+// Bildschirme, die es nur bei Gesprächen gibt:
+//   zeigeLesen  — alle Dialoge eines Levels zum Durchlesen, auch gesperrte
+//   zeigeChat   — das Gespräch üben (erst, wenn der Dialog frei ist)
+//   zeigeSchema — „Muster & Kontext“, das Schema-Blatt zum Nachlesen
+//
 // Chat: links spricht die andere Person (Ton zuerst oder Text zuerst, dann
 // Deutsch), rechts steht oben auf Deutsch, was du sagen willst — überlegen,
 // B deckt das Mandarin auf, dann selbst bewerten: A gewusst, C nicht gewusst.
 // Bei der anderen Person: A alles zeigen, B weiter, C nochmal hören.
-// „Muster & Kontext“ ist das Schema-Blatt eines Bereichs zum Nachlesen.
 
 import { escapeHtml as e } from './html.js';
 import { SPRACHEN } from './sprachen.js';
 import { spiele, stopp, vorladen } from './audio.js';
-import { starteLektionen, starteWiederholung } from './lernen.js';
-import { faellig } from './freischalten.js';
 import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
-import { anzeigeHtml } from './sprachen.js';
-import { STUFEN } from './srs.js';
-import { stufenAnteil } from './statistik.js';
-import { erzeugeGespraech, szenenUebung, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
+import { fragenBlock, verdrahteFragen, szeneKey } from './fragen.js';
+import { erzeugeGespraech, szenenUebung, leseSzenen, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
-// Szenen der Bereiche (nur Mandarin), einmal geladen.
+// Szenen der Level (nur Mandarin), einmal geladen.
 let szenenDaten = null;
-async function ladeSzenen(lang) {
-  if (lang !== 'chinese-tw') return [];
+export async function ladeSzenen(lang) {
+  if (!SPRACHEN[lang].bereiche?.gespraeche) return [];
   if (szenenDaten) return szenenDaten;
   try {
     const r = await fetch('data/mandarin/dialoge.json');
@@ -49,120 +51,60 @@ addEventListener('keydown', ev => {
   chatTasten.f(ev);
 });
 
-export function hatGespraeche(items) { return items.some(i => i.typ === 'muster' || i.typ === 'gwort'); }
+export const erfolgeVon = () => einstellung().gespraechErfolge || {};
+const pfadVon = ctx => lernpfad(ctx.szenen, ctx.items, ctx.stand, erfolgeVon());
+const zhuyinKnopf = () => (einstellung().dialogZhuyin ? 'ㄅㄆㄇ an' : 'ㄅㄆㄇ aus');
 
-const erfolgeVon = () => einstellung().gespraechErfolge || {};
-const prozentBalken = (n, von, typ) => `<div class="balken duenn"><div class="typ-bg-${typ}" style="width:${von ? 100 * Math.min(n, von) / von : 100}%"></div></div>`;
+// ── Dialoge durchlesen ───────────────────────────────────────────────────────
 
-// ── Übersicht: ein Kärtchen je Level, antippen öffnet das Level ──────────────
-
-// ctx: wie in lernen.js, dazu zurueck() zum Überblick
-export async function zeigeGespraeche(ziel, ctx) {
+// Alle Szenen mit allen Varianten, ganz aufgedeckt. Zählt nicht fürs Level und
+// geht deshalb auch, solange das Level noch gesperrt ist (Kilian, 25.12.2026).
+// `szeneId`: dorthin springen (aus der Fragenliste).
+export function zeigeLesen(ziel, ctx, bereich, szeneId = null) {
   aufraeumen();
-  const szenen = await ladeSzenen(ctx.lang);
-  const pfad = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon());
-  const aktuell = pfad.find(p => p.aktuell);
-  const mini = (name, n, von, typ, zu) => `<div class="level-mini-teil${zu ? ' zu' : ''}"><span>${name}</span><b>${zu ? '🔒' : `${n} / ${von}`}</b>${prozentBalken(zu ? 0 : n, von, typ)}</div>`;
-  ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Überblick</button><span class="leise">${e(SPRACHEN[ctx.lang].name)}</span></div>
-    <h1>Gespräche${aktuell ? ` · Level ${aktuell.nr}` : ''}</h1>
-    <p class="leise">Je Level erst die Muster, dann die Wörter, dann der Dialog. Antippen öffnet das Level.</p>
-    <div class="level-liste">
-      ${pfad.map(p => p.frei ? `
-        <button class="kachel level-karte" data-level="${p.nr}">
-          <div class="zeile zwischen"><b>Level ${p.nr} · ${e(p.titel)}</b><span class="leise klein-text">${p.geschafft ? '✓ geschafft' : 'aktuell'}</span></div>
-          <div class="level-mini">
-            ${mini('Muster', p.muster.guru, p.muster.gesamt, 'muster', false)}
-            ${mini('Wörter', p.woerter.guru, p.woerter.gesamt, 'gwort', !p.woerterFrei)}
-            ${mini('Dialog', p.erfolge, ERFOLGE_NOETIG, 'dialog', !p.dialogFrei)}
-          </div>
-        </button>` : `
-        <div class="kachel gesperrt-level"><b>🔒 Level ${p.nr} · ${e(p.titel)}</b>
-          <div class="leise klein-text">wird frei, wenn Level ${p.nr - 1} geschafft ist</div></div>`).join('')}
-    </div>`;
-  ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
-  ziel.querySelectorAll('[data-level]').forEach(k => k.onclick = () => zeigeLevel(ziel, ctx, Number(k.dataset.level)));
-}
-
-// ── Ein Level: Kästen mit Balken und Kacheln wie das Level-Widget ────────────
-
-async function zeigeLevel(ziel, ctx, nr) {
-  aufraeumen();
-  const szenen = await ladeSzenen(ctx.lang);
-  const b = szenen.find(x => x.nr === nr);
-  const p = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
-  const naechstes = szenen.filter(x => x.nr > nr).sort((x, y) => x.nr - y.nr)[0];
-  const liste = typ => ctx.items.filter(i => i.typ === typ && i.d.bereich === nr).sort((x, y) => x.position - y.position);
-  // Kachel wie im Überblick: Balken bis Guru; wer einmal Guru war, ist fertig.
-  const kachel = (i, frei) => {
-    const st = ctx.stand.get(i.key);
-    const klasse = !frei ? 'gesperrt' : st?.burned_at ? 'gebrannt' : st?.passed_at != null ? 'bestanden' : st?.started_at ? 'stufe' : 'frei';
-    const titel = st?.started_at ? STUFEN[st.srs].name : frei ? 'Lektion offen' : 'gesperrt';
-    return `<button class="mini typ-${i.typ} ${klasse}" data-key="${e(i.key)}" title="${e(titel)} · ${e(i.d.de)}"${klasse === 'stufe' ? ` style="--s:${stufenAnteil(st)}"` : ''}>${anzeigeHtml(i)}</button>`;
+  stopp();
+  const sprache = SPRACHEN[ctx.lang].audio;
+  const szenen = leseSzenen(bereich);
+  const blase = z => {
+    if (z.wer === 'info') return `<div class="chat-zeile"><div class="chat-info">${e(z.de)}</div></div>`;
+    const wer = z.wer === 'du' ? 'Du' : `${e(bereich.andere.zh)} · ${e(bereich.andere.de)}`;
+    return `<div class="chat-zeile"><div class="blase ${z.wer}">
+      <div class="wer">${wer}${z.beispiel ? ' · Beispiel, wechselt je nach Einkauf' : ''}</div>
+      <div class="zh"><span>${e(z.zh)}</span><button class="klein" data-ton data-spiel="${e(z.zh)}" aria-label="Anhören">🔊</button></div>
+      <div class="zy">${e(zhuyinAusPinyin(z.py))}</div>
+      <div class="de">${e(z.de)}</div></div></div>`;
   };
-  const kasten = (typ, name, n, von, zu) => `<div class="kasten typ-rand-${typ}"><span>${name}</span><b>${zu ? '🔒' : `${n} / ${von}`}</b>${prozentBalken(zu ? 0 : n, von, typ)}</div>`;
-  const status = !p.woerterFrei ? `Noch <b>${p.muster.noetig - p.muster.guru}</b> Muster auf Guru, dann kommen die Wörter.`
-    : !p.dialogFrei ? `Noch <b>${p.woerter.noetig - p.woerter.guru}</b> Wörter auf Guru, dann kommt der Dialog.`
-    : !p.geschafft ? `Noch <b>${ERFOLGE_NOETIG - p.erfolge}</b> ${ERFOLGE_NOETIG - p.erfolge === 1 ? 'Gespräch' : 'Gespräche'} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`
-    : 'Geschafft — üben kannst du jederzeit weiter.';
-  const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
-  // Muster und Wörter sind normale Karten: oben Lektionen und Wiederholungen
-  // wie auf der Startseite (nur dieses Level). Der Dialog hat seinen eigenen Block.
-  const levelItems = ctx.items.filter(i => (i.typ === 'muster' || i.typ === 'gwort') && i.d.bereich === nr);
-  const neu = () => {
-    const q = lernpfad(szenen, ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === nr);
-    return [...q.muster.neu, ...(q.woerterFrei ? q.woerter.neu : [])];
-  };
-  const nLekt = neu().length;
-  const nWdh = faellig(levelItems, ctx.stand, Date.now()).length;
-  const lektHinweis = !p.woerterFrei ? `<small>Wörter kommen nach ${p.muster.noetig} Mustern auf Guru</small>` : '';
-  const abschnitt = (titel, rechts = '') => `<div class="level-abschnitt"><h4>${titel}</h4>${rechts}</div>`;
-  const wartet = text => `<span class="leise klein-text">🔒 ${text}</span>`;
   ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button>
-      ${b.schema ? '<button class="klein" data-a="schema">📋 Muster &amp; Kontext</button>' : ''}</div>
-    <h1>Level ${nr} · ${e(b.titel)}</h1>
-    <p class="leise">${e(b.situation)}</p>
-    <section class="kachel widget breit lernen level-lernen">
-      <div class="zahlen">
-        <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${lektHinweis}</button>
-        <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
-      </div>
-    </section>
-    <section class="kachel widget level-seite">
-      <div class="kaesten">
-        ${kasten('muster', '句型 Muster', p.muster.guru, p.muster.gesamt, false)}
-        ${kasten('gwort', '生詞 Wörter', p.woerter.guru, p.woerter.gesamt, !p.woerterFrei)}
-        ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG, !p.dialogFrei)}
-      </div>
-      <p class="klein-text">${status}</p>
-      ${abschnitt('句型 Muster')}
-      <div class="kacheln">${liste('muster').map(i => kachel(i, true)).join('')}</div>
-      ${abschnitt('生詞 Wörter', p.woerterFrei ? '' : wartet('nach den Mustern'))}
-      <div class="kacheln">${liste('gwort').map(i => kachel(i, p.woerterFrei)).join('')}</div>
-    </section>
-    <section class="kachel widget level-seite">
-      ${abschnitt('對話 Dialog', p.dialogFrei ? '' : wartet('nach den Wörtern'))}
-      ${p.dialogFrei ? '<button class="haupt breit-knopf level-dialog-knopf" data-a="chat">▶ Gespräch starten</button>' : ''}
-      <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
-      ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
-        ${b.szenen.map(s => `<button class="klein" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}
-    </section>`;
-  const hier = { ...ctx, zurueck: () => zeigeLevel(ziel, ctx, nr) };
-  ziel.querySelector('[data-a=zurueck]').onclick = () => zeigeGespraeche(ziel, ctx);
-  ziel.querySelector('[data-a=chat]')?.addEventListener('click', () => zeigeChat(ziel, hier, b));
-  ziel.querySelector('[data-a=schema]')?.addEventListener('click', () => zeigeSchema(ziel, hier, b));
-  ziel.querySelectorAll('[data-szene]').forEach(k => k.onclick = () => zeigeChat(ziel, hier, b, k.dataset.szene));
-  ziel.querySelectorAll('.kacheln [data-key]').forEach(k => k.onclick = () => ctx.oeffne?.(k.dataset.key));
-  // Lektionen: erst die Muster, dann (wenn frei) die Wörter — immer frisch gerechnet.
-  ziel.querySelector('[data-a=lekt]').onclick = () => starteLektionen(ziel, hier, neu);
-  // Wiederholungen: nur die fälligen Karten dieses Levels (laufen auch in den normalen mit).
-  ziel.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(ziel, { ...hier, items: levelItems });
+    <div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button>
+      <button class="klein" data-a="zhuyin" title="Zhuyin unter dem Mandarin">${zhuyinKnopf()}</button></div>
+    <h1>Level ${bereich.nr} · ${e(bereich.titel)}</h1>
+    <p class="leise">${e(bereich.situation)} Beim Üben kommt aus jeder Szene zufällig eine Variante, manche Szenen fallen auch weg.</p>
+    <div class="szenen-liste">${szenen.map(s => `<button class="klein" data-hin="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>
+    <div class="lesen${einstellung().dialogZhuyin ? '' : ' ohne-zhuyin'}">${szenen.map(s => `
+      <section class="kachel" data-lese-szene="${e(s.id)}">
+        <h2>${e(s.titel)}</h2>
+        ${s.varianten.map((v, n) => `${s.varianten.length > 1 ? `<div class="lese-variante leise klein-text">Variante ${n + 1}</div>` : ''}
+          <div class="chat">${v.map(blase).join('')}</div>`).join('')}
+        ${fragenBlock(ctx, szeneKey(bereich.nr, s.id))}
+      </section>`).join('')}</div>`;
+  const lesen = ziel.querySelector('.lesen');
+  const hin = id => lesen.querySelector(`[data-lese-szene="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' });
+  ziel.querySelector('[data-a=zurueck]').onclick = () => { stopp(); ctx.zurueck(); };
+  ziel.querySelector('[data-a=zhuyin]').onclick = ev => {
+    speichereEinstellungen({ dialogZhuyin: !einstellung().dialogZhuyin });
+    ev.target.textContent = zhuyinKnopf();
+    lesen.classList.toggle('ohne-zhuyin', !einstellung().dialogZhuyin);
+  };
+  ziel.querySelectorAll('[data-hin]').forEach(k => k.onclick = () => hin(k.dataset.hin));
+  lesen.addEventListener('click', ev => { const k = ev.target.closest('[data-spiel]'); if (k) spiele(k.dataset.spiel, sprache); });
+  verdrahteFragen(lesen, ctx, key => `${bereich.titel}: ${szenen.find(s => szeneKey(bereich.nr, s.id) === key)?.titel || ''}`);
+  scrollTo(0, 0);
+  if (szeneId) hin(szeneId);
 }
 
 // ── Gespräch als Chat ────────────────────────────────────────────────────────
 
-function zeigeChat(ziel, ctx, bereich, szeneId = null) {
+export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
   aufraeumen();
   stopp();
   const sprache = SPRACHEN[ctx.lang].audio;
@@ -186,7 +128,7 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
 
   const optionen = () => {
     ziel.querySelector('[data-a=reihenfolge]').textContent = ein().dialogReihenfolge === 'ton' ? '🎧 Ton zuerst' : '👁 Text zuerst';
-    ziel.querySelector('[data-a=zhuyin]').textContent = ein().dialogZhuyin ? 'ㄅㄆㄇ an' : 'ㄅㄆㄇ aus';
+    ziel.querySelector('[data-a=zhuyin]').textContent = zhuyinKnopf();
     chat.classList.toggle('ohne-zhuyin', !ein().dialogZhuyin);
   };
   optionen();
@@ -284,12 +226,12 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     if (bewertet) text += ` Du wusstest ${gewusst} von ${bewertet} (${Math.round(100 * gewusst / bewertet)} %).`;
     // Nur ganze Gespräche zählen fürs Level — und erst, wenn der Dialog frei ist.
     if (!szene) {
-      const p = lernpfad(szenenDaten || [], ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === bereich.nr);
+      const p = pfadVon(ctx).find(x => x.nr === bereich.nr);
       if (p?.dialogFrei && !p.geschafft) {
         if (gespraechGeschafft(gewusst, bewertet)) {
           const n = (erfolgeVon()[bereich.nr] || 0) + 1;
           speichereEinstellungen({ gespraechErfolge: { ...erfolgeVon(), [bereich.nr]: n } });
-          const naechstes = (szenenDaten || []).filter(b => b.nr > bereich.nr).sort((a, b) => a.nr - b.nr)[0];
+          const naechstes = ctx.szenen.filter(b => b.nr > bereich.nr).sort((a, b) => a.nr - b.nr)[0];
           text += n >= ERFOLGE_NOETIG
             ? ` 🎉 Level ${bereich.nr} geschafft!${naechstes ? ` Level ${naechstes.nr} (${naechstes.titel}) ist jetzt frei.` : ''}`
             : ` Geschafft: ${n} / ${ERFOLGE_NOETIG} Gespräche.`;
@@ -346,9 +288,9 @@ function zeigeChat(ziel, ctx, bereich, szeneId = null) {
 
 // ── Schema-Blatt: Satzmuster, Wörter, Kontext eines Bereichs ─────────────────
 // Zum Lesen und Anhören vor dem Gespräch (Kilian, 13.12.2026). Die Muster
-// gibt es zusätzlich als Karten bei „Sätze lernen“ (vorn Deutsch).
+// gibt es zusätzlich als Karten (vorn Deutsch).
 
-function zeigeSchema(ziel, ctx, bereich) {
+export function zeigeSchema(ziel, ctx, bereich) {
   aufraeumen();
   stopp();
   const sprache = SPRACHEN[ctx.lang].audio;
@@ -357,7 +299,7 @@ function zeigeSchema(ziel, ctx, bereich) {
   const ton = zh => `<button class="klein" data-spiel="${e(zh)}" aria-label="Anhören">🔊</button>`;
   const beispiele = s.muster.flatMap(m => schemaBeispiele(bereich, m));
   // „Gespräch starten“ nur, wenn der Dialog dieses Levels schon frei ist.
-  const dialogFrei = lernpfad(szenenDaten || [], ctx.items, ctx.stand, erfolgeVon()).find(x => x.nr === bereich.nr)?.dialogFrei;
+  const dialogFrei = pfadVon(ctx).find(x => x.nr === bereich.nr)?.dialogFrei;
   ziel.innerHTML = `
     <div class="schema-seite">
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>

@@ -186,6 +186,46 @@ export function lernpfad(bereiche, items, stand, erfolge = {}) {
   });
 }
 
+// Offene Lektionen im Bereich Gespräche: je freiem Level erst die Muster, dann
+// (sobald frei) die Wörter.
+export function offeneLektionen(pfad) {
+  return pfad.filter(p => p.frei).flatMap(p => [...p.muster.neu, ...(p.woerterFrei ? p.woerter.neu : [])]);
+}
+
+// Das Level, an dem man gerade ist; sind alle geschafft, das letzte.
+export const aktuellesLevel = pfad => pfad.find(p => p.aktuell)?.nr ?? pfad.at(-1)?.nr ?? 1;
+
+// Ist eine Gesprächskarte schon frei? Und wenn nicht, warum (Text für das
+// Item-Fenster) — null heißt frei.
+export function gespraechSperre(pfad, item) {
+  const p = pfad.find(x => x.nr === item.d.bereich);
+  if (!p) return null;
+  if (!p.frei) return `kommt mit Level ${p.nr} (${p.titel}).`;
+  if (item.typ === 'gwort' && !p.woerterFrei) {
+    const n = p.muster.noetig - p.muster.guru;
+    return `kommt nach den Mustern, noch ${n} auf Guru.`;
+  }
+  return null;
+}
+
+// Alle Dialoge eines Levels zum Durchlesen: jede Szene in der Reihenfolge des
+// Ablaufs, jede Variante ganz. Wo eine Variante etwas Gemerktes einsetzt (den
+// Preis zum Gekauften), steht das erste Beispiel, markiert mit `beispiel`.
+export function leseSzenen(bereich) {
+  const ids = bereich.ablauf.flatMap(s => s.szene ? [s.szene] : s.auswahl || []);
+  const reihe = [...new Set([...ids, ...bereich.szenen.map(s => s.id)])];
+  const merke = {};
+  for (const s of bereich.szenen) for (const v of s.varianten) {
+    for (const [k, z] of Object.entries(v.merke || {})) merke[k] ??= z;
+  }
+  return reihe.map(id => bereich.szenen.find(s => s.id === id)).filter(Boolean).map(s => ({
+    id: s.id, titel: s.titel,
+    varianten: s.varianten.map(v => v.zeilen
+      .map(z => z.ref ? (merke[z.ref] ? { ...merke[z.ref], beispiel: true } : null) : z)
+      .filter(Boolean)),
+  }));
+}
+
 // Was die Aufnahme eines Satzmusters sagt: genau das, was im Muster steht —
 // die Lücke wird zur kurzen Pause, nichts vom Beispiel dazu (Kilian,
 // 13.12.2026). „你會說＿嗎？“ → „你會說，嗎？“, „不好意思，＿“ → „不好意思“,

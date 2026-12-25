@@ -101,12 +101,19 @@ export function stufenAnteil(z) {
 
 // ── Aus dem Antwort-Protokoll ────────────────────────────────────────────────
 
-// zeilen aus antwort_tage(): [{ tag: 'JJJJ-MM-TT', antworten, richtig, wiederholungen }] → Map
-export function tageMap(zeilen) {
-  return new Map((zeilen || []).map(z => [z.tag, {
-    antworten: Number(z.antworten), richtig: Number(z.richtig),
-    wiederholungen: Number(z.wiederholungen ?? z.richtig),
-  }]));
+// zeilen aus antwort_tage_typ(): [{ tag: 'JJJJ-MM-TT', typ, antworten, richtig,
+// wiederholungen }] → Map tag → Summe. Mit `typen` zählen nur diese (ein Bereich).
+export function tageMap(zeilen, typen = null) {
+  const m = new Map();
+  for (const z of zeilen || []) {
+    if (typen && !typen.includes(z.typ)) continue;
+    const s = m.get(z.tag) || { antworten: 0, richtig: 0, wiederholungen: 0 };
+    s.antworten += Number(z.antworten);
+    s.richtig += Number(z.richtig);
+    s.wiederholungen += Number(z.wiederholungen ?? z.richtig);
+    m.set(z.tag, s);
+  }
+  return m;
 }
 
 function summeZwischen(tage, von, bis) {   // von inkl., bis exkl. (Zeitpunkte)

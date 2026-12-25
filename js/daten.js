@@ -7,7 +7,7 @@
 
 import { supabase } from './supabase.js';
 import { baueItems } from './sprachen.js';
-import { tageMap, itemMap } from './statistik.js';
+import { itemMap } from './statistik.js';
 
 let nutzer = null;                       // { id, email }
 export function setzeNutzer(u) { nutzer = u; }
@@ -113,16 +113,17 @@ export function protokolliere(lang, itemKey, frage, richtig, vorher = null) {
   return zeile;
 }
 
-// Für die Widgets: Antworten je Tag (Ortszeit) und je Item.
+// Für die Widgets: Antworten je Tag (Ortszeit) und Typ, und je Item. Welche
+// Typen zählen, entscheidet der Bereich (tageMap in statistik.js).
 export async function ladeStatistik(lang) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const [tage, items] = await Promise.all([
-    supabase.rpc('antwort_tage', { p_lang: lang, p_tz: tz }),
+    supabase.rpc('antwort_tage_typ', { p_lang: lang, p_tz: tz }),
     supabase.rpc('antwort_items', { p_lang: lang }),
   ]);
   if (tage.error) throw tage.error;
   if (items.error) throw items.error;
-  return { tage: tageMap(tage.data), items: itemMap(items.data) };
+  return { tageZeilen: tage.data, items: itemMap(items.data) };
 }
 
 // ── Notizen und Verlauf eines Items ──────────────────────────────────────────
@@ -148,6 +149,50 @@ export function speichereNotiz(lang, notizen, key, notiz) {
   ls.schreib(`notizen:${nutzer.id}:${lang}`, [...notizen]);
   einreihen('notizen', { user_id: nutzer.id, lang, item_key: key, bedeutung: notiz.bedeutung || '', lesung: notiz.lesung || '', updated_at: new Date().toISOString() });
 }
+
+// ── Fragen und Vorschläge (Tabelle meldungen, js/fragen.js) ──────────────────
+
+// Eigene Fragen einer Sprache, älteste zuerst. `antwort` und die Status
+// 'geaendert' / 'bleibt' setzt scripts/fragen.mjs von außen.
+export async function ladeFragen(lang) {
+  const ort = `fragen:${nutzer.id}:${lang}`;
+  let liste;
+  try {
+    const { data, error } = await supabase.from('meldungen')
+      .select('uid, card_key, anzeige, text, status, antwort, created_at')
+      .eq('user_id', nutzer.id).eq('lang', lang).order('created_at');
+    if (error) throw error;
+    liste = data;
+  } catch { liste = ls.lies(ort, []); }
+  // Was noch in der Warteschlange steht, ist neuer als der Server.
+  for (const w of ls.lies('warteschlange', [])) {
+    if (w.tabelle !== 'meldungen' || w.zeile.lang !== lang || w.zeile.user_id !== nutzer.id) continue;
+    const alt = liste.find(f => f.uid === w.zeile.uid);
+    if (alt) Object.assign(alt, w.zeile); else liste.push({ antwort: null, ...w.zeile });
+  }
+  ls.schreib(ort, liste);
+  return liste;
+}
+
+// Neue Frage oder geänderter Status; `fragen` ist die Liste aus ladeFragen().
+export function speichereFrage(lang, fragen, frage) {
+  if (!fragen.includes(frage)) fragen.push(frage);
+  ls.schreib(`fragen:${nutzer.id}:${lang}`, fragen);
+  // Ohne `antwort`: die schreibt nur scripts/fragen.mjs.
+  einreihen('meldungen', {
+    uid: frage.uid, user_id: nutzer.id, lang, card_key: frage.card_key, anzeige: frage.anzeige,
+    text: frage.text, status: frage.status, created_at: frage.created_at, updated_at: new Date().toISOString(),
+  });
+}
+
+// Angefangener, noch nicht gesendeter Text (geht sonst beim Weiterblättern verloren).
+export const frageEntwurf = {
+  lies: (lang, key) => ls.lies(`frage-entwurf:${nutzer.id}:${lang}:${key}`, ''),
+  schreib(lang, key, text) {
+    const k = `frage-entwurf:${nutzer.id}:${lang}:${key}`;
+    if (text.trim()) ls.schreib(k, text); else try { localStorage.removeItem(k); } catch {}
+  },
+};
 
 // Alle Antworten zu einem Item (für den Fortschritt-Reiter), älteste zuerst.
 export async function ladeAntwortenItem(lang, key) {
@@ -183,6 +228,7 @@ export const STANDARD = {
   reihenfolge: 'gemischt',                           // | 'niedrig-zuerst'
   audioAuto: true,
   widgets: null,                                     // [{ id, an }] — null = alle in Standardreihenfolge
+  widgetsGespraeche: null,                           // dasselbe für den Bereich Gespräche
   tageslimit: 0,                                     // höchstens so viele neue Lektionen pro Tag (0 = aus)
   dialogReihenfolge: 'ton',                          // Gesprächs-Chat: 'ton' (erst hören) | 'text'
   dialogZhuyin: true,                                // Zhuyin unter dem Mandarin im Chat
@@ -234,7 +280,7 @@ export async function setzeName(name) {
 
 // ── Warteschlange ────────────────────────────────────────────────────────────
 
-const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'], antworten: ['id'], notizen: ['user_id', 'lang', 'item_key'] };
+const SCHLUESSEL = { lernstand: ['user_id', 'lang', 'item_key'], lernlevel: ['user_id', 'lang'], antworten: ['id'], notizen: ['user_id', 'lang', 'item_key'], meldungen: ['uid'] };
 let timer = null;
 let letzterFehler = false;
 const beobachter = new Set();

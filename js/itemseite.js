@@ -13,6 +13,7 @@ import { audioText } from './info.js';
 import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
+import { fragenBlock, verdrahteFragen, kartenText } from './fragen.js';
 
 const zeile = (titel, wert) => (wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : '');
 const cjk = t => `<span class="cjk">${e(t)}</span>`;
@@ -55,7 +56,7 @@ function reiterFuer(item) {
   }
 }
 
-// ctx: { lang, items, stand, level, notizen }
+// ctx: { lang, items, stand, level, notizen, fragen }
 // opt: { kopfLinks, untertitel, hinweis, fuss, reiter (Index oder 'letzter'), oeffne(key) }
 export function itemSeite(ziel, item, ctx, opt = {}) {
   const reiter = reiterFuer(item);
@@ -87,10 +88,12 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         <div class="is-inhalt" id="isInhalt"></div>
         <button class="is-pfeil rechts" data-a="weiter" aria-label="Weiter">›</button>
       </div>
+      ${fragenBlock(ctx, item.key)}
       ${opt.fuss || ''}
     </div>`;
 
   const inhalt = ziel.querySelector('#isInhalt');
+  verdrahteFragen(ziel.querySelector('.itemseite'), ctx, () => kartenText(item));
 
   const zeige = () => {
     ziel.querySelectorAll('[data-reiter]').forEach(b => b.classList.toggle('aktiv', Number(b.dataset.reiter) === aktiv));

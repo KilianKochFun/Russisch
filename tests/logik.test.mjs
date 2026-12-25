@@ -555,3 +555,61 @@ test('Ton eines Satzmusters: nur was im Muster steht, Lücke als Pause, Einzelze
   assert.equal(musterTonSchluessel('有＿嗎？', 'ㄧㄡˇ ＿ ˙ㄇㄚ'), '有，嗎？');
 });
 
+// ── Bereiche: Vokabeln und Gespräche getrennt ────────────────────────────────
+
+test('Bereiche: jeder Mandarin-Typ gehört zu genau einem Bereich, Kurdisch hat keine', async () => {
+  const { SPRACHEN, typenVon } = await import('../js/sprachen.js');
+  const { vokabeln, gespraeche } = SPRACHEN['chinese-tw'].bereiche;
+  assert.deepEqual([...vokabeln.typen, ...gespraeche.typen].sort(), typenVon('chinese-tw').sort());
+  assert.deepEqual(typenVon('chinese-tw', 'gespraeche'), ['muster', 'gwort']);
+  assert.equal(SPRACHEN.kurdish.bereiche, undefined);
+  assert.deepEqual(typenVon('kurdish'), ['alfabe', 'kuwort']);
+});
+
+test('Statistik je Bereich: nur die Antworten der eigenen Typen, je Tag zusammengezählt', async () => {
+  const { tageMap } = await import('../js/statistik.js');
+  const zeilen = [
+    { tag: '2026-12-24', typ: 'character', antworten: 10, richtig: 8, wiederholungen: 4 },
+    { tag: '2026-12-24', typ: 'word', antworten: 2, richtig: 2, wiederholungen: 1 },
+    { tag: '2026-12-24', typ: 'muster', antworten: 3, richtig: 1, wiederholungen: 1 },
+  ];
+  assert.deepEqual(tageMap(zeilen, ['component', 'character', 'word']).get('2026-12-24'), { antworten: 12, richtig: 10, wiederholungen: 5 });
+  assert.deepEqual(tageMap(zeilen, ['muster', 'gwort']).get('2026-12-24'), { antworten: 3, richtig: 1, wiederholungen: 1 });
+  assert.equal(tageMap(zeilen).get('2026-12-24').antworten, 15);
+});
+
+test('Gespräche: Lektionen nur aus freien Stufen, gesperrte Karten nennen den Grund', async () => {
+  const { lernpfad, offeneLektionen, aktuellesLevel, gespraechSperre } = await import('../js/dialoge.js');
+  const karte = (typ, nr, n) => ({ key: `${typ}:${nr}-${n}`, typ, position: n, d: { bereich: nr } });
+  const items = [1, 2].flatMap(nr => [karte('muster', nr, 1), karte('muster', nr, 2), karte('gwort', nr, 1)]);
+  const bereiche = [{ nr: 1, titel: 'Eins' }, { nr: 2, titel: 'Zwei' }];
+  const guru = { started_at: 1, passed_at: 1 };
+  const keys = (stand, erfolge) => offeneLektionen(lernpfad(bereiche, items, stand, erfolge)).map(i => i.key);
+
+  assert.deepEqual(keys(new Map(), {}), ['muster:1-1', 'muster:1-2']);
+  const muster = new Map([['muster:1-1', guru], ['muster:1-2', guru]]);
+  assert.deepEqual(keys(muster, {}), ['gwort:1-1']);
+  assert.deepEqual(keys(muster, { 1: 3 }), ['gwort:1-1', 'muster:2-1', 'muster:2-2']);
+
+  const pfad = lernpfad(bereiche, items, new Map(), {});
+  assert.equal(aktuellesLevel(pfad), 1);
+  assert.equal(aktuellesLevel(lernpfad(bereiche, items, muster, { 1: 3, 2: 3 })), 2);   // alles geschafft: das letzte
+  assert.equal(gespraechSperre(pfad, items[0]), null);
+  assert.match(gespraechSperre(pfad, items[2]), /nach den Mustern, noch 2/);
+  assert.match(gespraechSperre(pfad, items[3]), /Level 2 \(Zwei\)/);
+});
+
+test('Dialoge durchlesen: jede Szene und jede Variante ist da, nichts bleibt offen', async () => {
+  const { leseSzenen } = await import('../js/dialoge.js');
+  const { readFileSync } = await import('node:fs');
+  const { bereiche } = JSON.parse(readFileSync(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  for (const b of bereiche) {
+    const szenen = leseSzenen(b);
+    assert.deepEqual(szenen.map(s => s.id).sort(), b.szenen.map(s => s.id).sort(), b.titel);
+    for (const s of szenen) {
+      const quelle = b.szenen.find(x => x.id === s.id);
+      assert.deepEqual(s.varianten.map(v => v.length), quelle.varianten.map(v => v.zeilen.length), `${b.titel}/${s.id}`);
+      for (const z of s.varianten.flat()) assert.ok(z.de && (z.wer === 'info' || (z.zh && z.py)), `${b.titel}/${s.id}`);
+    }
+  }
+});

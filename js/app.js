@@ -1,21 +1,24 @@
-// Einstieg: Anmeldung, Sprachwahl, Überblick je Sprache, Einstellungen, Bestenliste.
+// Einstieg: Anmeldung, Sprachwahl, Bereichswahl (Vokabeln | Gespräche), Überblick
+// je Bereich, Einstellungen, Bestenliste.
 
 import { escapeHtml as e, ladeHtml, fehlerText, fehlerHtml } from './html.js';
 import { supabase, getSession, login, logout } from './supabase.js';
-import { SPRACHEN, anzeigeHtml, typName } from './sprachen.js';
+import { SPRACHEN, anzeigeHtml, typName, typenVon } from './sprachen.js';
 import { STUFEN } from './srs.js';
 import { lektionen, faellig, neuesLevel, hoechstesLevel } from './freischalten.js';
-import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten } from './statistik.js';
+import { lektionenHeute, sperrGrund, kuerzlicheFehler, wackelkandidaten, tageMap } from './statistik.js';
 import { WIDGETS, BRAUCHT_STATISTIK, widgetListe, widgetHtml, kachel, ordneRaster } from './widgets.js';
 import * as daten from './daten.js';
 import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
 import { stopp } from './audio.js';
 import { itemSeite, tipptGerade } from './itemseite.js';
 import { aufraeumen } from './karte.js';
-import { zeigeGespraeche, hatGespraeche } from './gespraeche.js';
+import { ladeSzenen, erfolgeVon, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
+import { lernpfad, offeneLektionen, aktuellesLevel, gespraechSperre } from './dialoge.js';
+import { zeigeFragen, fragenKnopf } from './fragen.js';
 
 const app = document.getElementById('app');
-const zustand = {};   // lang → { items, stand, level }
+const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen }
 
 if ('serviceWorker' in navigator) {
   // Nach einem Update übernimmt der neue Service Worker sofort (skipWaiting).
@@ -25,7 +28,7 @@ if ('serviceWorker' in navigator) {
   let neuGeladen = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hatteAlten || neuGeladen) return;
-    if (document.querySelector('#app .widgets, #app #sprachen, #app form#f')) { neuGeladen = true; location.reload(); }
+    if (document.querySelector('#app .widgets, #app #sprachen, #app #bereiche, #app form#f')) { neuGeladen = true; location.reload(); }
     else toast('Neue Version da — nach dieser Runde einmal neu laden.', 6000);
   });
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -116,11 +119,52 @@ function zeigeLogin(fehler = '', mail = '') {
 
 async function lade(lang) {
   if (!zustand[lang]) {
-    const [items, stand, level, notizen] = await Promise.all([daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang)]);
-    zustand[lang] = { items, stand, level, notizen };
+    const [items, stand, level, notizen, fragen, szenen] = await Promise.all([
+      daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang), daten.ladeFragen(lang), ladeSzenen(lang)]);
+    zustand[lang] = { items, stand, level, notizen, fragen, szenen };
     pruefeLevel(lang, false);
   }
   return zustand[lang];
+}
+
+// Lernpfad der Gespräche (Level, was frei ist) aus dem aktuellen Stand.
+const pfadVon = lang => lernpfad(zustand[lang].szenen, zustand[lang].items, zustand[lang].stand, erfolgeVon());
+
+// Sprache laden; klappt das nicht, Fehler mit „Nochmal versuchen“ zeigen → null.
+async function ladeOderFehler(lang, nochmal) {
+  if (!zustand[lang]) app.innerHTML = ladeHtml(`${SPRACHEN[lang].name} lädt …`);
+  try { return await lade(lang); } catch (err) {
+    app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
+      ${fehlerHtml(err, [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
+    app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+    app.querySelector('[data-a=nochmal]').onclick = nochmal;
+    addEventListener('online', () => { if (app.querySelector('.fehlerbox')) nochmal(); }, { once: true });
+    return null;
+  }
+}
+
+// Was Lektionen, Wiederholungen und Item-Fenster brauchen. `bereich` null =
+// alle Karten der Sprache (Kurdisch, „Alle Wiederholungen“, Fragenliste).
+function kontext(lang, bereich, zurueck) {
+  const z = zustand[lang], typen = typenVon(lang, bereich);
+  return {
+    lang, items: z.items, auswahl: z.items.filter(i => typen.includes(i.typ)),
+    stand: z.stand, notizen: z.notizen, fragen: z.fragen, szenen: z.szenen, get level() { return z.level; },
+    zurueck,
+    oeffne: k => zeigeDetail(lang, k),
+    nachSpeichern: () => pruefeLevel(lang),
+    lektionenRest: () => zahlen(lang, bereich).rest,
+  };
+}
+
+// Sobald etwas fällig wird, den Bildschirm neu zeichnen (nur, wenn er noch da ist).
+let neuZeichnen = null;
+function planeNeuZeichnen(lang, el, zeichne) {
+  clearTimeout(neuZeichnen);
+  const jetzt = Date.now();
+  const naechster = Math.min(...[...zustand[lang].stand.values()].filter(x => x.srs >= 1 && x.srs <= 8 && x.available_at > jetzt).map(x => x.available_at));
+  if (!Number.isFinite(naechster)) return;
+  neuZeichnen = setTimeout(() => { if (el.isConnected && !document.querySelector('.overlay')) zeichne(); }, Math.min(naechster - jetzt + 1000, 3600e3));
 }
 
 function pruefeLevel(lang, melden = true) {
@@ -149,83 +193,132 @@ async function zeigeStart() {
     const knopf = document.createElement('button');
     knopf.className = 'sprache kachel';
     knopf.innerHTML = `<div class="gross">${e(s.kurz)}</div><div>${e(s.name)}</div><div class="leise" data-z>${ladeHtml('lädt …', true)}</div>`;
-    knopf.onclick = () => zeigeUeberblick(lang);
+    knopf.onclick = () => (s.bereiche ? zeigeBereiche(lang) : zeigeUeberblick(lang));
     box.append(knopf);
     lade(lang).then(z => {
       const n = zahlen(lang);
       // Jede Zahl in eine eigene Zeile, direkt vor ihr Wort — vorher brach
       // „Level 1 · 28 Wiederholungen · 0 Lektionen“ so um, dass die Zahlen am
       // falschen Wort hingen.
-      knopf.querySelector('[data-z]').innerHTML = `<span>Level ${z.level}</span><span><b>${n.nWdh}</b> Wiederholungen</span><span><b>${n.nLekt}</b> Lektionen</span>`;
+      const level = s.bereiche ? `Vokabeln Level ${z.level} · Gespräche Level ${aktuellesLevel(pfadVon(lang))}` : `Level ${z.level}`;
+      knopf.querySelector('[data-z]').innerHTML = `<span>${level}</span>${zahlenHtml(n)}`;
     }).catch(err => { knopf.querySelector('[data-z]').innerHTML = `<span class="fehler-klein">⚠ ${e(fehlerText(err))}</span>`; });
   }
 }
 
-// ── Überblick einer Sprache ──────────────────────────────────────────────────
+const zahlenHtml = n => `<span><b>${n.nWdh}</b> Wiederholungen</span><span><b>${n.nLekt}</b> Lektionen</span>`;
 
-const ansichtLevel = {};   // lang → Level, das das Level-Widget gerade zeigt
-let neuZeichnen = null;    // Timer: Überblick neu zeichnen, sobald etwas fällig wird
+// ── Bereichswahl: Vokabeln oder Gespräche ────────────────────────────────────
+// Zwei getrennte Bereiche, jeder mit eigenem Überblick. Gemeinsam gibt es nur
+// die Wiederholungen, als Knopf darüber (Kilian, 25.12.2026).
+
+async function zeigeBereiche(lang) {
+  aufraeumen();
+  const z = await ladeOderFehler(lang, () => zeigeBereiche(lang));
+  if (!z) return;
+  const s = SPRACHEN[lang], nochmal = () => zeigeBereiche(lang);
+  const alle = zahlen(lang);
+  const level = { vokabeln: z.level, gespraeche: aktuellesLevel(pfadVon(lang)) };
+  app.innerHTML = `
+    <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
+    <h1>${e(s.name)}</h1>
+    <button class="alle-wdh" data-a="alle" ${alle.nWdh ? '' : 'disabled'}><span>Alle Wiederholungen<small class="leise">Vokabeln und Gespräche zusammen</small></span><b>${alle.nWdh}</b></button>
+    <div class="raster" id="bereiche" data-lang="${e(lang)}">${Object.entries(s.bereiche).map(([id, b]) => `
+      <button class="sprache kachel" data-bereich="${id}"><div class="gross">${e(b.nativ)}</div><div>${e(b.titel)}</div>
+        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}</div></button>`).join('')}</div>
+    <div class="knoepfe" style="margin-top:22px"><button data-a="fragen">${fragenKnopf(z.fragen)}</button></div>`;
+  app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
+  app.querySelector('[data-a=alle]').onclick = () => starteWiederholung(app, kontext(lang, null, nochmal));
+  app.querySelector('[data-a=fragen]').onclick = () => oeffneFragen(lang, nochmal);
+  app.querySelectorAll('[data-bereich]').forEach(k => k.onclick = () => zeigeUeberblick(lang, k.dataset.bereich));
+  planeNeuZeichnen(lang, app.querySelector('#bereiche'), nochmal);
+}
+
+// Alle Fragen und Vorschläge; von dort zur Karte oder zur Dialog-Szene.
+function oeffneFragen(lang, zurueck) {
+  aufraeumen();
+  const hier = () => oeffneFragen(lang, zurueck);
+  zeigeFragen(app, {
+    ...kontext(lang, null, zurueck),
+    oeffneSzene: (nr, id) => {
+      const b = zustand[lang].szenen.find(x => x.nr === nr);
+      if (b) zeigeLesen(app, kontext(lang, 'gespraeche', hier), b, id);
+    },
+  });
+}
+
+// ── Überblick eines Bereichs (bzw. einer Sprache ohne Bereiche) ──────────────
+
+const ansichtLevel = {};   // „lang bereich“ → Level, das das Level-Widget gerade zeigt
 let anpassen = false;      // Überblick im Anpassen-Modus (Karten ziehen, aus-/einblenden)
 
 // Wie viele Wochen die Heatmap bei dieser Breite zeigt (Kästchen ~16–18 px).
 const heatWochen = breite => Math.max(12, Math.min(53, Math.floor((breite - 34 + 3) / 19)));
 
-async function zeigeUeberblick(lang) {
+async function zeigeUeberblick(lang, bereich = null) {
   aufraeumen();
   clearTimeout(neuZeichnen);
-  if (!app.querySelector('.widgets')) app.innerHTML = ladeHtml(`${SPRACHEN[lang].name} lädt …`);
-  let z;
-  try { z = await lade(lang); } catch (err) {
-    app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button></div>
-      ${fehlerHtml(err, [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
-    app.querySelector('[data-a=zurueck]').onclick = zeigeStart;
-    app.querySelector('[data-a=nochmal]').onclick = () => zeigeUeberblick(lang);
-    addEventListener('online', () => { if (app.querySelector('.fehlerbox')) zeigeUeberblick(lang); }, { once: true });
+  const nochmal = () => zeigeUeberblick(lang, bereich);
+  const z = await ladeOderFehler(lang, nochmal);
+  if (!z) return;
+  const s = SPRACHEN[lang], gespraeche = bereich === 'gespraeche';
+  const zurueck = s.bereiche ? () => zeigeBereiche(lang) : zeigeStart;
+  if (gespraeche && !z.szenen.length) z.szenen = await ladeSzenen(lang);
+  if (gespraeche && !z.szenen.length) {
+    app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
+      ${fehlerHtml(new Error('Die Dialoge ließen sich nicht laden.'), [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
+    app.querySelector('[data-a=zurueck]').onclick = zurueck;
+    app.querySelector('[data-a=nochmal]').onclick = nochmal;
     return;
   }
-  const s = SPRACHEN[lang];
   const jetzt = Date.now();
-  const { offen, rest, nLekt, nWdh } = zahlen(lang);
-  const max = hoechstesLevel(z.items);
-  if (!ansichtLevel[lang] || ansichtLevel[lang] > max) ansichtLevel[lang] = z.level;
-  const d = { lang, s, items: z.items, stand: z.stand, level: z.level, jetzt, stat: z.stat || null, ansichtLevel: ansichtLevel[lang] };
+  const typen = typenVon(lang, bereich);
+  const eigene = z.items.filter(i => typen.includes(i.typ));
+  const { offen, rest, nLekt, nWdh } = zahlen(lang, bereich);
+  const pfad = gespraeche ? pfadVon(lang) : null;
+  const level = gespraeche ? aktuellesLevel(pfad) : z.level;
+  const max = gespraeche ? pfad.at(-1).nr : hoechstesLevel(eigene);
+  const ort = `${lang} ${bereich || ''}`;
+  if (!ansichtLevel[ort] || ansichtLevel[ort] > max) ansichtLevel[ort] = level;
+  // Statistik nur aus den Antworten dieses Bereichs
+  const statistik = () => (z.stat && z.stat !== 'fehler' ? { tage: tageMap(z.stat.tageZeilen, typen), items: z.stat.items } : z.stat || null);
+  const d = { lang, s, typen, items: eigene, stand: z.stand, level, jetzt, stat: statistik(), ansichtLevel: ansichtLevel[ort], pfad, szenen: z.szenen };
   d.heatWochen = heatWochen(app.clientWidth - 32);
-  const alle = widgetListe(daten.einstellung().widgets);
+  const widgetFeld = gespraeche ? 'widgetsGespraeche' : 'widgets';
+  const alle = widgetListe(daten.einstellung()[widgetFeld]);
   const liste = alle.filter(w => w.an);
   const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
-  // Steht 0 da, sagen, warum: Tageslimit, oder neue Zeichen warten auf ihre Bausteine (Guru).
-  const wartend = z.items.filter(i => !i.ohneLevel && !i.eigeneLektionen && i.level <= z.level && !z.stand.get(i.key)?.started_at).length;
-  const limitText = Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>`
+  // Steht 0 da, sagen, warum: Tageslimit, oder neue Zeichen warten auf ihre
+  // Bausteine (Guru), bei Gesprächen die Wörter auf die Muster.
+  const wartend = eigene.filter(i => !i.ohneLevel && i.level <= z.level && !z.stand.get(i.key)?.started_at).length;
+  const jetztDran = pfad?.find(p => p.aktuell);
+  const limitText = gespraeche ? (jetztDran && !jetztDran.woerterFrei ? `<small>Wörter kommen nach ${jetztDran.muster.noetig} Mustern auf Guru</small>` : '')
+    : Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>`
     : !offen && wartend ? `<small>${wartend} weitere kommen, sobald ihre Bausteine Guru sind</small>` : '';
 
   app.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Sprachen</button><span class="leise">${e(s.name)}</span></div>
-    <h1>Level ${z.level}</h1>
+    <div class="kopf"><button class="klein" data-a="zurueck">← ${s.bereiche ? 'Bereiche' : 'Sprachen'}</button><span class="leise">${e(s.name)}</span></div>
+    <h1>${bereich ? `${e(s.bereiche[bereich].titel)} · ` : ''}Level ${level}</h1>
     ${anpassen ? `<div class="anpass-leiste">
       <span>Karten am <b>⠿</b> ziehen, um sie umzustellen.</span>
       <span class="zeile" style="gap:8px"><button class="klein" data-a="standard">Standard</button><button class="klein haupt" data-a="fertig">Fertig</button></span>
     </div>` : ''}
-    <div class="widgets${anpassen ? ' anpassen' : ''}" data-lang="${e(lang)}">
+    <div class="widgets${anpassen ? ' anpassen' : ''}" data-lang="${e(lang)}" data-bereich="${e(bereich || '')}">
       <section class="kachel widget breit lernen">
         <div class="zahlen">
           <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${limitText}</button>
           <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
         </div>
-        ${hatGespraeche(z.items) ? '<button class="breit-knopf" data-a="gespraeche">💬 Gespräche nach Bereichen</button>' : ''}
+        ${jetztDran?.dialogFrei ? `<button class="haupt breit-knopf" data-a="chat">▶ Gespräch üben: ${e(jetztDran.titel)}</button>` : ''}
       </section>
       ${liste.map(w => widgetHtml(w.id, d)).join('')}
     </div>
     ${anpassen ? `<h2>Ausgeblendet</h2><div class="ablage">${alle.filter(w => !w.an).map(w =>
       `<button data-w-ein="${w.id}">+ ${e(titel[w.id])}</button>`).join('') || '<span class="leise">Nichts ausgeblendet.</span>'}</div>`
-      : '<div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button></div>'}`;
+      : `<div class="knoepfe" style="margin-top:16px"><button data-a="anpassen">⚙ Überblick anpassen</button><button data-a="fragen">${fragenKnopf(z.fragen)}</button></div>`}`;
 
-  const ctx = {
-    lang, items: z.items, stand: z.stand, notizen: z.notizen, get level() { return z.level; },
-    zurueck: () => zeigeUeberblick(lang),
-    oeffne: k => zeigeDetail(lang, k),
-    nachSpeichern: () => pruefeLevel(lang),
-    lektionenRest: () => zahlen(lang).rest,
-  };
+  const ctx = kontext(lang, bereich, nochmal);
+  const szenenVon = nr => z.szenen.find(b => b.nr === nr);
   const box = app.querySelector('.widgets');
   const ersetze = id => { const el = box.querySelector(`[data-w="${id}"]`); if (el) { el.outerHTML = widgetHtml(id, d); ordneRaster(box); } };
   ordneRaster(box);
@@ -237,18 +330,19 @@ async function zeigeUeberblick(lang) {
     if (w !== d.heatWochen) { d.heatWochen = w; ersetze('heatmap'); }
   });
   ro.observe(box);
-  app.querySelector('[data-a=zurueck]').onclick = () => { anpassen = false; zeigeStart(); };
-  app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx);
+  app.querySelector('[data-a=zurueck]').onclick = () => { anpassen = false; zurueck(); };
+  app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx, gespraeche ? () => offeneLektionen(pfadVon(lang)) : null);
   app.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(app, ctx);
-  app.querySelector('[data-a=gespraeche]')?.addEventListener('click', () => zeigeGespraeche(app, ctx));
+  app.querySelector('[data-a=chat]')?.addEventListener('click', () => zeigeChat(app, ctx, szenenVon(jetztDran.nr)));
+  app.querySelector('[data-a=fragen]')?.addEventListener('click', () => oeffneFragen(lang, nochmal));
   // ── Anpassen ──
-  const speichereWidgets = l => { daten.speichereEinstellungen({ widgets: l }); zeigeUeberblick(lang); };
+  const speichereWidgets = l => { daten.speichereEinstellungen({ [widgetFeld]: l }); nochmal(); };
   const reihenfolge = () => [
     ...[...box.querySelectorAll(':scope > .widget[data-w]')].map(el => ({ id: el.dataset.w, an: true })),
     ...alle.filter(w => !w.an),
   ];
-  app.querySelector('[data-a=anpassen]')?.addEventListener('click', () => { anpassen = true; zeigeUeberblick(lang); });
-  app.querySelector('[data-a=fertig]')?.addEventListener('click', () => { anpassen = false; zeigeUeberblick(lang); });
+  app.querySelector('[data-a=anpassen]')?.addEventListener('click', () => { anpassen = true; nochmal(); });
+  app.querySelector('[data-a=fertig]')?.addEventListener('click', () => { anpassen = false; nochmal(); });
   app.querySelector('[data-a=standard]')?.addEventListener('click', () => speichereWidgets(null));
   app.querySelectorAll('[data-w-ein]').forEach(k => k.onclick = () =>
     speichereWidgets([...alle.filter(w => w.an), { id: k.dataset.wEin, an: true }, ...alle.filter(w => !w.an && w.id !== k.dataset.wEin)]));
@@ -269,15 +363,21 @@ async function zeigeUeberblick(lang) {
     if (!a) return;
     const was = a.dataset.wA;
     if (was === 'level-' || was === 'level+') {
-      ansichtLevel[lang] = Math.max(1, Math.min(max, ansichtLevel[lang] + (was === 'level+' ? 1 : -1)));
-      d.ansichtLevel = ansichtLevel[lang];
+      ansichtLevel[ort] = Math.max(1, Math.min(max, ansichtLevel[ort] + (was === 'level+' ? 1 : -1)));
+      d.ansichtLevel = ansichtLevel[ort];
       ersetze('level');
+    } else if (was === 'lesen') {
+      zeigeLesen(app, ctx, szenenVon(d.ansichtLevel));
+    } else if (was === 'schema') {
+      zeigeSchema(app, ctx, szenenVon(d.ansichtLevel));
+    } else if (was === 'chat' || was === 'szene') {
+      zeigeChat(app, ctx, szenenVon(d.ansichtLevel), a.dataset.szene || null);
     } else if (was === 'tag') {
       box.querySelector('#tagInfo').textContent = a.title;
     } else if (was === 'ueben-fehler' && z.stat?.items) {
-      starteUeben(app, ctx, kuerzlicheFehler(z.items, z.stand, z.stat.items, Date.now()), 'Fehler üben');
+      starteUeben(app, ctx, kuerzlicheFehler(eigene, z.stand, z.stat.items, Date.now()), 'Fehler üben');
     } else if (was === 'ueben-wackel' && z.stat?.items) {
-      starteUeben(app, ctx, wackelkandidaten(z.items, z.stand, z.stat.items).map(x => x.item), 'Wackelkandidaten');
+      starteUeben(app, ctx, wackelkandidaten(eigene, z.stand, z.stat.items).map(x => x.item), 'Wackelkandidaten');
     }
   });
 
@@ -289,18 +389,12 @@ async function zeigeUeberblick(lang) {
       .then(st => { z.stat = st; }, () => { if (!z.stat) z.stat = 'fehler'; })
       .then(() => {
         if (!box.isConnected) return;
-        d.stat = z.stat;
+        d.stat = statistik();
         for (const w of liste) if (BRAUCHT_STATISTIK.has(w.id)) ersetze(w.id);
       });
   }
 
-  // Wird während der Überblick offen ist etwas fällig, Zahlen neu zeichnen.
-  const naechster = Math.min(...[...z.stand.values()].filter(x => x.srs >= 1 && x.srs <= 8 && x.available_at > jetzt).map(x => x.available_at));
-  if (Number.isFinite(naechster)) {
-    neuZeichnen = setTimeout(() => {
-      if (box.isConnected && !document.querySelector('.overlay')) zeigeUeberblick(lang);
-    }, Math.min(naechster - jetzt + 1000, 3600e3));
-  }
+  planeNeuZeichnen(lang, box, nochmal);
 }
 
 // Eine Karte ziehen (Maus und Finger): Ein Abbild folgt dem Zeiger, die Karte
@@ -344,13 +438,16 @@ function ziehe(box, el, ev, fertig) {
   addEventListener('pointercancel', los);
 }
 
-// Lektionen (mit Tageslimit) und Wiederholungen (Items) einer Sprache.
-function zahlen(lang) {
-  const z = zustand[lang], s = SPRACHEN[lang], jetzt = Date.now();
+// Lektionen und Wiederholungen (Items) eines Bereichs, ohne Bereich der ganzen
+// Sprache. Das Tageslimit gilt nur für Vokabeln, nicht für Gesprächskarten.
+function zahlen(lang, bereich = null) {
+  const z = zustand[lang], jetzt = Date.now(), typen = typenVon(lang, bereich);
+  const eigene = z.items.filter(i => typen.includes(i.typ));
   const limit = daten.einstellung().tageslimit;
-  const offen = lektionen(z.items, z.stand, z.level, Object.keys(s.typen)).length;
+  const offen = lektionen(eigene, z.stand, z.level, typen).length;
   const rest = limit > 0 ? Math.max(0, limit - lektionenHeute(z.items, z.stand, jetzt)) : Infinity;
-  return { offen, rest, nLekt: Math.min(offen, rest), nWdh: faellig(z.items, z.stand, jetzt).length };
+  const gespraech = bereich === 'vokabeln' || !z.szenen.length ? 0 : offeneLektionen(pfadVon(lang)).length;
+  return { offen, rest, nLekt: Math.min(offen, rest) + gespraech, nWdh: faellig(eigene, z.stand, jetzt).length };
 }
 
 // Details zu einem Item: Vollbild-Fenster mit Reitern (itemseite.js).
@@ -372,7 +469,9 @@ function zeigeDetail(lang, key, verlauf = []) {
   if (!st?.started_at) {
     const g = sperrGrund(i, z.stand, z.level);
     const nachKey = new Map(z.items.map(x => [x.key, x]));
-    hinweis = !g ? 'Kommt in den Lektionen.'
+    const sperre = i.eigeneLektionen ? gespraechSperre(pfadVon(lang), i) : null;
+    hinweis = sperre ? `Gesperrt: ${e(sperre)}`
+      : !g ? 'Kommt in den Lektionen.'
       : g.level ? `Gesperrt: kommt mit Level ${g.level}.`
       : `Gesperrt: Diese müssen erst einmal auf Guru:<div class="kacheln" style="margin-top:8px">${g.fehlt.map(k => nachKey.get(k)).filter(Boolean)
           .map(x => kachel(x, { stand: z.stand, level: z.level }, e(x.d.name || x.d.de || ''))).join('')}</div>`;
@@ -383,7 +482,7 @@ function zeigeDetail(lang, key, verlauf = []) {
   o.className = 'overlay vollbild';
   o.innerHTML = '<div class="vollbild-inhalt"></div>';
   document.body.append(o);
-  const ctx = { lang, items: z.items, stand: z.stand, level: z.level, notizen: z.notizen };
+  const ctx = { lang, items: z.items, stand: z.stand, level: z.level, notizen: z.notizen, fragen: z.fragen };
   const seite = itemSeite(o.firstElementChild, i, ctx, {
     kopfLinks: `<span class="zeile" style="gap:6px"><button class="klein" data-a="zu" aria-label="Schließen">✕</button>${vorher
       ? `<button class="klein" data-a="zurueck-item" title="Zurück zum vorigen">← ${anzeigeHtml(vorher)}</button>` : ''}</span>`,
@@ -429,16 +528,18 @@ function zeigeDetail(lang, key, verlauf = []) {
 // Stand neu holen — aber nur auf Sprachwahl und Überblick, nie mitten in einer Runde.
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !daten.aktuellerNutzer()) return;
-  if (!app.querySelector('.widgets, #sprachen')) return;
+  if (!app.querySelector('.widgets, #sprachen, #bereiche')) return;
   await daten.abschicken().catch(() => {});
   for (const lang of Object.keys(zustand)) {
     try {
       zustand[lang].stand = await daten.ladeStand(lang);
       zustand[lang].level = Math.max(zustand[lang].level, await daten.ladeLevel(lang));
+      zustand[lang].fragen = await daten.ladeFragen(lang);
     } catch {}
   }
   const box = app.querySelector('.widgets');
-  if (box) zeigeUeberblick(box.dataset.lang);
+  if (box) zeigeUeberblick(box.dataset.lang, box.dataset.bereich || null);
+  else if (app.querySelector('#bereiche')) zeigeBereiche(app.querySelector('#bereiche').dataset.lang);
   else if (app.querySelector('#sprachen')) zeigeStart();
 });
 

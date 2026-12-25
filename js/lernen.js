@@ -23,14 +23,15 @@ import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } 
 const typReihenfolge = lang => Object.keys(SPRACHEN[lang].typen);
 const UNGELERNT = { srs: 0, started_at: null, passed_at: null, burned_at: null, available_at: null };
 
-// ctx: { lang, items, stand, level, zurueck(), nachSpeichern(), lektionenRest() }
+// ctx: { lang, items (alle der Sprache), auswahl (nur die des Bereichs; für
+//        Wiederholungen), stand, level, zurueck(), nachSpeichern(), lektionenRest() }
 
 // ── Lektionen ────────────────────────────────────────────────────────────────
 
-// `quelle` liefert die offenen Items; Standard sind die normalen Lektionen,
-// der Gespräche-Bildschirm übergibt die Sätze eines Bereichs.
+// `quelle` liefert die offenen Items; Standard sind die Vokabel-Lektionen, der
+// Bereich Gespräche übergibt seine Muster und Wörter.
 export function starteLektionen(ziel, ctx, quelle = null) {
-  // Normale Lektionen halten sich an das Tageslimit (lektionenRest), Sätze nicht.
+  // Vokabeln halten sich an das Tageslimit (lektionenRest), Gespräche nicht.
   const offeneItems = quelle || (() => lektionen(ctx.items, ctx.stand, ctx.level, typReihenfolge(ctx.lang)).slice(0, ctx.lektionenRest?.() ?? Infinity));
   const paket = offeneItems().slice(0, einstellung().paket);
   if (!paket.length) return ctx.zurueck();
@@ -108,7 +109,8 @@ export function starteLektionen(ziel, ctx, quelle = null) {
 // ── Wiederholungen ───────────────────────────────────────────────────────────
 
 export function starteWiederholung(ziel, ctx) {
-  const liste = ordne(faellig(ctx.items, ctx.stand, Date.now()), einstellung().reihenfolge);
+  const offen = () => faellig(ctx.auswahl || ctx.items, ctx.stand, Date.now());
+  const liste = ordne(offen(), einstellung().reihenfolge);
   if (!liste.length) return ctx.zurueck();
   // Ton der fälligen Karten in der Reihenfolge, in der sie drankommen
   vorladen(liste.slice(0, 150).map(i => audioText(i, ctx.lang)), SPRACHEN[ctx.lang].audio);
@@ -147,7 +149,7 @@ export function starteWiederholung(ziel, ctx) {
     },
     ende: () => zusammenfassung(ziel, ctx, `${erledigt.length} Items wiederholt`, erledigt, {
       unterzeile: antworten ? `${richtigeAntworten} von ${antworten} Antworten richtig (${Math.round(100 * richtigeAntworten / antworten)} %)` : '',
-      nochmal: faellig(ctx.items, ctx.stand, Date.now()).length ? 'Weitere Wiederholungen' : null,
+      nochmal: offen().length ? 'Weitere Wiederholungen' : null,
       nochmalAktion: () => starteWiederholung(ziel, ctx),
     }),
   });

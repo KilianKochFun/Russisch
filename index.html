@@ -322,29 +322,40 @@
   /* Gespräche als Lernpfad: je Level Muster → Wörter → Dialog */
   .typ-rand-muster { border-top-color: #c2185b; } .typ-rand-gwort { border-top-color: #00897b; }
   .typ-rand-dialog { border-top-color: var(--akzent); } .typ-bg-dialog { background: var(--akzent) !important; }
-  .level-liste { display: grid; gap: 10px; }
-  .level-karte { display: grid; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
-  .level-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .level-mini-teil { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: baseline; font-size: .85rem; }
-  .level-mini-teil .balken { grid-column: 1 / -1; }
-  .level-mini-teil.zu { color: var(--leise); }
-  .level-abschnitt { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 16px 0 8px; min-height: 34px; }
-  .level-abschnitt h4 { margin: 0; }
-  .level-seite > .level-abschnitt:first-child { margin-top: 0; }
-  .level-lernen { margin-bottom: 12px; }
-  .level-seite + .level-seite { margin-top: 12px; }
-  .level-dialog-knopf { margin: 4px 0 12px; }
+  .level-situation { margin: 0 0 12px; }
+  .dialog-knoepfe { margin-top: 12px; }
+  .anpassen .dialog-knoepfe, .anpassen .szenen-liste { display: none; }
   .mini.typ-muster { font-size: 1.05rem; padding: 0 10px; }
   .dialog-punkte { display: flex; align-items: center; gap: 10px; }
   .dialog-punkte .punkte { display: flex; gap: 6px; }
   .dialog-punkte i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--akzent); display: inline-block; }
   .dialog-punkte i.voll { background: var(--akzent); }
-  .gespraech-level { display: grid; gap: 4px; }
-  .gespraech-level > [data-schema] { justify-self: start; }
-  .pfad-schritt { border-top: 1px solid var(--rand); padding-top: 10px; margin-top: 8px; display: grid; gap: 6px; }
-  .pfad-schritt.zu b { color: var(--leise); }
-  .pfad-schritt > button { justify-self: start; }
-  .gesperrt-level { opacity: .65; }
+  /* Dialoge zum Durchlesen: je Szene eine Karte, darin alle Varianten als Chat */
+  .lesen { display: grid; gap: 14px; margin-top: 14px; }
+  .lesen section { scroll-margin-top: 12px; }
+  .lesen h2 { margin: 0 0 6px; color: var(--text); }
+  .lesen .lese-variante { margin: 16px 0 6px; }
+  .lesen .blase { background: var(--flaeche2); }
+  .lesen .blase.du .de { font-weight: inherit; }
+  .lesen .de { color: var(--leise); }
+  .lesen.ohne-zhuyin .zy { display: none; }
+  /* Fragen und Vorschläge an Karten und Szenen */
+  .fragen { margin-top: 14px; display: grid; gap: 10px; }
+  .fragen summary, .fr-alt summary { cursor: pointer; color: var(--leise); padding: 10px 2px; min-height: 44px; }
+  .fragen textarea { width: 100%; font: inherit; color: var(--text); background: var(--flaeche2); border: 1px solid var(--rand); border-radius: 10px; padding: 10px; resize: vertical; }
+  .fragen [data-fr-senden] { margin-top: 8px; }
+  .fr-eintrag { display: grid; gap: 6px; border-left: 3px solid var(--rand); padding: 4px 0 4px 12px; }
+  .fr-eintrag.da { border-left-color: var(--gruen-text); }
+  .fr-text, .fr-antwort { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fr-text { color: var(--leise); }
+  .fr-fuss { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0; }
+  .fr-liste { display: grid; gap: 12px; }
+  .fr-karte { display: grid; gap: 12px; }
+  .fr-karte .is-verweis { justify-self: start; }
+  .fr-szene { padding: 10px 14px; }
+  .alle-wdh { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 14px 18px; margin-bottom: 12px; }
+  .alle-wdh small { display: block; font-size: .85rem; }
+  .alle-wdh b { font-size: 1.6rem; color: var(--akzent); }
   .chat .urteil { margin-left: 6px; font-weight: 600; }
   .chat .urteil.ja { color: var(--gruen-text); } .chat .urteil.nein { color: var(--rot-text); }
   .chat-leiste { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }

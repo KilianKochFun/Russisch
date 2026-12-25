@@ -12,6 +12,13 @@ export const SPRACHEN = {
     audio: 'zh-TW',
     // Wie bei WaniKani zählen für den Level-Aufstieg nur die Zeichen.
     levelTyp: 'character',
+    // Zwei getrennte Bereiche mit eigenem Level, eigenen Lektionen,
+    // Wiederholungen und eigener Statistik (Kilian, 25.12.2026). Die Daten
+    // liegen zusammen und unterscheiden sich nur im Typ.
+    bereiche: {
+      vokabeln:   { titel: 'Vokabeln',  nativ: '字詞', typen: ['component', 'character', 'word'] },
+      gespraeche: { titel: 'Gespräche', nativ: '對話', typen: ['muster', 'gwort'] },
+    },
     // Zhuyin ist kein Lernstoff: Kilian kann es lesen. Alle Lesungen werden
     // in Zhuyin angezeigt; Pinyin wird nur als Eingabe angenommen.
     typen: {
@@ -19,9 +26,9 @@ export const SPRACHEN = {
       character: { titel: 'Zeichen',  mehrzahl: 'Zeichen',   nativ: '字',   fragen: ['bedeutung', 'lesung'] },
       word:      { titel: 'Wort',     mehrzahl: 'Wörter',    nativ: '詞',   fragen: ['bedeutung', 'lesung'] },
       // Gespräche (eigener Lernpfad, Level = Bereich, js/gespraeche.js):
-      // Satzmuster und Wörter je Bereich, gelernt über den Gespräche-Bildschirm
-      // (nicht in den normalen Lektionen), laufen dann im selben SRS mit. Auf
-      // der Karte vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
+      // Satzmuster und Wörter je Situation, mit eigenen Lektionen und
+      // Wiederholungen. Auf der Karte vorn Deutsch, gefragt ist das Mandarin,
+      // selbst bewertet.
       muster:    { titel: 'Muster',   mehrzahl: 'Muster',    nativ: '句型', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
       gwort:     { titel: 'Gesprächswort', mehrzahl: 'Gesprächswörter', nativ: '生詞', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
     },
@@ -39,6 +46,12 @@ export const SPRACHEN = {
     },
   },
 };
+
+// Typen eines Bereichs; ohne Bereich (Kurdisch, „Alle Wiederholungen“) alle.
+export function typenVon(lang, bereich = null) {
+  const s = SPRACHEN[lang];
+  return bereich ? s.bereiche[bereich].typen : Object.keys(s.typen);
+}
 
 export const FRAGE_TITEL = { bedeutung: 'Bedeutung', lesung: 'Lesung' };
 
