@@ -9,7 +9,7 @@
 // vorkommt (zh ist der Schlüssel des Lernstands: muster:<zh>, gwort:<zh>).
 // Ersetzt alle bisherigen Gesprächskarten (auch die alten Satz-Karten 'satz').
 //
-// Aufruf: node scripts/seed_gespraeche.mjs [--dry-run]
+// Aufruf: node scripts/seed_gespraeche.mjs [--dry-run | --abgleich [--schreiben]]
 // Braucht SUPABASE_SECRET_KEY in .env (wird nie ausgegeben).
 
 import { readFileSync } from 'node:fs';
@@ -52,6 +52,26 @@ const env = Object.fromEntries(readFileSync(new URL('.env', WURZEL), 'utf8').spl
 const KEY = env.SUPABASE_SECRET_KEY;
 if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt in .env'); process.exit(1); }
 const HEAD = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+
+// --abgleich: nur Karten anfassen, deren Inhalt sich geändert hat (zeigt alt → neu,
+// mit --schreiben live). Neue oder gelöschte Karten brauchen den vollen Lauf.
+if (process.argv.includes('--abgleich')) {
+  const r = await fetch(`${SUPA_URL}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(muster,gwort)&select=id,item_type,data`, { headers: HEAD });
+  if (!r.ok) throw new Error(`Lesen: ${r.status} ${await r.text()}`);
+  const da = new Map((await r.json()).map(z => [`${z.item_type}:${z.data.zh}`, z]));
+  const gleich = (a, b) => JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(a).sort()) && JSON.stringify(a.beispiele) === JSON.stringify(b.beispiele);
+  const norm = d => ({ ...d, beispiele: d.beispiele?.map(({ zh, zhuyin, de }) => ({ zh, zhuyin, de })) });
+  for (const z of zeilen) {
+    const alt = da.get(`${z.item_type}:${z.data.zh}`);
+    if (!alt) { console.log(`fehlt in der Datenbank: ${z.item_type}:${z.data.zh}`); continue; }
+    if (gleich(norm(z.data), norm(alt.data))) continue;
+    console.log(`${z.item_type}:${z.data.zh}  ${alt.data.de} → ${z.data.de}${z.data.beispiele ? '  (Beispiele)' : ''}`);
+    if (!process.argv.includes('--schreiben')) continue;
+    const p = await fetch(`${SUPA_URL}/rest/v1/vocab_items?id=eq.${alt.id}`, { method: 'PATCH', headers: { ...HEAD, Prefer: 'return=minimal' }, body: JSON.stringify({ data: z.data }) });
+    if (!p.ok) throw new Error(`Ändern: ${p.status} ${await p.text()}`);
+  }
+  process.exit(0);
+}
 
 const del = await fetch(`${SUPA_URL}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(satz,muster,gwort)`, { method: 'DELETE', headers: HEAD });
 if (!del.ok) throw new Error(`Löschen: ${del.status} ${await del.text()}`);

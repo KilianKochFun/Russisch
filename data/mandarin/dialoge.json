@@ -30,7 +30,7 @@
           {"zh": "沒問題", "py": "mei2 wen4 ti2", "de": "kein Problem"},
           {"zh": "中文", "py": "zhong1 wen2", "de": "Chinesisch"},
           {"zh": "英文", "py": "ying1 wen2", "de": "Englisch"},
-          {"zh": "捷運站", "py": "jie2 yun4 zhan4", "de": "MRT-Station (U-Bahn)"},
+          {"zh": "捷運站", "py": "jie2 yun4 zhan4", "de": "U-Bahn-Station (MRT)"},
           {"zh": "廁所", "py": "ce4 suo3", "de": "Toilette"},
           {"zh": "前面", "py": "qian2 mian4", "de": "vorne"},
           {"zh": "那邊", "py": "na4 bian1", "de": "dort drüben"},
@@ -40,7 +40,7 @@
         "kontext": [
           {"titel": "不會 – Danke auf Taiwanisch", "text": "Auf 謝謝 antwortet man in Taiwan meist 不會 oder 不客氣. 不會 ist lockerer und viel häufiger."},
           {"titel": "不好意思 oder 對不起", "text": "不好意思 hört man ständig: zum Ansprechen, beim Vorbeigehen, bei Kleinigkeiten. 對不起 ist eine echte Entschuldigung."},
-          {"titel": "捷運 – die MRT", "text": "Die U-Bahn heißt in Taiwan 捷運 (MRT), die Station 捷運站."},
+          {"titel": "捷運 – die U-Bahn (MRT)", "text": "Die U-Bahn heißt in Taiwan 捷運 (MRT), die Station 捷運站."},
           {"titel": "掰掰", "text": "Kommt vom englischen „bye-bye“ und ist in Taiwan ganz normal, auch bei Fremden. 再見 ist etwas förmlicher."}
         ]
       },
@@ -104,7 +104,7 @@
             {
               "zeilen": [
                 {"wer": "info", "de": "Du suchst die U-Bahn."},
-                {"wer": "du", "zh": "請問捷運站在哪裡？", "py": "qing3 wen4 jie2 yun4 zhan4 zai4 na3 li3", "de": "Entschuldigung, wo ist die MRT-Station?"},
+                {"wer": "du", "zh": "請問捷運站在哪裡？", "py": "qing3 wen4 jie2 yun4 zhan4 zai4 na3 li3", "de": "Entschuldigung, wo ist die U-Bahn-Station (MRT)?"},
                 {"wer": "andere", "zh": "在前面，走路五分鐘。", "py": "zai4 qian2 mian4 zou3 lu4 wu3 fen1 zhong1", "de": "Da vorne, fünf Minuten zu Fuß."}
               ]
             },
