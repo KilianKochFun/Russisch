@@ -142,8 +142,8 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         ${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
       }
       case 'lesung':
-        return `<div class="is-lesung">${cjk(lesungen(d).join(' · '))}${ton ? ' <button class="klein" data-a="hoeren">🔊 Anhören</button>' : ''}</div>
-          <dl>${zeile('seltene Lesungen', (d.weitere_lesungen || []).map(w => cjk(w.zhuyin)).join(' · '))}</dl>
+        return `<div class="is-lesung">${cjk(lesungen(d).join(', '))}${ton ? ' <button class="klein" data-a="hoeren">🔊 Anhören</button>' : ''}</div>
+          <dl>${zeile('seltene Lesungen', (d.weitere_lesungen || []).map(w => cjk(w.zhuyin)).join(', '))}</dl>
           ${notizHtml('lesung', 'Eigene Eselsbrücke zur Lesung')}`;
       case 'woerter': {
         const w = alle.filter(i => i.typ === 'word' && i.d.zeichen.includes(d.zeichen));

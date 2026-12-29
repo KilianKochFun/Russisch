@@ -131,7 +131,7 @@ function pruefeLesung(item, eingabe) {
 export function erwartet(item, frage) {
   const d = item.d;
   if (frage === 'bedeutung') return d.de || d.name || d.meaning || '';
-  if (item.typ === 'character' || item.typ === 'word') return lesungen(d).join(' · ');
+  if (item.typ === 'character' || item.typ === 'word') return lesungen(d).join(', ');   // kein „·“: sieht aus wie der Punkt für den leichten Ton
   return d.de;
 }
 

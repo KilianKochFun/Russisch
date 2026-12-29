@@ -130,7 +130,7 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   die betroffenen Karten geändert werden.
 - **Lesungen wie WaniKani** (Kilian, 25.12.2026): Alle gängigen Lesungen stehen
   auf der Karte und jede zählt als richtig. Gängig = kommt in den TOCFL-Wörtern
-  vor (`zhuyin` vorn, weitere in `auch_lesungen`, z. B. 便 ㄅㄧㄢˋ · ㄆㄧㄢˊ).
+  vor (`zhuyin` vorn, weitere in `auch_lesungen`, z. B. 便 ㄅㄧㄢˋ, ㄆㄧㄢˊ; Komma, weil „·“ wie der leichte Ton aussieht).
   Alles andere aus dem Wörterbuch ist „seltene Lesung“ (`weitere_lesungen`):
   nur im Info-Teil, beim Tippen ein Hinweis statt falsch. Gesprochen wird die
   vordere.

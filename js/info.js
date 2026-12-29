@@ -31,9 +31,9 @@ export function infoHtml(item, alle = []) {
         .filter(x => x && !/^CL:/.test(x))
         .map(x => x.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim());
       if (englisch.length) html += zeile('Englisch', e([...new Set(englisch)].join(' · ')));
-      html += zeile('Lesung', `<span class="cjk">${e(lesungen(d).join(' · '))}</span>`);
+      html += zeile('Lesung', `<span class="cjk">${e(lesungen(d).join(', '))}</span>`);
       if (d.weitere_lesungen?.length) {
-        html += zeile('seltene Lesungen', `<span class="cjk">${d.weitere_lesungen.map(w => e(w.zhuyin)).join(' · ')}</span>`);
+        html += zeile('seltene Lesungen', `<span class="cjk">${d.weitere_lesungen.map(w => e(w.zhuyin)).join(', ')}</span>`);
       }
       if (item.typ === 'character' && d.zerlegung?.length) {
         const teil = t => t.bild && !t.z ? `<img class="bstn klein" src="${e(t.bild)}" alt="">` : `<span class="cjk">${e(t.z)}</span>`;

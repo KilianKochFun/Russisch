@@ -243,7 +243,7 @@ test('Gängige Lesungen zählen alle, seltene geben nur einen Hinweis', () => {
   assert.equal(pruefe(zi, 'lesung', 'zi').ergebnis, 'warnung');          // nicht heimlich als Neutralton
   assert.equal(pruefe(can, 'lesung', 'can1').ergebnis, 'richtig');
   assert.equal(pruefe(can, 'lesung', 'san1').ergebnis, 'warnung');
-  assert.equal(erwartet(bian, 'lesung'), 'ㄅㄧㄢˋ · ㄆㄧㄢˊ');
+  assert.equal(erwartet(bian, 'lesung'), 'ㄅㄧㄢˋ, ㄆㄧㄢˊ');
 });
 
 test('Angezeigt wird nur Zhuyin, nie Pinyin', () => {
