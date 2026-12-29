@@ -72,12 +72,18 @@ async function texte() {
 }
 
 async function vorhandene() {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/list/${BUCKET}`, {
-    method: 'POST', headers: { ...HEAD, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prefix: SPRACHE, limit: 100000 }),
-  });
-  if (!r.ok) throw new Error(`Bucket-Liste: ${r.status} ${await r.text()} — Migration eingespielt?`);
-  return new Set((await r.json()).map(o => `${SPRACHE}/${o.name}`));
+  // In Blöcken lesen: Der Speicher gibt nicht beliebig viele Namen auf einmal heraus.
+  const da = new Set();
+  for (let von = 0; ; von += 1000) {
+    const r = await fetch(`${SUPA_URL}/storage/v1/object/list/${BUCKET}`, {
+      method: 'POST', headers: { ...HEAD, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: SPRACHE, limit: 1000, offset: von, sortBy: { column: 'name', order: 'asc' } }),
+    });
+    if (!r.ok) throw new Error(`Bucket-Liste: ${r.status} ${await r.text()} — Migration eingespielt?`);
+    const teil = await r.json();
+    for (const o of teil) da.add(`${SPRACHE}/${o.name}`);
+    if (teil.length < 1000) return da;
+  }
 }
 
 async function googleMp3(text) {
