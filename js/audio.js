@@ -10,6 +10,24 @@ const CACHE = 'audio-v1';
 const fehlt = new Set();
 let aktuell = null;
 let auftrag = 0;
+let beende = null;        // löst das Warten auf das Ende der laufenden Aufnahme
+
+// Mehrere Sätze hintereinander (js/hoeren.js) laufen über EIN Audio-Element:
+// Safari auf iPhone und iPad erlaubt Ton ohne neuen Fingertipp nur einem
+// Element, das beim Antippen schon einmal gespielt hat. entsperre() gehört
+// deshalb direkt in den Klick und spielt 50 ms Stille.
+let dauerElement = null;
+export function entsperre() {
+  if (dauerElement) return;
+  dauerElement = new Audio();
+  const n = 400, kopf = new DataView(new ArrayBuffer(44)), text = (o, s) => [...s].forEach((c, i) => kopf.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); kopf.setUint32(4, 36 + n, true); text(8, 'WAVEfmt ');
+  kopf.setUint32(16, 16, true); kopf.setUint16(20, 1, true); kopf.setUint16(22, 1, true);
+  kopf.setUint32(24, 8000, true); kopf.setUint32(28, 8000, true); kopf.setUint16(32, 1, true); kopf.setUint16(34, 8, true);
+  text(36, 'data'); kopf.setUint32(40, n, true);
+  dauerElement.src = URL.createObjectURL(new Blob([kopf.buffer, new Uint8Array(n).fill(128)], { type: 'audio/wav' }));
+  dauerElement.play().catch(() => {});
+}
 
 // Muss mit audioPfad() in scripts/audio_zh.js übereinstimmen.
 function pfad(sprache, text) {
@@ -64,6 +82,8 @@ async function ladeEcht(p) {
 export function stopp() {
   auftrag++;
   if (aktuell) { aktuell.pause(); aktuell = null; }
+  beende?.();
+  beende = null;
   if ('speechSynthesis' in globalThis) speechSynthesis.cancel();
 }
 
@@ -88,14 +108,14 @@ async function geraeteStimme(sprache) {
     || alle.find(v => norm(v.lang).startsWith(basis + '-'))
     || null;
 }
-async function sprichMitGeraet(text, sprache, bisEnde, meiner) {
+async function sprichMitGeraet(text, sprache, bisEnde, meiner, tempo = 1) {
   if (!('speechSynthesis' in globalThis)) { globalThis.dispatchEvent?.(new CustomEvent('ton-fehlt')); return false; }
   const v = await geraeteStimme(sprache);
   if (!v) { globalThis.dispatchEvent?.(new CustomEvent('ton-fehlt')); return false; }
   if (meiner !== auftrag) return false;
   const u = new SpeechSynthesisUtterance(text);
-  u.voice = v; u.lang = v.lang; u.rate = 0.85;
-  const ende = new Promise(r => { u.onend = u.onerror = () => r(); });
+  u.voice = v; u.lang = v.lang; u.rate = 0.85 * tempo;
+  const ende = new Promise(r => { beende = r; u.onend = u.onerror = () => r(); });
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
   status(false);
@@ -124,24 +144,29 @@ export async function spiele(ton, sprache, opt = {}) {
   try { return await spieleIntern(ton, sprache, opt); } finally { status(false); }
 }
 
-async function spieleIntern(ton, sprache, { bisEnde = false } = {}) {
+// tempo: 1 = normal, kleiner = langsamer (die Tonhöhe bleibt gleich);
+// dauerhaft: über das gemeinsame Element (siehe entsperre).
+async function spieleIntern(ton, sprache, { bisEnde = false, tempo = 1, dauerhaft = false } = {}) {
   stopp();
   const meiner = auftrag;
   const text = typeof ton === 'object' ? (ton.schluessel || ton.text) : ton;
   const ersatz = String((typeof ton === 'object' ? ton.text : ton) || text).trim();
   const p = pfad(sprache, text.trim());
-  if (fehlt.has(p)) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner);
+  if (fehlt.has(p)) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner, tempo);
   let blob;
   try { blob = await lade(p); } catch { blob = null; }
   if (meiner !== auftrag) return false;
-  if (!blob) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner);
+  if (!blob) return sprichMitGeraet(ersatz, sprache, bisEnde, meiner, tempo);
   const url = URL.createObjectURL(blob);
-  const a = new Audio(url);
+  const a = (dauerhaft && dauerElement) || new Audio();
+  a.src = url;
+  a.defaultPlaybackRate = a.playbackRate = tempo;
   aktuell = a;
   const ende = new Promise(r => {
+    beende = r;                                        // stopp() beendet auch
     a.addEventListener('ended', r, { once: true });
-    a.addEventListener('pause', r, { once: true });   // stopp() beendet auch
-  }).then(() => URL.revokeObjectURL(url));
+    if (a !== dauerElement) a.addEventListener('pause', r, { once: true });
+  }).then(() => setTimeout(() => URL.revokeObjectURL(url), 2000));   // lädt evtl. noch, wenn gleich gestoppt wird
   try { await a.play(); } catch { URL.revokeObjectURL(url); return false; }
   status(false);
   if (bisEnde) await ende;

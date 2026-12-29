@@ -89,7 +89,7 @@ export const kartenText = item => [anzeige(item), item.d.de || item.d.name].filt
 
 // ── Liste aller Fragen ───────────────────────────────────────────────────────
 
-// ctx dazu: oeffne(key) für Karten, oeffneSzene(nr, id) für Dialoge
+// ctx dazu: oeffne(key) für Karten, oeffneSzene(nr, id) für Dialoge, oeffneHoeren(id)
 export function zeigeFragen(ziel, ctx) {
   const nachKey = new Map(ctx.items.map(i => [i.key, i]));
   const kopf = f => {
@@ -114,6 +114,8 @@ export function zeigeFragen(ziel, ctx) {
   ziel.querySelectorAll('[data-fr-zu]').forEach(k => k.onclick = () => { schliesse(ctx, k.dataset.frZu); zeigeFragen(ziel, ctx); });
   ziel.querySelectorAll('[data-fr-key]').forEach(k => k.onclick = () => {
     const [art, nr, id] = k.dataset.frKey.split(':');
-    if (art === 'szene') ctx.oeffneSzene(Number(nr), id); else ctx.oeffne(k.dataset.frKey);
+    if (art === 'szene') ctx.oeffneSzene(Number(nr), id);
+    else if (art === 'hoeren') ctx.oeffneHoeren(nr);
+    else ctx.oeffne(k.dataset.frKey);
   });
 }

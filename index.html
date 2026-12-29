@@ -301,7 +301,7 @@
   .chat .blase.du.offen .de { font-size: 1.1rem; }
   .chat .wer { font-size: .75rem; color: var(--leise); }
   .chat .zh { font-family: var(--cjk); font-size: 1.5rem; display: flex; align-items: center; gap: 8px; }
-  .chat .zy { font-family: var(--cjk); color: var(--leise); }
+  .chat .zy { font-family: var(--cjk); color: var(--leise); word-break: keep-all; }   /* Tonzeichen bleiben bei ihrer Silbe */
   .chat.ohne-zhuyin .zy { display: none; }
   .chat .warte { display: flex; align-items: center; gap: 10px; color: var(--leise); }
   .chat [data-ton] { padding: 2px 10px; min-height: 34px; font-size: .95rem; }
@@ -360,6 +360,28 @@
   .chat .urteil.ja { color: var(--gruen-text); } .chat .urteil.nein { color: var(--rot-text); }
   .chat-leiste { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); }
   .dialog .z.spielt { outline: 2px solid var(--akzent); }
+  /* Hören: Kreise zeigen, wer gerade spricht; drei Antworten untereinander */
+  .chat .blase.spielt { outline: 2px solid var(--akzent); }
+  .hoer-heute { display: grid; gap: 10px; }
+  .hoer-heute .breit-knopf { margin-top: 4px; }
+  .hoer-liste { display: grid; gap: 10px; }
+  .hoer-liste button { display: grid; gap: 10px; text-align: left; }
+  .hoer-liste .balken { display: block; }
+  .hoer-personen { display: flex; justify-content: center; gap: 36px; margin: 22px 0 8px; }
+  .hoer-personen > div { display: grid; justify-items: center; gap: 8px; min-width: 96px; color: var(--leise); }
+  .hoer-kreis { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem;
+                background: var(--flaeche); border: 2px solid var(--rand); filter: grayscale(1); opacity: .6; transition: transform .15s, border-color .15s; }
+  .spricht .hoer-kreis { border-color: var(--akzent); filter: none; opacity: 1; transform: scale(1.08); }
+  .hoer-personen .spricht { color: var(--text); font-weight: 600; }
+  .hoer-satz { text-align: center; margin: 14px 0; }
+  .hoer-frage { color: var(--text); font-size: 1.25rem; text-align: center; margin: 18px 0 14px; }
+  .hoer-antworten { display: grid; gap: 10px; }
+  .hoer-antwort { display: grid; grid-template-columns: 2em 1fr; gap: 10px; align-items: center; text-align: left; padding: 15px 16px; font-size: 1.05rem; }
+  .hoer-antwort:disabled { opacity: 1; }
+  .hoer-antwort.blass:disabled { opacity: .5; }
+  .hoer-nochmal { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  .hoer-text { margin-top: 20px; }
+  .hoer-falsch { margin-bottom: 12px; }
   .typ-component .vorn, .mini.typ-component { background: var(--baustein); }
   .typ-character .vorn, .mini.typ-character { background: var(--zeichen); }
   .typ-word .vorn, .mini.typ-word { background: var(--wort); }

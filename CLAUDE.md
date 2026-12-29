@@ -70,7 +70,7 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 
 ## Zwei Bereiche: Vokabeln und Gespräche (Kilian, 25.12.2026)
 
-Die Startseite (`zeigeStart` in `js/app.js`) bietet zwei Bereiche: **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
+Die Startseite (`zeigeStart` in `js/app.js`) bietet zwei Lernbereiche mit Karten: **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
 Gespräche** (Muster, Wörter, Dialog). Beide sind eigene WaniKani-Systeme mit
 eigenem Level, eigenen Lektionen, Wiederholungen, Statistik und
 Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
@@ -80,11 +80,35 @@ Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
 - `ctx.items` sind immer ALLE Karten der Sprache (für Verweise und
   Beispielsätze), `ctx.auswahl` nur die des Bereichs (für Wiederholungen).
 
+## 聽力 Hören (Kilian, 29.12.2026)
+
+Dritter Knopf auf der Startseite, weil die Seite zu wenig Hören hatte
+(Gesprächskarten sind Deutsch → Mandarin, der Chat ist lange gesperrt).
+**Von Anfang an offen, ohne Level, ohne SRS, kein Rückstand.**
+- Ablauf: kurzes Gespräch ohne Text hören → Frage auf Deutsch mit **drei
+  Antworten auf A, B, C** → Text, Zhuyin, Deutsch, jeder Satz einzeln. Vor der
+  Antwort steht nie Mandarin da. Beim Hören und danach: A langsam, B weiter,
+  C nochmal.
+- Runde = 10 am Tag (`AM_TAG`): früher Falsches zuerst, dann höchstens 6 neue
+  der Reihe nach, dann am längsten nicht Gehörtes (`baueRunde`). „Nur eine
+  Situation“ geht auch.
+- Inhalt: `data/mandarin/hoeren.json`, 98 Stücke. **Nur Sätze, die im selben
+  Bereich in `dialoge.json` stehen** (`npm test` prüft es), also kein
+  ungeprüftes Mandarin und keine neuen Aufnahmen. Die erste Antwort ist
+  richtig, die App mischt. Falsche Antworten müssen eindeutig falsch sein.
+  `id` nie ändern, daran hängt der Stand.
+- Stand in `settings.data.app2.hoeren` (`{ tag, heute, stuecke }`); mehrere
+  Geräte werden zusammengeführt (`vereineHoerStand`), nicht überschrieben.
+- Ton: alle Sätze eines Gesprächs laufen über ein Audio-Element
+  (`entsperre()` im Klick), sonst bleibt Safari nach dem ersten Satz still.
+- Ideen für später: ganze Gespräche mit mehreren Fragen, zweite Stimme (bisher
+  spricht eine Stimme beide Personen).
+
 ## Fragen und Vorschläge (Kilian, 25.12.2026)
 
 An jeder Karte und jeder Dialog-Szene steht unten „💬 Frage oder Vorschlag“,
 getrennt von den Eselsbrücken (`js/fragen.js`, Tabelle `meldungen`, Schlüssel
-der Szenen `szene:<Level>:<id>`). „💬 Fragen“ auf der Startseite und im
+der Szenen `szene:<Level>:<id>`, der Hörstücke `hoeren:<id>`). „💬 Fragen“ auf der Startseite und im
 Überblick zeigt alle. **Sagt Kilian „guck die Fragen durch“:**
 `node --env-file=.env scripts/fragen.mjs` listet die offenen,
 `… <id> bleibt|geaendert "Antwort"` beantwortet sie; die Antwort steht dann in
@@ -239,6 +263,8 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/gespraeche.js` | Gespräche: Dialoge durchlesen, Chat, Schema-Blatt |
 | `js/fragen.js` | Fragen und Vorschläge an Karten und Szenen, Liste |
 | `js/dialoge.js` | Gespräch aus Szenen bauen, Lernpfad, Daten prüfen — rein, getestet |
+| `js/hoeren.js` | Hören: Übersicht, Runde, Auflösung |
+| `js/hoerlogik.js` | Hören: Runde bauen, Stand, Daten prüfen — rein, getestet |
 | `js/widgets.js` | Widgets des Überblicks |
 | `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |

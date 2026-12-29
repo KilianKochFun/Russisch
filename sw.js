@@ -3,7 +3,7 @@
 // Hintergrund aktualisieren (Änderungen greifen beim nächsten Start).
 // Supabase-Aufrufe werden nie gecacht; die Aufnahmen liegen in `audio-v1`
 // (füllt js/audio.js) und überleben jedes Update.
-const VERSION = 'lernen-v38';
+const VERSION = 'lernen-v39';
 
 const SHELL = [
   '.', 'index.html', 'manifest.json', 'icon.svg', 'favicon.ico',
@@ -13,7 +13,8 @@ const SHELL = [
   'js/app.js', 'js/audio.js', 'js/config.js', 'js/daten.js', 'js/freischalten.js', 'js/html.js',
   'js/info.js', 'js/karte.js', 'js/lernen.js', 'js/pruefen.js', 'js/sitzung.js', 'js/sprachen.js',
   'js/srs.js', 'js/supabase.js', 'js/zhuyin.js', 'js/gespraeche.js', 'js/statistik.js', 'js/widgets.js', 'js/itemseite.js',
-  'js/dialoge.js', 'js/fragen.js', 'data/mandarin/dialoge.json',
+  'js/dialoge.js', 'js/fragen.js', 'js/hoeren.js', 'js/hoerlogik.js',
+  'data/mandarin/dialoge.json', 'data/mandarin/hoeren.json',
 ];
 
 self.addEventListener('install', e => {

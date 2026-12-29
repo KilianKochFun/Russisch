@@ -16,6 +16,7 @@ import { aufraeumen } from './karte.js';
 import { ladeSzenen, erfolgeVon, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
 import { lernpfad, offeneLektionen, aktuellesLevel, gespraechSperre } from './dialoge.js';
 import { zeigeFragen, fragenKnopf } from './fragen.js';
+import { zeigeHoeren, zeigeStueck, hoerZeile } from './hoeren.js';
 
 const app = document.getElementById('app');
 const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen }
@@ -197,7 +198,9 @@ async function zeigeStart() {
     <button class="alle-wdh" data-a="alle" ${alle.nWdh ? '' : 'disabled'}><span>Alle Wiederholungen<small class="leise">Vokabeln und Gespräche zusammen</small></span><b>${alle.nWdh}</b></button>
     <div class="raster" id="bereiche">${Object.entries(s.bereiche).map(([id, b]) => `
       <button class="sprache kachel" data-bereich="${id}"><div class="gross">${e(b.nativ)}</div><div>${e(b.titel)}</div>
-        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}</div></button>`).join('')}</div>
+        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}</div></button>`).join('')}
+      <button class="sprache kachel" data-a="hoeren-bereich"><div class="gross">聽力</div><div>Hören</div>
+        <div class="leise" data-z><span>${hoerZeile()}</span></div></button></div>
     <div class="knoepfe" style="margin-top:22px">
       <button data-a="fragen">${fragenKnopf(z.fragen)}</button>
       <button data-a="liste">🏆 Bestenliste</button>
@@ -206,6 +209,7 @@ async function zeigeStart() {
   app.querySelector('[data-a=alle]').onclick = () => starteWiederholung(app, kontext(lang, null, zeigeStart));
   app.querySelector('[data-a=fragen]').onclick = () => oeffneFragen(lang, zeigeStart);
   app.querySelector('[data-a=liste]').onclick = zeigeBestenliste;
+  app.querySelector('[data-a=hoeren-bereich]').onclick = () => zeigeHoeren(app, kontext(lang, null, zeigeStart));
   app.querySelector('[data-a=einst]').onclick = () => zeigeEinstellungen();
   app.querySelectorAll('[data-bereich]').forEach(k => k.onclick = () => zeigeUeberblick(lang, k.dataset.bereich));
   planeNeuZeichnen(lang, app.querySelector('#bereiche'), zeigeStart);
@@ -221,6 +225,7 @@ function oeffneFragen(lang, zurueck) {
       const b = zustand[lang].szenen.find(x => x.nr === nr);
       if (b) zeigeLesen(app, kontext(lang, 'gespraeche', hier), b, id);
     },
+    oeffneHoeren: id => zeigeStueck(app, kontext(lang, null, hier), id),
   });
 }
 
@@ -506,6 +511,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !daten.aktuellerNutzer()) return;
   if (!app.querySelector('.widgets, #bereiche')) return;
   await daten.abschicken().catch(() => {});
+  await daten.frischeHoeren().catch(() => {});
   for (const lang of Object.keys(zustand)) {
     try {
       zustand[lang].stand = await daten.ladeStand(lang);

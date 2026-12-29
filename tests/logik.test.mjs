@@ -617,3 +617,68 @@ test('Dialoge durchlesen: jede Szene und jede Variante ist da, nichts bleibt off
     }
   }
 });
+
+// ── Hören (js/hoerlogik.js, data/mandarin/hoeren.json) ───────────────────────
+
+const hoerDaten = () => ({
+  roh: JSON.parse(lies(new URL('../data/mandarin/hoeren.json', import.meta.url), 'utf8')).stuecke,
+  bereiche: JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8')).bereiche,
+});
+
+test('Hör-Daten: nur Sätze aus dialoge.json, je drei verschiedene Antworten, jeder Bereich hat genug', async () => {
+  const { pruefeStuecke, baueStuecke, AM_TAG } = await import('../js/hoerlogik.js');
+  const { roh, bereiche } = hoerDaten();
+  assert.deepEqual(pruefeStuecke(roh, bereiche), []);
+  const s = baueStuecke(roh, bereiche);
+  assert.equal(s.length, roh.length);
+  for (const x of s) for (const z of x.zeilen) assert.ok(z.zh && z.py && z.de && (z.wer === 'du' || z.wer === 'andere'));
+  for (const b of bereiche) assert.ok(s.filter(x => x.bereich === b.nr).length >= AM_TAG, b.titel);
+  // Fehler werden gefunden
+  const f = pruefeStuecke([{ ...roh[0], zeilen: ['a 我不在這裡。'] }, { ...roh[0], antworten: ['x', 'x', 'y'] }], bereiche);
+  assert.equal(f.length, 3);
+});
+
+test('Hör-Runde: Falsches zuerst, dann Neues der Reihe nach, dann am längsten nicht Gehörtes', async () => {
+  const { baueRunde, merkeAntwort, AM_TAG, NEU_MAX } = await import('../js/hoerlogik.js');
+  const alle = Array.from({ length: 40 }, (_, i) => ({ id: 's' + i, bereich: i < 30 ? 1 : 2, antworten: ['r', 'f', 'g'] }));
+  const ids = r => r.map(x => x.id).sort((a, b) => a.slice(1) - b.slice(1));
+  // erster Tag: die ersten zehn
+  const r1 = baueRunde(alle, null, '2027-01-01');
+  assert.deepEqual(ids(r1), alle.slice(0, AM_TAG).map(s => s.id));
+  let stand = null;
+  for (const [n, s] of alle.slice(0, 10).entries()) stand = merkeAntwort(stand, s.id, n >= 2, '2027-01-01');
+  assert.equal(stand.heute, 10);
+  // nochmal am selben Tag: Neues, nicht das eben Gehörte
+  assert.deepEqual(ids(baueRunde(alle, stand, '2027-01-01')), alle.slice(10, 20).map(s => s.id));
+  // nächster Tag: 2 falsche, 6 neue, 2 alte
+  const r2 = ids(baueRunde(alle, stand, '2027-01-02'));
+  assert.equal(r2.length, AM_TAG);
+  assert.ok(r2.includes('s0') && r2.includes('s1'));
+  assert.equal(r2.filter(id => Number(id.slice(1)) >= 10).length, NEU_MAX);
+  // nur ein Bereich; und wenn alles heute gehört wurde, kommt trotzdem eine Runde
+  assert.ok(baueRunde(alle, stand, '2027-01-02', { bereich: 2 }).every(s => s.bereich === 2));
+  let voll = null;
+  for (const s of alle) voll = merkeAntwort(voll, s.id, s.id !== 's7', '2027-01-03');
+  const r3 = baueRunde(alle, voll, '2027-01-03');
+  assert.equal(r3.length, AM_TAG);
+  assert.ok(r3.some(s => s.id === 's7'), 'heute Falsches vor heute Richtigem');
+  // neuer Tag zählt von vorn
+  assert.equal(merkeAntwort(stand, 's3', true, '2027-01-02').heute, 1);
+});
+
+test('Hörstand von zwei Geräten: je Stück zählt die neuere Antwort, nichts geht verloren', async () => {
+  const { merkeAntwort, vereineHoerStand, hoerUebersicht, mischeAntworten } = await import('../js/hoerlogik.js');
+  let handy = merkeAntwort(null, 'a', false, '2027-01-01');
+  let laptop = merkeAntwort(handy, 'a', true, '2027-01-02');
+  handy = merkeAntwort(handy, 'b', true, '2027-01-02');
+  const z = vereineHoerStand(handy, laptop);
+  assert.deepEqual(z, vereineHoerStand(laptop, handy));
+  assert.equal(z.stuecke.a.r, 1);
+  assert.equal(z.stuecke.b.r, 1);
+  assert.equal(z.heute, 2);
+  assert.deepEqual(vereineHoerStand(null, handy), handy);
+  assert.equal(vereineHoerStand(null, null), undefined);
+  assert.deepEqual(hoerUebersicht([{ id: 'a', bereich: 1 }, { id: 'c', bereich: 1 }], z), [{ bereich: 1, gesamt: 2, verstanden: 1 }]);
+  const m = mischeAntworten({ antworten: ['r', 'f', 'g'] });
+  assert.deepEqual(m.filter(x => x.richtig).map(x => x.text), ['r']);
+});

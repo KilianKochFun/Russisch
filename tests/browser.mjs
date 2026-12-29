@@ -394,6 +394,57 @@ try {
   const lektNachher = Number(await seite.textContent('[data-a=lekt] b'));
   pruefe(lektNachher === nLekt - 5, `Gesprächskarten zählen nicht zu den normalen Lektionen (${lektNachher} = ${nLekt} − 5)`);
 
+  console.log('Hören');
+  await seite.click('[data-a=zurueck]');                 // → Start
+  await seite.waitForSelector('#bereiche');
+  pruefe((await seite.textContent('[data-a=hoeren-bereich]')).includes('Heute 0 von 10'), 'Startseite: Hören, heute 0 von 10');
+  await seite.click('[data-a=hoeren-bereich]');
+  await seite.waitForSelector('.hoer-liste');
+  pruefe(await seite.locator('.hoer-liste [data-nur]').count() === 4, 'vier Situationen zur Wahl');
+  await bild('17-hoeren');
+  await seite.click('[data-a=start]');
+  await seite.waitForSelector('.hoer-personen');
+  const hoerStuecke = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/hoeren.json'), 'utf8')).stuecke;
+  const cjk = /[\u4e00-\u9fff]/;
+  let hoerOk = true, hoerLayout = true;
+  for (let n = 0; n < 10; n++) {
+    if (cjk.test(await seite.textContent('#hoer'))) hoerOk = false;                  // vor der Antwort kein Mandarin
+    if (n === 0) await bild('17a-hoeren-zuhoeren');
+    await seite.keyboard.press('b');
+    await seite.waitForSelector('.hoer-antwort');
+    if (n === 0) await bild('17b-hoeren-frage');
+    if (cjk.test(await seite.textContent('#hoer'))) hoerOk = false;
+    const frage = await seite.textContent('.hoer-frage');
+    const texte = await seite.locator('.hoer-antwort > span:last-child').allTextContents();
+    const passt = hoerStuecke.filter(s => s.frage === frage && [...s.antworten].sort().join() === [...texte].sort().join());
+    if (!passt.length) hoerOk = false;
+    // die ersten zwei absichtlich falsch, sonst richtig (gleiche Frage mit denselben Antworten: über die Auflösung geprüft)
+    const richtig = texte.indexOf(passt[0].antworten[0]);
+    await seite.keyboard.press('abc'[n < 2 ? (richtig + 1) % 3 : richtig]);
+    await seite.waitForSelector('.hoer-text .zh');
+    if (await seite.locator('.hoer-antwort.ok').count() !== 1) hoerOk = false;
+    if (n === 0) await bild('17c-hoeren-antwort');
+    if (await seite.evaluate(() => document.documentElement.scrollWidth > innerWidth)) hoerLayout = false;
+    await seite.keyboard.press('b');
+  }
+  await seite.waitForSelector('#hoer h1');
+  pruefe(hoerOk, 'vor der Antwort kein Mandarin zu sehen, danach Text und genau eine richtige Antwort');
+  pruefe(hoerLayout, 'nichts breiter als der Bildschirm');
+  const hoerEnde = await seite.textContent('#hoer h1');
+  pruefe(/^[678] von 10 verstanden$/.test(hoerEnde) && await seite.locator('.hoer-falsch').count() === 10 - parseInt(hoerEnde), `Ergebnis mit den falschen Gesprächen (${hoerEnde})`);
+  await bild('17d-hoeren-ende');
+  await seite.waitForTimeout(2500);
+  const hoerStand = (await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json())[0].data.app2.hoeren;
+  pruefe(hoerStand.heute === 10 && Object.keys(hoerStand.stuecke).length === 10, 'Stand gespeichert: 10 heute');
+  await seite.keyboard.press('a');
+  await seite.waitForSelector('.hoer-liste');
+  await seite.keyboard.press('a');
+  await seite.waitForSelector('#bereiche');
+  pruefe((await seite.textContent('[data-a=hoeren-bereich]')).includes('Heute 10 gehört'), 'Startseite: heute 10 gehört');
+  await bild('17e-start');
+  await seite.click('[data-bereich=vokabeln]');
+  await seite.waitForSelector('.widgets');
+
   console.log('Einstellungen, Bestenliste');
   await seite.click('[data-a=zurueck]');                 // → Start
   await seite.click('text=Einstellungen');
