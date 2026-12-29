@@ -161,7 +161,7 @@ function levelWidget(d) {
 }
 
 // Dasselbe für Gespräche: Level = Situation mit Karten und Dialogen. Durchlesen
-// und „Muster & Kontext“ gehen immer, üben, sobald das Level frei ist.
+// und „Muster & Kontext“ gehen immer; Hören und Sprechen, sobald 90 % der Karten sitzen.
 function gespraechLevelWidget(d) {
   const p = d.pfad.find(x => x.nr === d.ansichtLevel);
   const b = d.szenen.find(x => x.nr === p.nr);
@@ -174,10 +174,12 @@ function gespraechLevelWidget(d) {
   ].filter(Boolean);
   const status = !p.frei ? `Wird frei, sobald du Level ${p.nr - 1} geschafft hast. Ansehen kannst du alles schon.`
     : p.geschafft ? 'Geschafft. Üben kannst du jederzeit weiter.'
+    : !p.dialogeFrei ? `Noch ${fehlt[0]}, dann gehen Hören und Sprechen auf (${p.karten.noetig} von ${p.karten.gesamt} Karten).`
     : `${naechstes ? `Bis Level ${naechstes.nr} fehlen` : 'Es fehlen'} noch: ${fehlt.join(' · ')}.`;
   const gruppe = typ => `<h4>${e(typName(d.lang, typ, true).replace('Gesprächswörter', 'Wörter'))}</h4>
     ${kacheln(d.items.filter(i => i.typ === typ && i.d.bereich === p.nr).sort((x, y) => x.position - y.position), d)}`;
   const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
+  const schloss = p.frei && !p.dialogeFrei ? ' 🔒' : '';
   return rahmen('level', `
     <p class="level-situation"><b>${e(b.titel)}</b> <span class="leise">· ${e(b.situation)}</span></p>
     <div class="kaesten">
@@ -189,14 +191,14 @@ function gespraechLevelWidget(d) {
     <p class="klein-text">${status}</p>
     ${gruppe('muster')}
     ${gruppe('gwort')}
-    <h4>對話 Dialoge</h4>
-    ${p.frei ? `<div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${quote} % gesprochen</span></div>` : ''}
+    <h4>對話 Dialoge${schloss}</h4>
+    ${p.dialogeFrei ? `<div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${quote} % gesprochen</span></div>` : ''}
     <div class="zeile dialog-knoepfe">
-      ${p.frei ? `<button class="haupt" data-w-a="hoeren" ${p.hoeren.gesamt ? '' : 'disabled'}>🎧 Hören</button><button class="haupt" data-w-a="chat">💬 Sprechen</button>` : ''}
+      ${p.dialogeFrei ? `<button class="haupt" data-w-a="hoeren" ${p.hoeren.gesamt ? '' : 'disabled'}>🎧 Hören</button><button class="haupt" data-w-a="chat">💬 Sprechen</button>` : ''}
       <button data-w-a="lesen">📖 Dialoge durchlesen</button>
       ${b.schema ? '<button data-w-a="schema">📋 Muster &amp; Kontext</button>' : ''}
     </div>
-    ${p.frei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln sprechen:</span>
+    ${p.dialogeFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln sprechen:</span>
       ${b.szenen.map(s => `<button class="klein" data-w-a="szene" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}`,
     blaettern(p.nr, d.pfad.at(-1).nr, p.geschafft ? ' ✓' : p.frei ? '' : ' 🔒'));
 }

@@ -178,6 +178,10 @@ function pruefeLevel(lang, melden = true) {
   // Gespräche: eigenes Level, aus Karten, Hören und Sprechen zusammen
   if (!z.szenen.length || !z.stuecke.length) return;
   const pfad = pfadVon(lang), erreicht = erreichtesLevel(pfad);
+  // Muster und Wörter sitzen: Hören und Sprechen gehen auf
+  const offen = pfad.filter(p => p.dialogeFrei).length, neuOffen = pfad.find(p => p.aktuell && p.dialogeFrei);
+  if (melden && neuOffen && offen > z.dialogeOffen) toast(`🎉 Muster und Wörter sitzen: Hören und Sprechen von Level ${neuOffen.nr} sind frei.`, 6000);
+  z.dialogeOffen = offen;
   if (erreicht > (daten.einstellung().gespraechLevel || 1)) {
     daten.speichereEinstellungen({ gespraechLevel: erreicht });
     const p = pfad.find(x => x.nr === erreicht);
@@ -201,13 +205,15 @@ async function zeigeStart() {
   const z = await ladeOderFehler(lang, zeigeStart);
   if (!z) return;
   const alle = zahlen(lang);
-  const level = { vokabeln: z.level, gespraeche: aktuellesLevel(pfadVon(lang)) };
+  const pfad = pfadVon(lang), dran = pfad.find(p => p.aktuell) ?? pfad.at(-1);
+  const level = { vokabeln: z.level, gespraeche: aktuellesLevel(pfad) };
+  const hoerZeile = !z.stuecke.length || !dran ? '' : `<span>${dran.dialogeFrei ? `Hören: ${heuteText()}` : '🔒 Hören und Sprechen'}</span>`;
   app.innerHTML = `
     <h1>${e(s.name)}</h1>
     <button class="alle-wdh" data-a="alle" ${alle.nWdh ? '' : 'disabled'}><span>Alle Wiederholungen<small class="leise">Vokabeln und Gespräche zusammen</small></span><b>${alle.nWdh}</b></button>
     <div class="raster" id="bereiche">${Object.entries(s.bereiche).map(([id, b]) => `
       <button class="sprache kachel" data-bereich="${id}"><div class="gross">${e(b.nativ)}</div><div>${e(b.titel)}</div>
-        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}${id === 'gespraeche' && z.stuecke.length ? `<span>Hören: ${heuteText()}</span>` : ''}</div></button>`).join('')}</div>
+        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}${id === 'gespraeche' ? hoerZeile : ''}</div></button>`).join('')}</div>
     <div class="knoepfe" style="margin-top:22px">
       <button data-a="fragen">${fragenKnopf(z.fragen)}</button>
       <button data-a="liste">🏆 Bestenliste</button>
@@ -280,7 +286,8 @@ async function zeigeUeberblick(lang, bereich) {
   // Bausteine (Guru).
   const wartend = eigene.filter(i => !i.ohneLevel && i.level <= z.level && !z.stand.get(i.key)?.started_at).length;
   const jetztDran = pfad?.find(p => p.aktuell) ?? pfad?.at(-1);
-  const limitText = gespraeche ? '<small>Muster und Wörter gemischt</small>'
+  const nochKarten = jetztDran && !jetztDran.dialogeFrei ? `noch ${jetztDran.fehlt.karten} ${jetztDran.fehlt.karten === 1 ? 'Karte' : 'Karten'} bis Guru` : '';
+  const limitText = gespraeche ? ''
     : Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>`
     : !offen && wartend ? `<small>${wartend} weitere kommen, sobald ihre Bausteine Guru sind</small>` : '';
 
@@ -292,14 +299,14 @@ async function zeigeUeberblick(lang, bereich) {
       <span class="zeile" style="gap:8px"><button class="klein" data-a="standard">Standard</button><button class="klein haupt" data-a="fertig">Fertig</button></span>
     </div>` : ''}
     <div class="widgets${anpassen ? ' anpassen' : ''}" data-bereich="${e(bereich)}">
-      <section class="kachel widget breit lernen">${gespraeche ? '<div class="haelften"><div><h3>Karten</h3>' : ''}
+      <section class="kachel widget breit lernen">${gespraeche ? '<div class="haelften"><div><h3>1. Muster und Wörter</h3>' : ''}
         <div class="zahlen">
           <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${limitText}</button>
           <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
-        </div>${gespraeche ? `</div><div><h3>Dialoge</h3>
+        </div>${gespraeche ? `</div><div><h3>2. Hören und Sprechen${nochKarten ? ' 🔒' : ''}</h3>
         <div class="zahlen">
-          <button class="zahl" data-a="hoeren" ${z.stuecke.length ? '' : 'disabled'}><b>${jetztDran.hoeren.verstanden}<i> / ${jetztDran.hoeren.gesamt}</i></b>🎧 Hören<small>${heuteText()}</small></button>
-          <button class="zahl" data-a="chat"><b>${jetztDran.erfolge}<i> / ${ERFOLGE_NOETIG}</i></b>💬 Sprechen<small>Gespräche ab ${Math.round(QUOTE_NOETIG * 100)} %</small></button>
+          <button class="zahl" data-a="hoeren" ${z.stuecke.length && !nochKarten ? '' : 'disabled'}><b>${jetztDran.hoeren.verstanden}<i> / ${jetztDran.hoeren.gesamt}</i></b>🎧 Hören<small>${nochKarten || heuteText()}</small></button>
+          <button class="zahl" data-a="chat" ${nochKarten ? 'disabled' : ''}><b>${jetztDran.erfolge}<i> / ${ERFOLGE_NOETIG}</i></b>💬 Sprechen<small>${nochKarten || `Gespräche ab ${Math.round(QUOTE_NOETIG * 100)} %`}</small></button>
         </div></div></div>` : ''}
       </section>
       ${liste.map(w => widgetHtml(w.id, d)).join('')}

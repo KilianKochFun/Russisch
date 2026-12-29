@@ -284,7 +284,7 @@ test('Gesprächskarten (Muster, Wörter): eigener Schlüssel, nicht in den norma
   assert.deepEqual(lektionen(s, new Map(), 1, ['muster', 'gwort']), []);
 });
 
-test('Lernpfad: Karten, Hören und Sprechen sofort offen; Level geschafft, wenn alle drei sitzen', async () => {
+test('Lernpfad: erst Muster + Wörter, ab 90 % Hören + Sprechen; Level geschafft, wenn alles sitzt', async () => {
   const { lernpfad, gespraechGeschafft, erreichtesLevel, ERFOLGE_NOETIG } = await import('../js/dialoge.js');
   const bereiche = [{ nr: 1, titel: 'A' }, { nr: 2, titel: 'B' }];
   const zeilen = [];
@@ -300,8 +300,16 @@ test('Lernpfad: Karten, Hören und Sprechen sofort offen; Level geschafft, wenn 
   assert.deepEqual(p.map(x => [x.frei, x.aktuell]), [[true, true], [false, false]]);
   assert.equal(p[0].karten.neu.length, 14);                                      // Muster und Wörter zusammen
   assert.deepEqual(p[0].fehlt, { karten: 13, hoeren: 17, sprechen: ERFOLGE_NOETIG });   // ⌈90 %⌉ von 14 und 18
+  // Hören und Sprechen gehen zusammen auf, genau bei 13 von 14 Karten
+  const offen = (...a) => lernpfad(...a).map(x => x.dialogeFrei);
+  assert.deepEqual(offen(bereiche, its, stand, {}, hoer(0)), [false, false]);
+  guru('muster:M1', 8); guru('gwort:W1', 4);
+  assert.deepEqual(offen(bereiche, its, stand, { 1: ERFOLGE_NOETIG }, hoer(18)), [false, false]);   // 12 reichen nicht, egal was sonst da ist
+  guru('muster:M1', 9);
+  assert.deepEqual(offen(bereiche, its, stand, {}, hoer(0)), [true, false]);
+  assert.deepEqual(offen([], its, stand, {}, []), []);
+  assert.deepEqual(offen(bereiche, [], new Map(), {}, []), [false, false]);         // nichts geladen: zu
   // Je zwei von dreien reichen nicht
-  guru('muster:M1', 9); guru('gwort:W1', 4);
   const alle = { 1: ERFOLGE_NOETIG };
   assert.ok(!lernpfad(bereiche, its, stand, alle, hoer(16))[0].geschafft);
   assert.ok(!lernpfad(bereiche, its, stand, { 1: ERFOLGE_NOETIG - 1 }, hoer(17))[0].geschafft);
@@ -309,6 +317,7 @@ test('Lernpfad: Karten, Hören und Sprechen sofort offen; Level geschafft, wenn 
   p = lernpfad(bereiche, its, stand, alle, hoer(17));
   assert.ok(p[0].geschafft && p[0].frei && p[1].frei && p[1].aktuell);
   assert.equal(erreichtesLevel(p), 2);
+  assert.deepEqual(p.map(x => x.dialogeFrei), [true, false]);                      // Level 2 fängt wieder mit den Karten an
   // Ein erreichtes Level sinkt nie, auch wenn Inhalte dazukommen
   p = lernpfad(bereiche, its, stand, alle, [{ bereich: 1, gesamt: 40, verstanden: 17 }, hoer(0)[1]], 2);
   assert.ok(p[0].geschafft && p[1].aktuell);

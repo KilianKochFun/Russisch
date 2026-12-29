@@ -170,13 +170,15 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - **Level = Bereich** (`nr` in `data/mandarin/dialoge.json`): 1 Grundlagen,
   2 Convenience Store, 3 Essen bestellen, 4 Sich vorstellen. Unabhängig vom
   Zeichen-Level.
-- **Je Level zwei Hälften, alles sofort offen** (Kilian, 29.12.2026; vorher
-  Muster → Wörter → Dialog nacheinander gesperrt, damit stand das Schwerste vorn):
-  - **Karten**: Muster (`muster`, Sätze mit Lücke) und Wörter (`gwort`)
-    gemischt, SRS, vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
+- **Je Level zwei Pakete nacheinander** (Kilian, 29.12.2026; vorher Muster →
+  Wörter → Dialog einzeln gesperrt, damit stand das Schwerste vorn):
+  - **1. Muster und Wörter**, zusammen offen, sobald das Level frei ist: Muster
+    (`muster`, Sätze mit Lücke) und Wörter (`gwort`) gemischt, SRS, vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
     Wörter kommen kurz vor dem Muster, in dessen Sätzen sie vorkommen
     (`kartenReihe`).
-  - **Dialoge**: **Hören** (Gespräch mit Frage) und **Sprechen** (Chat), ohne SRS.
+  - **2. Hören und Sprechen** (Gespräch mit Frage, Chat), ohne SRS, zusammen offen
+    erst ab ⌈90 %⌉ der Karten einmal Guru (`dialogeFrei`), auch Szenen einzeln.
+    Kilian ausdrücklich: vorher nicht. Durchlesen geht immer.
 - **Level geschafft**, wenn alles drei sitzt: ⌈90 %⌉ der Karten einmal Guru,
   ⌈90 %⌉ der Hörgespräche einmal verstanden, **5** ganze Gespräche mit ≥ 80 % der
   eigenen Zeilen (`ERFOLGE_NOETIG`; 3 waren Kilian zu wenig). Szenen einzeln
@@ -185,8 +187,8 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   `gespraechErfolge` (`{ [Level]: Anzahl }`), `hoeren`, `gespraechLevel` (sinkt
   nie). Diese drei werden zwischen Geräten zusammengeführt
   (`vereineFortschritt` in `js/daten.js`), nicht überschrieben.
-- **Ansicht:** Überblick wie bei den Vokabeln, oben zwei Hälften: Karten
-  (Lektionen, Wiederholungen) und Dialoge (Hören, Sprechen). Das Level-Widget
+- **Ansicht:** Überblick wie bei den Vokabeln, oben die zwei Pakete (Lektionen,
+  Wiederholungen | Hören, Sprechen). Das Level-Widget
   blättert mit ‹ › durch alle Level und sagt, was bis zum nächsten fehlt
   (`gespraechLevelWidget`).
 - **Hören** (`js/hoeren.js`, Kilian, 29.12.2026: die Seite übte zu wenig Hören):
@@ -195,7 +197,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   Mandarin da. Beim Hören und danach: A langsam, B weiter, C nochmal.
   - Runde = 10 (`AM_TAG`): früher Falsches zuerst, dann höchstens 6 neue der
     Reihe nach, dann am längsten nicht Gehörtes (`baueRunde`). Der Knopf oben
-    nimmt alle freien Level, der im Level-Widget nur dieses. Kein Rückstand.
+    nimmt dieses und alle früheren Level, der im Level-Widget nur dieses. Kein Rückstand.
   - Inhalt: `data/mandarin/hoeren.json`, 98 Stücke. **Nur Sätze, die im selben
     Bereich in `dialoge.json` stehen** (`npm test` prüft es), also kein
     ungeprüftes Mandarin und keine neuen Aufnahmen. Die erste Antwort ist
@@ -208,7 +210,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   Kacheln öffnen das Item-Fenster (nennt den Sperrgrund), „📖 Dialoge
   durchlesen“ (`zeigeLesen`) zeigt alle Szenen mit allen Varianten samt Ton,
   Zhuyin und Deutsch, „📋 Muster & Kontext“ das Schema-Blatt. Durchlesen zählt
-  nicht; Hören, Sprechen und einzelne Szenen gibt es, sobald das Level frei ist.
+  nicht; Hören, Sprechen und einzelne Szenen erst ab 90 % der Karten.
 - **Szenen:** Ein Bereich besteht aus Szenen (Bausteine wie „Tüte?“,
   „Bezahlen“), jede mit Varianten (feste Mini-Dialoge). „Gespräch üben“
   nimmt einen zufälligen Weg durch den `ablauf` (feste Reihenfolge, zufällige

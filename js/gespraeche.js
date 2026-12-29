@@ -13,7 +13,7 @@
 // derselbe wie bei den Vokabeln (app.js, widgets.js). Hier stehen die drei
 // Bildschirme, die es nur bei Gesprächen gibt:
 //   zeigeLesen  — alle Dialoge eines Levels zum Durchlesen, auch gesperrte
-//   zeigeChat   — das Gespräch üben (sobald das Level frei ist)
+//   zeigeChat   — das Gespräch üben (sobald 90 % der Karten des Levels sitzen)
 //   zeigeSchema — „Muster & Kontext“, das Schema-Blatt zum Nachlesen
 //
 // Chat: links spricht die andere Person (Ton zuerst oder Text zuerst, dann
@@ -229,7 +229,7 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     // Nur ganze Gespräche zählen fürs Level.
     if (!szene) {
       const p = pfadVon(ctx).find(x => x.nr === bereich.nr);
-      if (p?.frei && p.erfolge < ERFOLGE_NOETIG) {
+      if (p?.dialogeFrei && p.erfolge < ERFOLGE_NOETIG) {
         if (gespraechGeschafft(gewusst, bewertet)) {
           const n = (erfolgeVon()[bereich.nr] || 0) + 1;
           speichereEinstellungen({ gespraechErfolge: { ...erfolgeVon(), [bereich.nr]: n } });
@@ -298,8 +298,8 @@ export function zeigeSchema(ziel, ctx, bereich) {
   const zy = py => e(zhuyinAusPinyin(py));
   const ton = zh => `<button class="klein" data-spiel="${e(zh)}" aria-label="Anhören">🔊</button>`;
   const beispiele = s.muster.flatMap(m => schemaBeispiele(bereich, m));
-  // „Gespräch starten“ nur, wenn dieses Level schon frei ist.
-  const frei = pfadVon(ctx).find(x => x.nr === bereich.nr)?.frei;
+  // „Gespräch starten“ nur, wenn die Dialoge dieses Levels schon offen sind.
+  const frei = pfadVon(ctx).find(x => x.nr === bereich.nr)?.dialogeFrei;
   ziel.innerHTML = `
     <div class="schema-seite">
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>

@@ -150,10 +150,10 @@ export function stufen(zeile, reihenfolge) {
 }
 
 // ── Lernpfad der Gespräche (Kilian, 13. und 29.12.2026) ─────────────────────
-// Ein Level ist ein Bereich (nr) mit zwei Hälften, beide sofort offen, sobald
-// das Level frei ist:
-//   Karten  — Muster und Wörter gemischt, mit SRS
-//   Dialoge — Hören (Gespräch mit Frage) und Sprechen (Chat), ohne SRS
+// Ein Level ist ein Bereich (nr) mit zwei Paketen nacheinander:
+//   1. Muster und Wörter   — Karten, gemischt, mit SRS; offen, sobald das Level frei ist
+//   2. Hören und Sprechen  — Gespräch mit Frage und Chat, ohne SRS; beide offen,
+//      sobald ⌈90 %⌉ der Karten einmal Guru waren (`dialogeFrei`)
 // Geschafft ist es, wenn alles drei sitzt: ⌈90 %⌉ der Karten einmal Guru,
 // ⌈90 %⌉ der Hörgespräche einmal verstanden und 5 ganze Gespräche, in denen man
 // mindestens 80 % der eigenen Zeilen wusste. Dann wird das nächste Level frei.
@@ -208,7 +208,7 @@ export function lernpfad(bereiche, items, stand, erfolge = {}, hoer = [], mindes
     };
   });
   const aktuell = pfad.find(p => !p.geschafft)?.nr ?? Infinity;
-  return pfad.map(p => ({ ...p, frei: p.nr <= aktuell, aktuell: p.nr === aktuell }));
+  return pfad.map(p => ({ ...p, frei: p.nr <= aktuell, aktuell: p.nr === aktuell, dialogeFrei: p.geschafft || (p.nr === aktuell && !p.fehlt.karten) }));
 }
 
 // Offene Lektionen im Bereich Gespräche: die neuen Karten aller freien Level.
