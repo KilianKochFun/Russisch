@@ -6,6 +6,13 @@
 //   node --env-file=.env scripts/seed_mandarin.mjs --level 5 --abgleich --schreiben trägt es live ein
 
 export const FESTGELEGT = {
+  // 29.12.2026, nach Kilians Frage: „die anderen“ gehört zu ㄖㄣˊ ˙ㄐㄧㄚ, „Haushalt“ zu
+  // ㄖㄣˊ ㄐㄧㄚ (教育部《國語辭典簡編本》, zwei Einträge)
+  'word:人家': { zhuyin: 'ㄖㄣˊ　˙ㄐㄧㄚ', pinyin: 'rénjia', auch_lesungen: ['ㄖㄣˊ　ㄐㄧㄚ'], de: 'andere Leute; die anderen',
+    defs_de: ['andere Leute; die anderen', 'ich (scherzhaft, wenn man sich ziert)', 'Haushalt; Familie (dann ㄖㄣˊ ㄐㄧㄚ)'],
+    meaning: 'other people', defs: ['other people', 'sb else', 'he, she or they', 'I, me (referring to oneself as "one" or "people")', 'household'] },
+  // Dasselbe bei 生意: Geschäft = ㄕㄥ ˙ㄧ, ㄕㄥ ㄧˋ ist „Lebenskraft“ (die Taiwan-Wortliste schreibt ㄧˋ)
+  'word:生意': { zhuyin: 'ㄕㄥ　˙ㄧ', pinyin: 'shēngyi', auch_lesungen: ['ㄕㄥ　ㄧˋ'], de: 'Geschäft; Handel', defs_de: ['Geschäft; Handel'] },
   // 25.12.2026: „treffen“ gehört zu ㄓㄨㄥˋ, gelernt wird ㄓㄨㄥ
   'character:中': { de: 'Mitte, Zentrum, Mittelpunkt (S)', defs_de: ['Mitte, Zentrum, Mittelpunkt (S)', 'mittelmäßig (Adj)'] },
   // 25.12.2026: als Wort das Zählwort; das Zeichen 本 bleibt „Wurzel, Stamm“
@@ -19,6 +26,8 @@ export const FESTGELEGT = {
 // HanDeDict/CC-CEDICT schief war. „Hauptbedeutung | auch richtig | …“.
 // Gilt nur beim ersten Eintragen: Karten, die es schon gibt, ändert nur FESTGELEGT.
 // Schlüssel: Zeichen und Wort zugleich, oder 'character:…' / 'word:…'.
+export const NACH_MINISTERIUM = ['人家', '生意'];   // Lesung und Bedeutung nach 教育部《國語辭典簡編本》
+
 export const NEU = {
   '是': 'sein; ist, bin, sind | ja, stimmt',
   '的': 'von; Besitzpartikel (我的 mein) | Partikel | Attributpartikel | gehört zu',
@@ -40,7 +49,6 @@ export const NEU = {
   '有的': 'manche; einige',
   '有關': 'betreffen; zusammenhängen mit | in Bezug auf',
   '大人': 'Erwachsener; Erwachsene',
-  '人家': 'andere Leute; die anderen | Haushalt | Familie',
   '說明': 'erklären; Erklärung | erläutern | Beschreibung',
   '只好': 'notgedrungen; nichts anderes übrig bleiben als | müssen',
   '美好': 'schön; wunderbar',
@@ -475,7 +483,6 @@ export const NEU = {
   '分別': 'jeweils; unterscheiden | getrennt',
   '少數': 'Minderheit; wenige',
   '別的': 'andere; etwas anderes',
-  '生意': 'Geschäft; Handel',
   '正好': 'genau richtig; zufällig gerade',
   '自信': 'selbstbewusst; Selbstvertrauen',
   '便當': 'Lunchbox; Bento',

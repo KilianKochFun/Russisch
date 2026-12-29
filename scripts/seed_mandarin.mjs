@@ -54,7 +54,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
-import { FESTGELEGT, NEU } from './bedeutungen.mjs';
+import { FESTGELEGT, NEU, NACH_MINISTERIUM } from './bedeutungen.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadCedict, pinyinToZhuyin, deutschVon } = require('./zh_lib.js');
@@ -176,13 +176,13 @@ for (const l of lies('naer/tocfl_words.json').trim().split('\n')) {
   const x = JSON.parse(l);
   [x.text, ...x.text_alt].forEach((w, i) => {
     const s = x.spoken_per_million || 0;
-    if (!naer.has(w) || naer.get(w).s < s) naer.set(w, { s, zy: i ? x.zhuyin_alt[i - 1] || '' : x.zhuyin, py: i ? x.pinyin_alt[i - 1] || '' : x.pinyin });
+    if (!naer.has(w) || naer.get(w).s < s) naer.set(w, { s, stufe: x.tocfl_level, zy: i ? x.zhuyin_alt[i - 1] || '' : x.zhuyin, py: i ? x.pinyin_alt[i - 1] || '' : x.pinyin });
   });
 }
 const gesprochen = w => naer.get(w)?.s || 0;
 // Schreibweise wie TOCFL: 一 und 不 im Wörterbuchton, Punkt vor der Silbe.
 function lautschrift(w, zy) {
-  const s = zy.replace(/[\s　]+/g, ' ').trim().split(' ').map(x => x.replace(/^(.+)˙$/, '˙$1').replace('˙ㄇㄛ', '˙ㄇㄜ'));
+  const s = zy.replace(/一/g, 'ㄧ').replace(/[\s　]+/g, ' ').trim().split(' ').map(x => x.replace(/^(.+)˙$/, '˙$1').replace('˙ㄇㄛ', '˙ㄇㄜ'));
   if (s.length !== [...w].length) return null;
   return [...w].map((c, i) => c === '一' ? 'ㄧ' : c === '不' ? 'ㄅㄨˋ' : s[i]).join('　');
 }
@@ -371,6 +371,40 @@ function lesung(z) {
   return { ...haupt, auch, weitere };
 }
 
+// ── Herkunft: steht auf jeder Karte (Kilian, 29.12.2026: „markieren, wo du die
+// Sachen her hast“) ──────────────────────────────────────────────────────────
+const TOCFL_NAME = { 1: 'TOCFL-Wortliste, Vorstufe zu A1', 2: 'TOCFL-Wortliste, Vorstufe zu A1', 3: 'TOCFL-Wortliste, A1', 4: 'TOCFL-Wortliste, A2' };
+const affixe = lies('naer/tbcl-affix.csv');
+function herkunftWort(w) {
+  const x = wortliste.get(w), n = naer.get(w);
+  if (x?.band) return TOCFL_NAME[x.band];
+  if (n) return `Wortliste der Bildungsakademie Taiwan (國家教育研究院), Stufe ${n.stufe} von 7${n.s ? `, ${Math.round(n.s)}-mal je Million Wörter gesprochen` : ''}`;
+  if (affixe.includes(w)) return 'Wortbildungsliste der Bildungsakademie Taiwan (國家教育研究院)';
+  if (imGespraech.has(w)) return 'aus deinen Gesprächen, von Claude geschrieben';
+  return null;
+}
+const woerterbuch = (karte, z) => new Set((karte.get(z) || []).flatMap(e => e.defs.map(d => d.split('; Bsp.:')[0].trim())));
+function herkunftDeutsch(r) {
+  const z = r.data.zeichen, de = r.data.de;
+  if (FESTGELEGT[name(r)]?.de) return NACH_MINISTERIUM.includes(z) ? 'nach dem Wörterbuch des Bildungsministeriums (教育部《國語辭典簡編本》)' : 'mit dir festgelegt';
+  if (woerterbuch(handedict, z).has(de)) return 'HanDeDict';
+  if (woerterbuch(cedict, z).has(de)) return 'CC-CEDICT (englisch, noch nicht übersetzt)';
+  return 'von Claude geschrieben, nicht aus dem Wörterbuch';
+}
+const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
+function markiereHerkunft(rows) {
+  const erstesWort = new Map();
+  for (const r of rows) if (r.item_type === 'word') for (const c of r.data.zeichen) if (!erstesWort.has(c)) erstesWort.set(c, r.data.zeichen);
+  for (const r of rows) {
+    if (r.item_type === 'component') continue;
+    const z = r.data.zeichen, w = r.item_type === 'word' || wortliste.has(z) ? z : erstesWort.get(z);
+    const h = w && herkunftWort(w);
+    r.data.herkunft = h ? (w === z ? h : `gebraucht für ${w} (${h})`) : grammatik.has(z) ? 'Grammatikliste der Bildungsakademie Taiwan (國家教育研究院)' : null;
+    r.data.herkunft_de = herkunftDeutsch(r);
+    if (!r.data.herkunft) fehlerListe.push(`${name(r)}: ohne Herkunft`);
+  }
+}
+
 const zySchluessel = zy => zy.replace(/一/g, 'ㄧ').replace(/[\s　]/g, '');
 function bedeutung(z, pinyin) {
   const de = deutschVon(handedict, z, pinyin || null);
@@ -532,6 +566,7 @@ for (const r of rows) {
   if (neu) { const [de, ...rest] = neu.split(' | '); Object.assign(r.data, { de, defs_de: [de, ...rest] }); }
   Object.assign(r.data, FESTGELEGT[`${r.item_type}:${r.data.zeichen}`]);
 }
+markiereHerkunft(rows);
 
 // ── Ausgabe ──────────────────────────────────────────────────────────────────
 
@@ -573,7 +608,6 @@ const hole = async (pfad, ordnung) => {
     if (teil.length < 1000) return alle;
   }
 };
-const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
 const alt = await hole(`vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, 'id');
 const live = new Map(alt.map(r => [name(r), r]));
 const begonnen = new Set((await hole('lernstand?lang=eq.chinese-tw&select=item_key', 'user_id,item_key')).map(x => x.item_key));
@@ -588,9 +622,10 @@ for (const r of rows) {
   if (!da) { neueKarten.push(r); continue; }
   if (begonnen.has(name(r))) {
     if (r.level > da.level) stopp.push(`${name(r)}: begonnen, käme aber von Level ${da.level} nach ${r.level}`);
-    for (const k of FEST) if (k in da.data) r.data[k] = da.data[k];
+    for (const k of FEST) if (k in da.data && !(k in (FESTGELEGT[name(r)] || {}))) r.data[k] = da.data[k];
   }
   for (const k of BEDEUTUNG) if (k in da.data && !(k in (FESTGELEGT[name(r)] || {}))) r.data[k] = da.data[k];
+  if (r.item_type !== 'component') r.data.herkunft_de = herkunftDeutsch(r);
   const felder = [...new Set([...Object.keys(r.data), ...Object.keys(da.data)])].filter(k => !isDeepStrictEqual(r.data[k], da.data[k]));
   if (felder.length || r.level !== da.level || r.position !== da.position) anders.push({ r, da, felder });
 }

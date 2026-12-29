@@ -152,6 +152,12 @@ try {
   const frage = await (await rest(`meldungen?user_id=eq.${nutzer.id}&select=id,card_key,text,status`)).json();
   pruefe(frage.length === 1 && frage[0].text === 'Stimmt der Name?' && frage[0].status === 'offen' && frage[0].card_key.startsWith('component:'), 'Frage ist gespeichert');
   await seite.keyboard.press('Escape');
+  await seite.click('.widgets [data-key^="character:"] >> nth=0');
+  await seite.click('.overlay [data-reiter]:has-text("Bedeutung")');
+  const herkunft = await seite.textContent('.overlay .itemseite');
+  pruefe(/Zeichen aus/.test(herkunft) && /TOCFL|Bildungsakademie/.test(herkunft) && /HanDeDict|Claude|festgelegt/.test(herkunft), 'Karte nennt, woher Zeichen und Bedeutung kommen');
+  await bild('2c-herkunft');
+  await seite.keyboard.press('Escape');
 
   console.log('Lektion (mit Pedal C, auch im Tipp-Modus)');
   await seite.click('[data-a=lekt]');

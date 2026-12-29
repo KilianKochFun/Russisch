@@ -133,7 +133,8 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Bedeutung', `<b>${e(d.de || d.name || '')}</b>`)}
           ${zeile('auch', e(weitere.join(' · ')))}
           ${zeile('Englisch', e([...new Set(englisch)].join(' · ')))}
-          ${zeile('TOCFL', d.tocfl ? `Band ${e(d.tocfl)}` : '')}
+          ${zeile(item.typ === 'character' ? 'Zeichen aus' : 'Wort aus', d.herkunft ? `<span class="leise">${e(d.herkunft)}</span>` : '')}
+          ${zeile('Deutsch', d.herkunft_de ? `<span class="leise">${e(d.herkunft_de)}</span>` : '')}
           ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
           ${zeile('Gespräch', item.typ === 'muster' || item.typ === 'gwort' ? e(d.titel || '') : '')}
         </dl>${d.beispiele?.length && item.typ === 'muster' ? `<h3 class="is-zwischen">Beispiele</h3>${d.beispiele.map(b => satzHtml({ ...b, quelle: `aus deinem Gespräch „${e(d.titel || '')}“` })).join('')}` : ''}

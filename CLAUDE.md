@@ -158,6 +158,11 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Nachträge:** Level 1 und 2 waren schon begonnen, ihre Zeichen stehen fest
   (`ANGEFANGEN`). Später ergänzte Zeichen tragen `data.nachtrag` und zählen nicht
   für den Aufstieg (js/freischalten.js).
+- **Herkunft steht auf jeder Karte** (Kilian, 29.12.2026: „markieren, wo du die
+  Sachen her hast“), Reiter „Bedeutung“: `data.herkunft` (Wortliste, Stufe, wie oft
+  gesprochen; bei Zeichen das Wort, für das es gebraucht wird) und `data.herkunft_de`
+  (HanDeDict, mit Kilian festgelegt oder von Claude geschrieben). Das Skript bricht
+  ab, wenn eine Karte keine Herkunft hat. Nie etwas ohne diese Angabe einstellen.
 - **Bedeutung neuer Karten** wähle ich selbst (`NEU` in `scripts/bedeutungen.mjs`;
   Kilian, 29.12.2026: „alles hinzufügen online, wie du meinst“). Karten, die es
   schon gibt, ändert weiterhin nur `FESTGELEGT`, einzeln und auf sein Wort.
