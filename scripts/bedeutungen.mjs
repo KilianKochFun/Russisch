@@ -9,8 +9,10 @@ export const FESTGELEGT = {
   // 29.12.2026, nach Kilians Frage: „die anderen“ gehört zu ㄖㄣˊ ˙ㄐㄧㄚ, „Haushalt“ zu
   // ㄖㄣˊ ㄐㄧㄚ (教育部《國語辭典簡編本》, zwei Einträge)
   'word:人家': { zhuyin: 'ㄖㄣˊ　˙ㄐㄧㄚ', pinyin: 'rénjia', auch_lesungen: ['ㄖㄣˊ　ㄐㄧㄚ'], de: 'andere Leute; die anderen',
-    defs_de: ['andere Leute; die anderen', 'ich (scherzhaft, wenn man sich ziert)', 'Haushalt; Familie (dann ㄖㄣˊ ㄐㄧㄚ)'],
+    defs_de: ['andere Leute; die anderen', 'ich (scherzhaft, wenn man sich ziert)', 'Familie von jemand anderem; Haushalt (dann ㄖㄣˊ ㄐㄧㄚ)'],
     meaning: 'other people', defs: ['other people', 'sb else', 'he, she or they', 'I, me (referring to oneself as "one" or "people")', 'household'] },
+  // 29.12.2026, mit Kilian: 家人 ist die eigene Familie, 人家 die von jemand anderem
+  'word:家人': { de: 'Familie; Familienmitglied', defs_de: ['Familie; Familienmitglied'] },
   // Dasselbe bei 生意: Geschäft = ㄕㄥ ˙ㄧ, ㄕㄥ ㄧˋ ist „Lebenskraft“ (die Taiwan-Wortliste schreibt ㄧˋ)
   'word:生意': { zhuyin: 'ㄕㄥ　˙ㄧ', pinyin: 'shēngyi', auch_lesungen: ['ㄕㄥ　ㄧˋ'], de: 'Geschäft; Handel', defs_de: ['Geschäft; Handel'] },
   // 25.12.2026: „treffen“ gehört zu ㄓㄨㄥˋ, gelernt wird ㄓㄨㄥ
