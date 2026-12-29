@@ -149,63 +149,89 @@ export function stufen(zeile, reihenfolge) {
   return reihenfolge === 'ton' ? ['ton', 'zh', 'de'] : ['zh', 'de'];
 }
 
-// ── Lernpfad der Gespräche (Kilian, 13.12.2026) ──────────────────────────────
-// Ein Level ist ein Bereich (nr). Darin erst die Muster, dann die Wörter (beides
-// Karten mit SRS), dann der Dialog (ohne SRS). Die nächste Stufe wird frei,
-// wenn ⌈90 %⌉ der vorigen EINMAL Guru waren (wie der Level-Aufstieg der
-// Zeichen). Ein Level ist geschafft nach 3 ganzen Gesprächen, in denen man
-// mindestens 80 % der eigenen Zeilen wusste; dann wird das nächste frei.
-// `erfolge`: { [nr]: Anzahl geschaffter Gespräche } (Einstellungen, synchron).
+// ── Lernpfad der Gespräche (Kilian, 13. und 29.12.2026) ─────────────────────
+// Ein Level ist ein Bereich (nr) mit zwei Hälften, beide sofort offen, sobald
+// das Level frei ist:
+//   Karten  — Muster und Wörter gemischt, mit SRS
+//   Dialoge — Hören (Gespräch mit Frage) und Sprechen (Chat), ohne SRS
+// Geschafft ist es, wenn alles drei sitzt: ⌈90 %⌉ der Karten einmal Guru,
+// ⌈90 %⌉ der Hörgespräche einmal verstanden und 5 ganze Gespräche, in denen man
+// mindestens 80 % der eigenen Zeilen wusste. Dann wird das nächste Level frei.
+// `erfolge`: { [nr]: Anzahl geschaffter Gespräche } (Einstellungen, synchron)
+// `hoer`:    hoerUebersicht() aus js/hoerlogik.js
+// `mindest`: das höchste schon erreichte Level — es sinkt nie, auch wenn
+//            später Karten oder Gespräche dazukommen.
 
-export const ERFOLGE_NOETIG = 3;
+export const ERFOLGE_NOETIG = 5;
 export const QUOTE_NOETIG = 0.8;
-export const ANTEIL_GURU = 0.9;
+export const ANTEIL_NOETIG = 0.9;
 
 export const gespraechGeschafft = (gewusst, bewertet) => bewertet > 0 && gewusst / bewertet >= QUOTE_NOETIG;
 
-export function lernpfad(bereiche, items, stand, erfolge = {}) {
-  const sortiert = [...bereiche].sort((a, b) => a.nr - b.nr);
-  const aktuell = sortiert.find(b => (erfolge[b.nr] || 0) < ERFOLGE_NOETIG)?.nr ?? Infinity;
-  return sortiert.map(b => {
-    const stufe = typ => {
-      const liste = items.filter(i => i.typ === typ && i.d.bereich === b.nr).sort((x, y) => x.position - y.position);
-      const guru = liste.filter(i => stand.get(i.key)?.passed_at != null).length;
-      const noetig = Math.ceil(liste.length * ANTEIL_GURU);
-      return { gesamt: liste.length, guru, noetig, fertig: guru >= noetig, neu: liste.filter(i => stand.get(i.key)?.started_at == null) };
-    };
-    const muster = stufe('muster'), woerter = stufe('gwort');
-    const frei = b.nr <= aktuell;
-    const erfolg = erfolge[b.nr] || 0;
-    return {
-      nr: b.nr, titel: b.titel, frei, aktuell: b.nr === aktuell,
-      geschafft: erfolg >= ERFOLGE_NOETIG, erfolge: Math.min(erfolg, ERFOLGE_NOETIG),
-      muster, woerter,
-      woerterFrei: frei && muster.fertig,
-      dialogFrei: frei && muster.fertig && woerter.fertig,
-    };
-  });
+// Reihenfolge der neuen Karten: Wörter kurz vor dem Muster, in dessen Sätzen sie
+// vorkommen (erst 廁所, dann ＿在哪裡？); die übrigen gleichmäßig dazwischen.
+export function kartenReihe(muster, woerter) {
+  const nachPosition = l => [...l].sort((a, b) => a.position - b.position);
+  const texte = nachPosition(muster).map(m => [m, [m.d.zh, ...(m.d.beispiele || []).map(b => b.zh ?? b)].join(' ')]);
+  const kommtVor = w => texte.some(([, t]) => t.includes(w.d.zh));
+  const passend = nachPosition(woerter).filter(kommtVor), uebrig = nachPosition(woerter).filter(w => !kommtVor(w));
+  const jeMuster = texte.length ? Math.ceil(woerter.length / texte.length) : 0;
+  const aus = [];
+  for (const [m, t] of texte) {
+    const dazu = passend.filter(w => t.includes(w.d.zh) && !aus.includes(w));
+    while (dazu.length < jeMuster && uebrig.length) dazu.push(uebrig.shift());
+    aus.push(...dazu, m);
+  }
+  return [...aus, ...uebrig];
 }
 
-// Offene Lektionen im Bereich Gespräche: je freiem Level erst die Muster, dann
-// (sobald frei) die Wörter.
-export function offeneLektionen(pfad) {
-  return pfad.filter(p => p.frei).flatMap(p => [...p.muster.neu, ...(p.woerterFrei ? p.woerter.neu : [])]);
+export function lernpfad(bereiche, items, stand, erfolge = {}, hoer = [], mindest = 1) {
+  const noetig = gesamt => Math.ceil(gesamt * ANTEIL_NOETIG);
+  const pfad = [...bereiche].sort((a, b) => a.nr - b.nr).map(b => {
+    const typ = t => items.filter(i => i.typ === t && i.d.bereich === b.nr);
+    const teil = liste => ({ gesamt: liste.length, guru: liste.filter(i => stand.get(i.key)?.passed_at != null).length });
+    const muster = typ('muster'), woerter = typ('gwort');
+    const reihe = kartenReihe(muster, woerter);
+    const karten = { ...teil(reihe), noetig: noetig(reihe.length), neu: reihe.filter(i => stand.get(i.key)?.started_at == null) };
+    const h = hoer.find(x => x.bereich === b.nr) || { gesamt: 0, verstanden: 0 };
+    const hoeren = { gesamt: h.gesamt, verstanden: h.verstanden, noetig: noetig(h.gesamt) };
+    const erfolg = Math.min(erfolge[b.nr] || 0, ERFOLGE_NOETIG);
+    // Was bis zum nächsten Level fehlt. Ohne geladene Daten gilt nichts als geschafft.
+    const fehlt = {
+      karten: karten.gesamt ? Math.max(0, karten.noetig - karten.guru) : 1,
+      hoeren: hoeren.gesamt ? Math.max(0, hoeren.noetig - hoeren.verstanden) : 1,
+      sprechen: ERFOLGE_NOETIG - erfolg,
+    };
+    return {
+      nr: b.nr, titel: b.titel, erfolge: erfolg, muster: teil(muster), woerter: teil(woerter), karten, hoeren, fehlt,
+      geschafft: b.nr < mindest || !(fehlt.karten || fehlt.hoeren || fehlt.sprechen),
+    };
+  });
+  const aktuell = pfad.find(p => !p.geschafft)?.nr ?? Infinity;
+  return pfad.map(p => ({ ...p, frei: p.nr <= aktuell, aktuell: p.nr === aktuell }));
 }
+
+// Offene Lektionen im Bereich Gespräche: die neuen Karten aller freien Level.
+export const offeneLektionen = pfad => pfad.filter(p => p.frei).flatMap(p => p.karten.neu);
 
 // Das Level, an dem man gerade ist; sind alle geschafft, das letzte.
 export const aktuellesLevel = pfad => pfad.find(p => p.aktuell)?.nr ?? pfad.at(-1)?.nr ?? 1;
+
+// Bis wohin man gekommen ist, zum Speichern (`mindest` oben); alle geschafft: letztes + 1.
+export const erreichtesLevel = pfad => pfad.find(p => p.aktuell)?.nr ?? (pfad.at(-1)?.nr ?? 0) + 1;
 
 // Ist eine Gesprächskarte schon frei? Und wenn nicht, warum (Text für das
 // Item-Fenster) — null heißt frei.
 export function gespraechSperre(pfad, item) {
   const p = pfad.find(x => x.nr === item.d.bereich);
-  if (!p) return null;
-  if (!p.frei) return `kommt mit Level ${p.nr} (${p.titel}).`;
-  if (item.typ === 'gwort' && !p.woerterFrei) {
-    const n = p.muster.noetig - p.muster.guru;
-    return `kommt nach den Mustern, noch ${n} auf Guru.`;
-  }
-  return null;
+  return p && !p.frei ? `kommt mit Level ${p.nr} (${p.titel}).` : null;
+}
+
+// Fortschritt von zwei Geräten: je Level zählt die größere Zahl.
+export function vereineErfolge(a = {}, b = {}) {
+  const aus = { ...a };
+  for (const [nr, n] of Object.entries(b || {})) aus[nr] = Math.max(aus[nr] || 0, n);
+  return aus;
 }
 
 // Alle Dialoge eines Levels zum Durchlesen: jede Szene in der Reihenfolge des

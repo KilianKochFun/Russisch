@@ -9,6 +9,7 @@ import { supabase } from './supabase.js';
 import { baueItems } from './sprachen.js';
 import { itemMap } from './statistik.js';
 import { vereineHoerStand } from './hoerlogik.js';
+import { vereineErfolge } from './dialoge.js';
 
 let nutzer = null;                       // { id, email }
 export function setzeNutzer(u) { nutzer = u; }
@@ -234,6 +235,7 @@ export const STANDARD = {
   dialogReihenfolge: 'ton',                          // Gesprächs-Chat: 'ton' (erst hören) | 'text'
   dialogZhuyin: true,                                // Zhuyin unter dem Mandarin im Chat
   gespraechErfolge: {},                              // { [Level]: geschaffte Gespräche ≥ 80 % } (js/dialoge.js)
+  gespraechLevel: 1,                                 // bis zu welchem Gesprächs-Level man gekommen ist (sinkt nie)
   hoeren: null,                                      // Stand beim Hörverstehen (js/hoerlogik.js)
 };
 
@@ -244,8 +246,8 @@ export async function ladeEinstellungen() {
   try {
     const { data } = await supabase.from('settings').select('data').eq('user_id', nutzer.id).maybeSingle();
     einstellungen = { ...STANDARD, ...(data?.data?.app2 || lokal || {}) };
-    // Offline Gehörtes nicht verlieren.
-    einstellungen.hoeren = vereineHoerStand(data?.data?.app2?.hoeren, lokal?.hoeren) || null;
+    // Offline Gelerntes nicht verlieren.
+    if (lokal) einstellungen = { ...einstellungen, ...vereineFortschritt(einstellungen, lokal) };
   } catch { einstellungen = { ...STANDARD, ...(lokal || {}) }; }
   return einstellungen;
 }
@@ -258,25 +260,29 @@ export async function speichereEinstellungen(neu) {
   try {
     // settings.data enthält noch Felder der alten App; nur app2 ersetzen.
     const { data } = await supabase.from('settings').select('data').eq('user_id', nutzer.id).maybeSingle();
-    // Der Hörstand ändert sich täglich auf mehreren Geräten: zusammenführen statt überschreiben.
-    uebernimmHoeren(data?.data?.app2?.hoeren);
+    // Fortschritt kommt von mehreren Geräten: zusammenführen statt überschreiben.
+    uebernimmFortschritt(data?.data?.app2);
     await supabase.from('settings').upsert({
       user_id: nutzer.id, data: { ...(data?.data || {}), app2: einstellungen }, updated_at: new Date().toISOString(),
     });
   } catch {}
 }
 
-function uebernimmHoeren(fern) {
-  const hoeren = vereineHoerStand(fern, einstellung().hoeren);
-  if (!hoeren) return;
-  einstellungen = { ...einstellung(), hoeren };
+const vereineFortschritt = (a, b) => ({
+  hoeren: vereineHoerStand(a.hoeren, b.hoeren) || null,
+  gespraechErfolge: vereineErfolge(a.gespraechErfolge, b.gespraechErfolge),
+  gespraechLevel: Math.max(a.gespraechLevel || 1, b.gespraechLevel || 1),
+});
+function uebernimmFortschritt(fern) {
+  if (!fern) return;
+  einstellungen = { ...einstellung(), ...vereineFortschritt(fern, einstellung()) };
   ls.schreib('einstellungen:' + nutzer.id, einstellungen);
 }
 
-// Beim Zurückkehren in die App: was inzwischen auf einem anderen Gerät gehört wurde.
-export async function frischeHoeren() {
+// Beim Zurückkehren in die App: was inzwischen auf einem anderen Gerät dazukam.
+export async function frischeFortschritt() {
   const { data } = await supabase.from('settings').select('data').eq('user_id', nutzer.id).maybeSingle();
-  uebernimmHoeren(data?.data?.app2?.hoeren);
+  uebernimmFortschritt(data?.data?.app2);
 }
 
 // ── Bestenliste und Name ─────────────────────────────────────────────────────

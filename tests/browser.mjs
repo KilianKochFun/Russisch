@@ -247,16 +247,18 @@ try {
   await seite.waitForSelector('h1:has-text("Gespräche · Level 1")');
   await seite.waitForFunction(() => !document.querySelector('.widgets .laden'), null, { timeout: 15000 });
   const level = '.widget[data-w=level]';
-  pruefe(await seite.locator(`${level} .kasten`).count() === 3 && await seite.locator(`${level} .mini.typ-muster.frei`).count() === 8 && await seite.locator(`${level} .mini.typ-gwort.gesperrt`).count() === 16,
-    'Level-Widget: 3 Kästen, 8 Muster frei, 16 Wörter gesperrt');
-  pruefe(await seite.textContent('[data-a=lekt] b') === '8' && !(await seite.isEnabled('[data-a=wdh]')) && !(await seite.isVisible('[data-w-a=chat]')),
-    'Level 1: 8 Lektionen (Muster), keine Wiederholungen, Dialog zu');
+  pruefe(await seite.locator(`${level} .kasten`).count() === 4 && await seite.locator(`${level} .mini.typ-muster.frei`).count() === 8 && await seite.locator(`${level} .mini.typ-gwort.frei`).count() === 16,
+    'Level-Widget: 4 Kästen, 8 Muster und 16 Wörter gleichzeitig frei');
+  pruefe(await seite.textContent('[data-a=lekt] b') === '24' && !(await seite.isEnabled('[data-a=wdh]')) && await seite.isEnabled('[data-a=hoeren]') && await seite.isEnabled('[data-a=chat]') && await seite.isVisible('[data-w-a=chat]'),
+    'Level 1: 24 Lektionen, Hören und Sprechen sofort offen');
+  pruefe((await seite.textContent(level)).includes('Bis Level 2 fehlen noch: 22 Karten auf Guru · 17 Hörgespräche verstehen · 5 Gespräche mit mindestens 80 % sprechen.'), 'Level-Widget sagt, was bis Level 2 fehlt');
   pruefe((await seite.textContent('.widget[data-w=erledigt] .dreier')).replace(/\s+/g, ' ').trim().startsWith('0'), 'Statistik der Gespräche ist leer, obwohl Vokabeln wiederholt wurden');
   await bild('11-gespraeche');
 
   // Gesperrtes Level: alles ansehen, nichts üben
   await seite.click('[data-w-a="level+"]');
   pruefe((await seite.textContent(level)).includes('Level 2 🔒') && await seite.locator(`${level} .mini.gesperrt`).count() === 22, 'Level 2 lässt sich ansehen, alle 22 Karten gesperrt');
+  pruefe(!(await seite.isVisible('[data-w-a=chat]')) && !(await seite.isVisible('[data-w-a=hoeren]')), 'Level 2: kein Hören, kein Sprechen');
   await seite.click(`${level} .mini.typ-muster >> nth=0`);
   await seite.waitForSelector('.overlay .itemseite');
   pruefe((await seite.textContent('.overlay .is-hinweis')).includes('kommt mit Level 2 (Convenience Store)'), 'gesperrtes Muster öffnet sich und nennt den Grund');
@@ -282,7 +284,7 @@ try {
   // Schema-Blatt
   await seite.click('[data-w-a=schema]');
   await seite.waitForSelector('.schema-muster');
-  pruefe(!(await seite.isVisible('[data-a=chat]')), 'Muster & Kontext bietet kein Gespräch an, solange der Dialog zu ist');
+  pruefe(await seite.isVisible('[data-a=chat]'), 'Muster & Kontext bietet das Gespräch an');
   pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() >= 4,
     'Schema-Blatt Level 1: 8 Muster, Wörter, Kontext');
   await bild('14-schema');
@@ -293,14 +295,14 @@ try {
   await seite.waitForSelector('[data-a=quiz]');
   await seite.click('[data-a=quiz]');
   await seite.waitForSelector('[data-a=auf]');
-  pruefe(await seite.isVisible('.karte .zeichen.muster') && (await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Muster-Karte: vorn Deutsch, gefragt ist das Mandarin');
-  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Muster werden immer selbst bewertet');
+  pruefe((await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Gesprächskarte: vorn Deutsch, gefragt ist das Mandarin');
+  pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Gesprächskarten werden immer selbst bewertet');
   await seite.keyboard.press('b'); await seite.waitForTimeout(100);
   await bild('15-muster-karte');
   await pedalBis('neue Items gelernt');
   await seite.waitForTimeout(2500);
-  const muster = await (await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.muster:*&select=item_key,srs`)).json();
-  pruefe(muster.length === 5 && muster.every(z => z.srs === 1), `5 Muster gelernt (${muster.length})`);
+  const muster = await (await rest(`lernstand?user_id=eq.${nutzer.id}&or=(item_key.like.muster:*,item_key.like.gwort:*)&select=item_key,srs`)).json();
+  pruefe(muster.length === 5 && muster.every(z => z.srs === 1) && muster.filter(z => z.item_key.startsWith('muster:')).length === 1, `5 Karten gelernt, Muster und Wörter gemischt (${muster.map(z => z.item_key).join(' ')})`);
 
   // Neu laden und zur Level-Seite (nach Änderungen am Lernstand von außen)
   const zumLevel = async () => {
@@ -309,9 +311,9 @@ try {
     await zuBereich('gespraeche');
   };
   // Wiederholungen der Level-Karten: oben wie auf der Startseite
-  await rest(`lernstand?user_id=eq.${nutzer.id}&item_key=like.muster:*`, { method: 'PATCH', body: JSON.stringify({ available_at: new Date(Date.now() - 3600e3).toISOString() }) });
+  await rest(`lernstand?user_id=eq.${nutzer.id}&or=(item_key.like.muster:*,item_key.like.gwort:*)`, { method: 'PATCH', body: JSON.stringify({ available_at: new Date(Date.now() - 3600e3).toISOString() }) });
   await zumLevel();
-  pruefe(await seite.textContent('[data-a=wdh] b') === '5' && await seite.textContent('[data-a=lekt] b') === '3', 'Gespräche: 5 Wiederholungen, noch 3 Lektionen');
+  pruefe(await seite.textContent('[data-a=wdh] b') === '5' && await seite.textContent('[data-a=lekt] b') === '19', 'Gespräche: 5 Wiederholungen, noch 19 Lektionen');
   await seite.click('[data-a=wdh]');
   await seite.waitForSelector('.karte .frage');
   await pedalBis('Items wiederholt');
@@ -321,7 +323,7 @@ try {
   pruefe(true, 'Zusammenfassung führt zurück zum Überblick der Gespräche');
   await seite.waitForTimeout(2500);                      // Warteschlange abschicken lassen, sonst überschreibt sie gleich das Guru
 
-  // Guru simulieren: erst alle Muster → Wörter frei, dann alle Wörter → Dialog frei
+  // Guru simulieren
   const daten = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche.find(b => b.nr === 1);
   const guru = async keys => {
     const jetzt = new Date().toISOString(), spaeter = new Date(Date.now() + 99 * 3600e3).toISOString();
@@ -329,11 +331,9 @@ try {
       body: JSON.stringify(keys.map(k => ({ user_id: nutzer.id, lang: 'chinese-tw', item_key: k, srs: 5, started_at: jetzt, passed_at: jetzt, available_at: spaeter }))) });
     await zumLevel();
   };
-  await guru(daten.schema.muster.map(m => 'muster:' + m.zh));
-  pruefe(await seite.textContent('[data-a=lekt] b') === '16' && !(await seite.isVisible('[data-a=chat]')) && await seite.locator(`${level} .mini.typ-muster.bestanden`).count() === 8,
-    'Muster auf Guru → Kacheln fertig (ohne Balken), Wörter frei, Dialog noch zu');
-  await guru(daten.schema.woerter.map(w => 'gwort:' + w.zh));
-  pruefe(await seite.isVisible('[data-a=chat]') && await seite.isVisible('[data-w-a=chat]'), 'Wörter auf Guru → Dialog frei');
+  await guru([...daten.schema.muster.map(m => 'muster:' + m.zh), ...daten.schema.woerter.map(w => 'gwort:' + w.zh)]);
+  pruefe(await seite.textContent('[data-a=lekt] b') === '0' && await seite.locator(`${level} .mini.bestanden`).count() === 24 && (await seite.textContent('h1')).includes('Level 1'),
+    'alle Karten auf Guru → Kacheln fertig, aber ohne Dialoge kein Level 2');
 
   console.log('Gesprächs-Chat');
   await seite.click('[data-a=chat]');
@@ -353,14 +353,14 @@ try {
     await seite.keyboard.press(await seite.isVisible('[data-a=ja]') ? 'a' : 'b'); await seite.waitForTimeout(40);
   }
   const endText = await seite.textContent('.chat .chat-info.ende');
-  pruefe(endText.includes('100 %') && endText.includes('1 / 3'), `ganzes Gespräch mit 100 % zählt fürs Level (${endText.trim()})`);
+  pruefe(endText.includes('100 %') && endText.includes('1 / 5'), `ganzes Gespräch mit 100 % zählt fürs Level (${endText.trim()})`);
   await bild('13c-chat-ende');
   await seite.waitForTimeout(1500);
   const einst = await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json();
   pruefe(einst[0]?.data?.app2?.gespraechErfolge?.['1'] === 1, 'Erfolg ist gespeichert');
   await seite.click('[data-a=zurueck]');
   await seite.waitForSelector('.widgets');
-  pruefe((await seite.textContent('.dialog-punkte')).includes('1 / 3 Gespräche') && await seite.locator('.dialog-punkte i.voll').count() === 1, 'Überblick zeigt 1 / 3 (ein voller Punkt)');
+  pruefe((await seite.textContent('.dialog-punkte')).includes('1 / 5 Gespräche') && await seite.locator('.dialog-punkte i.voll').count() === 1, 'Überblick zeigt 1 / 5 (ein voller Punkt)');
   await bild('11c-level-dialog');
   await seite.click('[data-szene="danke"]');
   await seite.waitForSelector('.chat .chat-info.trenner');
@@ -397,12 +397,11 @@ try {
   console.log('Hören');
   await seite.click('[data-a=zurueck]');                 // → Start
   await seite.waitForSelector('#bereiche');
-  pruefe((await seite.textContent('[data-a=hoeren-bereich]')).includes('Heute 0 von 10'), 'Startseite: Hören, heute 0 von 10');
-  await seite.click('[data-a=hoeren-bereich]');
-  await seite.waitForSelector('.hoer-liste');
-  pruefe(await seite.locator('.hoer-liste [data-nur]').count() === 4, 'vier Situationen zur Wahl');
-  await bild('17-hoeren');
-  await seite.click('[data-a=start]');
+  pruefe(await seite.locator('#bereiche > button').count() === 2 && (await seite.textContent('[data-bereich=gespraeche]')).includes('Hören: heute 0 von 10'), 'Startseite: Hören steht bei den Gesprächen, heute 0 von 10');
+  await zuBereich('gespraeche');
+  pruefe(/0 \/ 18.*Hören.*heute 0 von 10/.test(await seite.textContent('[data-a=hoeren]')), 'Überblick: 0 / 18 verstanden');
+  await bild('17-gespraeche');
+  await seite.click('[data-a=hoeren]');
   await seite.waitForSelector('.hoer-personen');
   const hoerStuecke = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/hoeren.json'), 'utf8')).stuecke;
   const cjk = /[\u4e00-\u9fff]/;
@@ -437,13 +436,38 @@ try {
   const hoerStand = (await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json())[0].data.app2.hoeren;
   pruefe(hoerStand.heute === 10 && Object.keys(hoerStand.stuecke).length === 10, 'Stand gespeichert: 10 heute');
   await seite.keyboard.press('a');
-  await seite.waitForSelector('.hoer-liste');
-  await seite.keyboard.press('a');
-  await seite.waitForSelector('#bereiche');
-  pruefe((await seite.textContent('[data-a=hoeren-bereich]')).includes('Heute 10 gehört'), 'Startseite: heute 10 gehört');
-  await bild('17e-start');
-  await seite.click('[data-bereich=vokabeln]');
   await seite.waitForSelector('.widgets');
+  pruefe(new RegExp(`${parseInt(hoerEnde)} / 18.*heute 10 gehört`).test(await seite.textContent('[data-a=hoeren]')), 'Überblick: verstandene Gespräche und heute 10 gehört');
+
+  console.log('Level-Aufstieg');
+  // Karten sind schon Guru; 5 Gespräche und 16 von 18 Hörgesprächen dazu, das 17. im Browser
+  const s0 = (await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json())[0].data;
+  s0.app2.gespraechErfolge = { 1: 5 };
+  for (const s of hoerStuecke.filter(x => x.bereich === 1).slice(0, 16)) s0.app2.hoeren.stuecke[s.id] = { t: '2026-01-01', r: 1, e: 1, n: 9 };
+  await rest(`settings?user_id=eq.${nutzer.id}`, { method: 'PATCH', body: JSON.stringify({ data: s0 }) });
+  await zumLevel();
+  pruefe((await seite.textContent(level)).includes('Bis Level 2 fehlen noch: 1 Hörgespräch verstehen.') && (await seite.textContent('h1')).includes('Level 1'), 'es fehlt nur noch ein Hörgespräch');
+  await seite.click('[data-a=hoeren]');
+  let aufstieg = false;
+  for (let n = 0; n < 10 && !aufstieg; n++) {
+    await seite.waitForSelector('.hoer-personen');
+    await seite.keyboard.press('b');
+    await seite.waitForSelector('.hoer-antwort');
+    const frage = await seite.textContent('.hoer-frage'), texte = await seite.locator('.hoer-antwort > span:last-child').allTextContents();
+    const s = hoerStuecke.find(x => x.frage === frage && [...x.antworten].sort().join() === [...texte].sort().join());
+    await seite.keyboard.press('abc'[texte.indexOf(s.antworten[0])]);
+    await seite.waitForSelector('.hoer-text .zh');
+    aufstieg = await seite.locator('.toast:has-text("Level 2 (Convenience Store) ist frei")').count() > 0;
+    if (!aufstieg) await seite.keyboard.press('b');
+  }
+  pruefe(aufstieg, 'das 17. Hörgespräch macht Level 2 frei');
+  await seite.click('.kopf [data-a=zurueck]');
+  await seite.waitForSelector('h1:has-text("Gespräche · Level 2")');
+  pruefe(await seite.textContent('[data-a=lekt] b') === '22' && /0 \/ 32/.test(await seite.textContent('[data-a=hoeren]')), 'Level 2: 22 neue Karten, 32 neue Hörgespräche');
+  pruefe((await seite.textContent(level)).includes('Convenience Store') && await seite.isVisible('[data-w-a=chat]'), 'Level-Widget springt zu Level 2');
+  await bild('18-level2');
+  await seite.waitForTimeout(1500);
+  pruefe((await (await rest(`settings?user_id=eq.${nutzer.id}&select=data`)).json())[0].data.app2.gespraechLevel === 2, 'Level 2 gespeichert');
 
   console.log('Einstellungen, Bestenliste');
   await seite.click('[data-a=zurueck]');                 // → Start

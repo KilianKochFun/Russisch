@@ -13,13 +13,13 @@ import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
 import { stopp } from './audio.js';
 import { itemSeite, tipptGerade } from './itemseite.js';
 import { aufraeumen } from './karte.js';
-import { ladeSzenen, erfolgeVon, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
-import { lernpfad, offeneLektionen, aktuellesLevel, gespraechSperre } from './dialoge.js';
+import { ladeSzenen, pfadVon as pfadAus, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
+import { offeneLektionen, aktuellesLevel, erreichtesLevel, gespraechSperre, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 import { zeigeFragen, fragenKnopf } from './fragen.js';
-import { zeigeHoeren, zeigeStueck, hoerZeile } from './hoeren.js';
+import { ladeStuecke, starteHoeren, zeigeStueck, heuteText } from './hoeren.js';
 
 const app = document.getElementById('app');
-const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen }
+const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen, stuecke }
 
 if ('serviceWorker' in navigator) {
   // Nach einem Update übernimmt der neue Service Worker sofort (skipWaiting).
@@ -122,14 +122,14 @@ async function lade(lang) {
   if (!zustand[lang]) {
     const [items, stand, level, notizen, fragen, szenen] = await Promise.all([
       daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang), daten.ladeFragen(lang), ladeSzenen(lang)]);
-    zustand[lang] = { items, stand, level, notizen, fragen, szenen };
+    zustand[lang] = { items, stand, level, notizen, fragen, szenen, stuecke: await ladeStuecke(szenen) };
     pruefeLevel(lang, false);
   }
   return zustand[lang];
 }
 
 // Lernpfad der Gespräche (Level, was frei ist) aus dem aktuellen Stand.
-const pfadVon = lang => lernpfad(zustand[lang].szenen, zustand[lang].items, zustand[lang].stand, erfolgeVon());
+const pfadVon = lang => pfadAus(zustand[lang]);
 
 // Karten und Stand laden; klappt das nicht, Fehler mit „Nochmal versuchen“ zeigen → null.
 async function ladeOderFehler(lang, nochmal) {
@@ -149,7 +149,7 @@ function kontext(lang, bereich, zurueck) {
   const z = zustand[lang], typen = typenVon(lang, bereich);
   return {
     lang, items: z.items, auswahl: z.items.filter(i => typen.includes(i.typ)),
-    stand: z.stand, notizen: z.notizen, fragen: z.fragen, szenen: z.szenen, get level() { return z.level; },
+    stand: z.stand, notizen: z.notizen, fragen: z.fragen, szenen: z.szenen, stuecke: z.stuecke, get level() { return z.level; },
     zurueck,
     oeffne: k => zeigeDetail(lang, k),
     nachSpeichern: () => pruefeLevel(lang),
@@ -175,6 +175,15 @@ function pruefeLevel(lang, melden = true) {
     daten.speichereLevel(lang, neu);
     if (melden) toast(`🎉 Level ${neu} erreicht — neue Lektionen sind frei.`, 5000);
   }
+  // Gespräche: eigenes Level, aus Karten, Hören und Sprechen zusammen
+  if (!z.szenen.length || !z.stuecke.length) return;
+  const pfad = pfadVon(lang), erreicht = erreichtesLevel(pfad);
+  if (erreicht > (daten.einstellung().gespraechLevel || 1)) {
+    daten.speichereEinstellungen({ gespraechLevel: erreicht });
+    const p = pfad.find(x => x.nr === erreicht);
+    if (melden) delete ansichtLevel.gespraeche;        // der Überblick springt zum neuen Level
+    if (melden) toast(p ? `🎉 Gespräche: Level ${p.nr} (${p.titel}) ist frei.` : '🎉 Alle Gesprächs-Level geschafft!', 6000);
+  }
 }
 
 // ── Start: Vokabeln oder Gespräche ───────────────────────────────────────────
@@ -198,9 +207,7 @@ async function zeigeStart() {
     <button class="alle-wdh" data-a="alle" ${alle.nWdh ? '' : 'disabled'}><span>Alle Wiederholungen<small class="leise">Vokabeln und Gespräche zusammen</small></span><b>${alle.nWdh}</b></button>
     <div class="raster" id="bereiche">${Object.entries(s.bereiche).map(([id, b]) => `
       <button class="sprache kachel" data-bereich="${id}"><div class="gross">${e(b.nativ)}</div><div>${e(b.titel)}</div>
-        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}</div></button>`).join('')}
-      <button class="sprache kachel" data-a="hoeren-bereich"><div class="gross">聽力</div><div>Hören</div>
-        <div class="leise" data-z><span>${hoerZeile()}</span></div></button></div>
+        <div class="leise" data-z><span>Level ${level[id]}</span>${zahlenHtml(zahlen(lang, id))}${id === 'gespraeche' && z.stuecke.length ? `<span>Hören: ${heuteText()}</span>` : ''}</div></button>`).join('')}</div>
     <div class="knoepfe" style="margin-top:22px">
       <button data-a="fragen">${fragenKnopf(z.fragen)}</button>
       <button data-a="liste">🏆 Bestenliste</button>
@@ -209,7 +216,6 @@ async function zeigeStart() {
   app.querySelector('[data-a=alle]').onclick = () => starteWiederholung(app, kontext(lang, null, zeigeStart));
   app.querySelector('[data-a=fragen]').onclick = () => oeffneFragen(lang, zeigeStart);
   app.querySelector('[data-a=liste]').onclick = zeigeBestenliste;
-  app.querySelector('[data-a=hoeren-bereich]').onclick = () => zeigeHoeren(app, kontext(lang, null, zeigeStart));
   app.querySelector('[data-a=einst]').onclick = () => zeigeEinstellungen();
   app.querySelectorAll('[data-bereich]').forEach(k => k.onclick = () => zeigeUeberblick(lang, k.dataset.bereich));
   planeNeuZeichnen(lang, app.querySelector('#bereiche'), zeigeStart);
@@ -245,6 +251,7 @@ async function zeigeUeberblick(lang, bereich) {
   if (!z) return;
   const s = SPRACHEN[lang], gespraeche = bereich === 'gespraeche';
   if (gespraeche && !z.szenen.length) z.szenen = await ladeSzenen(lang);
+  if (gespraeche && !z.stuecke.length) z.stuecke = await ladeStuecke(z.szenen);
   if (gespraeche && !z.szenen.length) {
     app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
       ${fehlerHtml(new Error('Die Dialoge ließen sich nicht laden.'), [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;
@@ -270,10 +277,10 @@ async function zeigeUeberblick(lang, bereich) {
   const liste = alle.filter(w => w.an);
   const titel = Object.fromEntries(WIDGETS.map(w => [w.id, w.titel]));
   // Steht 0 da, sagen, warum: Tageslimit, oder neue Zeichen warten auf ihre
-  // Bausteine (Guru), bei Gesprächen die Wörter auf die Muster.
+  // Bausteine (Guru).
   const wartend = eigene.filter(i => !i.ohneLevel && i.level <= z.level && !z.stand.get(i.key)?.started_at).length;
-  const jetztDran = pfad?.find(p => p.aktuell);
-  const limitText = gespraeche ? (jetztDran && !jetztDran.woerterFrei ? `<small>Wörter kommen nach ${jetztDran.muster.noetig} Mustern auf Guru</small>` : '')
+  const jetztDran = pfad?.find(p => p.aktuell) ?? pfad?.at(-1);
+  const limitText = gespraeche ? '<small>Muster und Wörter gemischt</small>'
     : Number.isFinite(rest) && offen ? `<small>${rest ? `heute noch ${rest}` : 'Tageslimit erreicht'}</small>`
     : !offen && wartend ? `<small>${wartend} weitere kommen, sobald ihre Bausteine Guru sind</small>` : '';
 
@@ -285,12 +292,15 @@ async function zeigeUeberblick(lang, bereich) {
       <span class="zeile" style="gap:8px"><button class="klein" data-a="standard">Standard</button><button class="klein haupt" data-a="fertig">Fertig</button></span>
     </div>` : ''}
     <div class="widgets${anpassen ? ' anpassen' : ''}" data-bereich="${e(bereich)}">
-      <section class="kachel widget breit lernen">
+      <section class="kachel widget breit lernen">${gespraeche ? '<div class="haelften"><div><h3>Karten</h3>' : ''}
         <div class="zahlen">
           <button class="zahl lektion" data-a="lekt" ${nLekt ? '' : 'disabled'}><b>${nLekt}</b>Lektionen${limitText}</button>
           <button class="zahl wdh" data-a="wdh" ${nWdh ? '' : 'disabled'}><b>${nWdh}</b>Wiederholungen</button>
-        </div>
-        ${jetztDran?.dialogFrei ? `<button class="haupt breit-knopf" data-a="chat">▶ Gespräch üben: ${e(jetztDran.titel)}</button>` : ''}
+        </div>${gespraeche ? `</div><div><h3>Dialoge</h3>
+        <div class="zahlen">
+          <button class="zahl" data-a="hoeren" ${z.stuecke.length ? '' : 'disabled'}><b>${jetztDran.hoeren.verstanden}<i> / ${jetztDran.hoeren.gesamt}</i></b>🎧 Hören<small>${heuteText()}</small></button>
+          <button class="zahl" data-a="chat"><b>${jetztDran.erfolge}<i> / ${ERFOLGE_NOETIG}</i></b>💬 Sprechen<small>Gespräche ab ${Math.round(QUOTE_NOETIG * 100)} %</small></button>
+        </div></div></div>` : ''}
       </section>
       ${liste.map(w => widgetHtml(w.id, d)).join('')}
     </div>
@@ -315,6 +325,8 @@ async function zeigeUeberblick(lang, bereich) {
   app.querySelector('[data-a=lekt]').onclick = () => starteLektionen(app, ctx, gespraeche ? () => offeneLektionen(pfadVon(lang)) : null);
   app.querySelector('[data-a=wdh]').onclick = () => starteWiederholung(app, ctx);
   app.querySelector('[data-a=chat]')?.addEventListener('click', () => zeigeChat(app, ctx, szenenVon(jetztDran.nr)));
+  // Oben: aktuelles Level, dazu Falsches und länger nicht Gehörtes aus früheren
+  app.querySelector('[data-a=hoeren]')?.addEventListener('click', () => starteHoeren(app, ctx, z.stuecke.filter(x => x.bereich <= jetztDran.nr)));
   app.querySelector('[data-a=fragen]')?.addEventListener('click', () => oeffneFragen(lang, nochmal));
   // ── Anpassen ──
   const speichereWidgets = l => { daten.speichereEinstellungen({ [widgetFeld]: l }); nochmal(); };
@@ -349,6 +361,8 @@ async function zeigeUeberblick(lang, bereich) {
       ersetze('level');
     } else if (was === 'lesen') {
       zeigeLesen(app, ctx, szenenVon(d.ansichtLevel));
+    } else if (was === 'hoeren') {
+      starteHoeren(app, ctx, z.stuecke.filter(x => x.bereich === d.ansichtLevel));
     } else if (was === 'schema') {
       zeigeSchema(app, ctx, szenenVon(d.ansichtLevel));
     } else if (was === 'chat' || was === 'szene') {
@@ -511,7 +525,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !daten.aktuellerNutzer()) return;
   if (!app.querySelector('.widgets, #bereiche')) return;
   await daten.abschicken().catch(() => {});
-  await daten.frischeHoeren().catch(() => {});
+  await daten.frischeFortschritt().catch(() => {});
   for (const lang of Object.keys(zustand)) {
     try {
       zustand[lang].stand = await daten.ladeStand(lang);

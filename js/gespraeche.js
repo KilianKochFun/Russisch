@@ -13,7 +13,7 @@
 // derselbe wie bei den Vokabeln (app.js, widgets.js). Hier stehen die drei
 // Bildschirme, die es nur bei Gesprächen gibt:
 //   zeigeLesen  — alle Dialoge eines Levels zum Durchlesen, auch gesperrte
-//   zeigeChat   — das Gespräch üben (erst, wenn der Dialog frei ist)
+//   zeigeChat   — das Gespräch üben (sobald das Level frei ist)
 //   zeigeSchema — „Muster & Kontext“, das Schema-Blatt zum Nachlesen
 //
 // Chat: links spricht die andere Person (Ton zuerst oder Text zuerst, dann
@@ -28,6 +28,7 @@ import { aufraeumen } from './karte.js';
 import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
 import { fragenBlock, verdrahteFragen, szeneKey } from './fragen.js';
+import { hoerFortschritt } from './hoeren.js';
 import { erzeugeGespraech, szenenUebung, leseSzenen, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
 // Szenen der Level (nur Mandarin), einmal geladen.
@@ -51,8 +52,9 @@ addEventListener('keydown', ev => {
   chatTasten.f(ev);
 });
 
-export const erfolgeVon = () => einstellung().gespraechErfolge || {};
-const pfadVon = ctx => lernpfad(ctx.szenen, ctx.items, ctx.stand, erfolgeVon());
+const erfolgeVon = () => einstellung().gespraechErfolge || {};
+// Der Lernpfad aus dem aktuellen Stand; `z`: { szenen, stuecke, items, stand }
+export const pfadVon = z => lernpfad(z.szenen, z.items, z.stand, erfolgeVon(), hoerFortschritt(z.stuecke), einstellung().gespraechLevel || 1);
 const zhuyinKnopf = () => (einstellung().dialogZhuyin ? 'ㄅㄆㄇ an' : 'ㄅㄆㄇ aus');
 
 // ── Dialoge durchlesen ───────────────────────────────────────────────────────
@@ -224,17 +226,15 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
   const ende = () => {
     let text = szene ? 'Alle Varianten durch.' : 'Gespräch zu Ende.';
     if (bewertet) text += ` Du wusstest ${gewusst} von ${bewertet} (${Math.round(100 * gewusst / bewertet)} %).`;
-    // Nur ganze Gespräche zählen fürs Level — und erst, wenn der Dialog frei ist.
+    // Nur ganze Gespräche zählen fürs Level.
     if (!szene) {
       const p = pfadVon(ctx).find(x => x.nr === bereich.nr);
-      if (p?.dialogFrei && !p.geschafft) {
+      if (p?.frei && p.erfolge < ERFOLGE_NOETIG) {
         if (gespraechGeschafft(gewusst, bewertet)) {
           const n = (erfolgeVon()[bereich.nr] || 0) + 1;
           speichereEinstellungen({ gespraechErfolge: { ...erfolgeVon(), [bereich.nr]: n } });
-          const naechstes = ctx.szenen.filter(b => b.nr > bereich.nr).sort((a, b) => a.nr - b.nr)[0];
-          text += n >= ERFOLGE_NOETIG
-            ? ` 🎉 Level ${bereich.nr} geschafft!${naechstes ? ` Level ${naechstes.nr} (${naechstes.titel}) ist jetzt frei.` : ''}`
-            : ` Geschafft: ${n} / ${ERFOLGE_NOETIG} Gespräche.`;
+          text += ` Geschafft: ${n} / ${ERFOLGE_NOETIG} Gespräche${n >= ERFOLGE_NOETIG ? ' ✓' : ''}.`;
+          ctx.nachSpeichern?.();                      // meldet, wenn damit das Level geschafft ist
         } else if (bewertet) text += ` Fürs Level zählen Gespräche ab ${Math.round(QUOTE_NOETIG * 100)} %.`;
       }
     }
@@ -298,8 +298,8 @@ export function zeigeSchema(ziel, ctx, bereich) {
   const zy = py => e(zhuyinAusPinyin(py));
   const ton = zh => `<button class="klein" data-spiel="${e(zh)}" aria-label="Anhören">🔊</button>`;
   const beispiele = s.muster.flatMap(m => schemaBeispiele(bereich, m));
-  // „Gespräch starten“ nur, wenn der Dialog dieses Levels schon frei ist.
-  const dialogFrei = pfadVon(ctx).find(x => x.nr === bereich.nr)?.dialogFrei;
+  // „Gespräch starten“ nur, wenn dieses Level schon frei ist.
+  const frei = pfadVon(ctx).find(x => x.nr === bereich.nr)?.frei;
   ziel.innerHTML = `
     <div class="schema-seite">
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>
@@ -321,7 +321,7 @@ export function zeigeSchema(ziel, ctx, bereich) {
       <div class="schema-wort"><div><span class="cjk">${e(w.zh)}</span> ${ton(w.zh)}<div class="zy">${zy(w.py)}</div></div><div>${e(w.de)}</div></div>`).join('')}</div>
     <h2>Gut zu wissen</h2>
     <div style="display:grid;gap:10px">${(s.kontext || []).map(k => `<div class="kachel schema-kontext"><b>${e(k.titel)}</b><p>${e(k.text)}</p></div>`).join('')}</div>
-    ${dialogFrei ? '<div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>' : ''}
+    ${frei ? '<div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>' : ''}
     </div>`;
   vorladen([...beispiele.map(z => z.zh), ...(s.woerter || []).map(w => w.zh)], sprache);
   ziel.querySelectorAll('[data-spiel]').forEach(k => k.onclick = () => spiele(k.dataset.spiel, sprache));

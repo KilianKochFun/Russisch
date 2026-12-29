@@ -284,8 +284,8 @@ test('Gesprächskarten (Muster, Wörter): eigener Schlüssel, nicht in den norma
   assert.deepEqual(lektionen(s, new Map(), 1, ['muster', 'gwort']), []);
 });
 
-test('Lernpfad: Muster → Wörter (90 % Guru) → Dialog (90 % Guru) → 3 Gespräche ≥ 80 % → nächstes Level', async () => {
-  const { lernpfad, gespraechGeschafft } = await import('../js/dialoge.js');
+test('Lernpfad: Karten, Hören und Sprechen sofort offen; Level geschafft, wenn alle drei sitzen', async () => {
+  const { lernpfad, gespraechGeschafft, erreichtesLevel, ERFOLGE_NOETIG } = await import('../js/dialoge.js');
   const bereiche = [{ nr: 1, titel: 'A' }, { nr: 2, titel: 'B' }];
   const zeilen = [];
   for (const nr of [1, 2]) {
@@ -295,22 +295,47 @@ test('Lernpfad: Muster → Wörter (90 % Guru) → Dialog (90 % Guru) → 3 Gesp
   const its = baueItems('chinese-tw', zeilen);
   const stand = new Map();
   const guru = (praefix, n) => { for (let k = 0; k < n; k++) stand.set(`${praefix}-${k}`, { srs: 2, started_at: 1, passed_at: 1 }); };   // zurückgefallen, war aber Guru
-  let p = lernpfad(bereiche, its, stand, {});
-  assert.deepEqual(p.map(x => [x.frei, x.aktuell, x.woerterFrei, x.dialogFrei]), [[true, true, false, false], [false, false, false, false]]);
-  assert.equal(p[0].muster.neu.length, 10);
-  guru('muster:M1', 8);
-  assert.equal(lernpfad(bereiche, its, stand, {})[0].woerterFrei, false);       // 8 von ⌈9⌉
-  guru('muster:M1', 9);
-  p = lernpfad(bereiche, its, stand, {});
-  assert.ok(p[0].woerterFrei && !p[0].dialogFrei);
-  assert.equal(p[0].muster.neu.length, 1);
-  guru('gwort:W1', 4);
-  assert.ok(lernpfad(bereiche, its, stand, {})[0].dialogFrei);
-  p = lernpfad(bereiche, its, stand, { 1: 2 });
-  assert.ok(!p[0].geschafft && !p[1].frei);
-  p = lernpfad(bereiche, its, stand, { 1: 3 });
-  assert.ok(p[0].geschafft && p[0].frei && p[1].frei && p[1].aktuell && !p[1].woerterFrei);
+  const hoer = n => [{ bereich: 1, gesamt: 18, verstanden: n }, { bereich: 2, gesamt: 20, verstanden: 0 }];
+  let p = lernpfad(bereiche, its, stand, {}, hoer(0));
+  assert.deepEqual(p.map(x => [x.frei, x.aktuell]), [[true, true], [false, false]]);
+  assert.equal(p[0].karten.neu.length, 14);                                      // Muster und Wörter zusammen
+  assert.deepEqual(p[0].fehlt, { karten: 13, hoeren: 17, sprechen: ERFOLGE_NOETIG });   // ⌈90 %⌉ von 14 und 18
+  // Je zwei von dreien reichen nicht
+  guru('muster:M1', 9); guru('gwort:W1', 4);
+  const alle = { 1: ERFOLGE_NOETIG };
+  assert.ok(!lernpfad(bereiche, its, stand, alle, hoer(16))[0].geschafft);
+  assert.ok(!lernpfad(bereiche, its, stand, { 1: ERFOLGE_NOETIG - 1 }, hoer(17))[0].geschafft);
+  assert.ok(!lernpfad(bereiche, its, new Map(), alle, hoer(17))[0].geschafft);
+  p = lernpfad(bereiche, its, stand, alle, hoer(17));
+  assert.ok(p[0].geschafft && p[0].frei && p[1].frei && p[1].aktuell);
+  assert.equal(erreichtesLevel(p), 2);
+  // Ein erreichtes Level sinkt nie, auch wenn Inhalte dazukommen
+  p = lernpfad(bereiche, its, stand, alle, [{ bereich: 1, gesamt: 40, verstanden: 17 }, hoer(0)[1]], 2);
+  assert.ok(p[0].geschafft && p[1].aktuell);
+  assert.equal(erreichtesLevel(lernpfad(bereiche, its, stand, {}, hoer(0), 3)), 3);
+  // Nicht geladene Hörgespräche gelten nicht als geschafft
+  assert.ok(!lernpfad(bereiche, its, stand, alle, [])[0].geschafft);
   assert.ok(gespraechGeschafft(4, 5) && !gespraechGeschafft(3, 5) && !gespraechGeschafft(0, 0));
+});
+
+test('Neue Gesprächskarten: Wörter kommen vor dem Muster, in dem sie vorkommen, Muster und Wörter gemischt', async () => {
+  const { kartenReihe } = await import('../js/dialoge.js');
+  const { bereiche } = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  for (const b of bereiche) {
+    const its = baueItems('chinese-tw', [
+      ...b.schema.muster.map((m, k) => ({ item_type: 'muster', level: b.nr, position: k, data: { ...m, bereich: b.nr } })),
+      ...b.schema.woerter.map((w, k) => ({ item_type: 'gwort', level: b.nr, position: k, data: { ...w, bereich: b.nr } })),
+    ]);
+    const r = kartenReihe(its.filter(i => i.typ === 'muster'), its.filter(i => i.typ === 'gwort'));
+    assert.equal(r.length, its.length);
+    assert.equal(new Set(r).size, its.length);
+    assert.deepEqual(r.filter(i => i.typ === 'muster').map(i => i.position), b.schema.muster.map((_, k) => k), 'Muster in ihrer Reihenfolge');
+    for (const [n, m] of r.entries()) if (m.typ === 'muster') {
+      for (const w of r.slice(n + 1)) if (w.typ === 'gwort') assert.ok(![m.d.zh, ...m.d.beispiele].join(' ').includes(w.d.zh), `${w.d.zh} erst nach ${m.d.zh}`);
+    }
+    assert.equal(r[0].typ, 'gwort');
+    assert.ok(r.slice(0, 5).some(i => i.typ === 'muster'), `${b.titel}: im ersten Paket ist ein Muster`);
+  }
 });
 
 test('Dialog-Daten: Muster und Wörter kommen über alle Level nur einmal vor', async () => {
@@ -584,23 +609,28 @@ test('Statistik je Bereich: nur die Antworten der eigenen Typen, je Tag zusammen
 
 test('Gespräche: Lektionen nur aus freien Stufen, gesperrte Karten nennen den Grund', async () => {
   const { lernpfad, offeneLektionen, aktuellesLevel, gespraechSperre } = await import('../js/dialoge.js');
-  const karte = (typ, nr, n) => ({ key: `${typ}:${nr}-${n}`, typ, position: n, d: { bereich: nr } });
+  const karte = (typ, nr, n) => ({ key: `${typ}:${nr}-${n}`, typ, position: n, d: { bereich: nr, zh: `${typ}${n}` } });
   const items = [1, 2].flatMap(nr => [karte('muster', nr, 1), karte('muster', nr, 2), karte('gwort', nr, 1)]);
   const bereiche = [{ nr: 1, titel: 'Eins' }, { nr: 2, titel: 'Zwei' }];
   const guru = { started_at: 1, passed_at: 1 };
   const keys = (stand, erfolge) => offeneLektionen(lernpfad(bereiche, items, stand, erfolge)).map(i => i.key);
 
-  assert.deepEqual(keys(new Map(), {}), ['muster:1-1', 'muster:1-2']);
-  const muster = new Map([['muster:1-1', guru], ['muster:1-2', guru]]);
-  assert.deepEqual(keys(muster, {}), ['gwort:1-1']);
-  assert.deepEqual(keys(muster, { 1: 3 }), ['gwort:1-1', 'muster:2-1', 'muster:2-2']);
+  assert.deepEqual(keys(new Map(), {}), ['gwort:1-1', 'muster:1-1', 'muster:1-2']);
+  assert.deepEqual(keys(new Map([['muster:1-1', guru]]), {}), ['gwort:1-1', 'muster:1-2']);
 
   const pfad = lernpfad(bereiche, items, new Map(), {});
   assert.equal(aktuellesLevel(pfad), 1);
-  assert.equal(aktuellesLevel(lernpfad(bereiche, items, muster, { 1: 3, 2: 3 })), 2);   // alles geschafft: das letzte
+  assert.equal(aktuellesLevel(lernpfad(bereiche, items, new Map(), {}, [], 3)), 2);   // alles geschafft: das letzte
   assert.equal(gespraechSperre(pfad, items[0]), null);
-  assert.match(gespraechSperre(pfad, items[2]), /nach den Mustern, noch 2/);
+  assert.equal(gespraechSperre(pfad, items[2]), null);                                // Wörter warten nicht mehr auf Muster
   assert.match(gespraechSperre(pfad, items[3]), /Level 2 \(Zwei\)/);
+});
+
+test('Fortschritt von zwei Geräten: je Level die größere Zahl', async () => {
+  const { vereineErfolge } = await import('../js/dialoge.js');
+  assert.deepEqual(vereineErfolge({ 1: 3 }, { 1: 2, 2: 1 }), { 1: 3, 2: 1 });
+  assert.deepEqual(vereineErfolge(undefined, { 1: 2 }), { 1: 2 });
+  assert.deepEqual(vereineErfolge({ 1: 2 }, null), { 1: 2 });
 });
 
 test('Dialoge durchlesen: jede Szene und jede Variante ist da, nichts bleibt offen', async () => {
@@ -655,8 +685,7 @@ test('Hör-Runde: Falsches zuerst, dann Neues der Reihe nach, dann am längsten 
   assert.equal(r2.length, AM_TAG);
   assert.ok(r2.includes('s0') && r2.includes('s1'));
   assert.equal(r2.filter(id => Number(id.slice(1)) >= 10).length, NEU_MAX);
-  // nur ein Bereich; und wenn alles heute gehört wurde, kommt trotzdem eine Runde
-  assert.ok(baueRunde(alle, stand, '2027-01-02', { bereich: 2 }).every(s => s.bereich === 2));
+  // wenn alles heute gehört wurde, kommt trotzdem eine Runde
   let voll = null;
   for (const s of alle) voll = merkeAntwort(voll, s.id, s.id !== 's7', '2027-01-03');
   const r3 = baueRunde(alle, voll, '2027-01-03');
@@ -675,6 +704,10 @@ test('Hörstand von zwei Geräten: je Stück zählt die neuere Antwort, nichts g
   assert.deepEqual(z, vereineHoerStand(laptop, handy));
   assert.equal(z.stuecke.a.r, 1);
   assert.equal(z.stuecke.b.r, 1);
+  // einmal verstanden bleibt verstanden, auch wenn es danach schiefgeht
+  const danach = merkeAntwort(laptop, 'a', false, '2027-01-03');
+  assert.equal(danach.stuecke.a.r, 0);
+  assert.equal(hoerUebersicht([{ id: 'a', bereich: 1 }], danach)[0].verstanden, 1);
   assert.equal(z.heute, 2);
   assert.deepEqual(vereineHoerStand(null, handy), handy);
   assert.equal(vereineHoerStand(null, null), undefined);

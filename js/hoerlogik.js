@@ -3,8 +3,8 @@
 // stehen in data/mandarin/dialoge.json.
 //
 // Stand (in settings.data.app2.hoeren):
-//   { tag: 'JJJJ-MM-TT', heute: Zahl, stuecke: { [id]: { t: Tag, r: 0|1, n: wie oft } } }
-// Bewusst kein SRS (Kilian, 29.12.2026: ohne Stufen, ohne Rückstand): Falsches
+//   { tag: 'JJJJ-MM-TT', heute: Zahl, stuecke: { [id]: { t: Tag, r: zuletzt richtig 0|1, e: je richtig 0|1, n: wie oft } } }
+// Bewusst kein SRS (Kilian, 29.12.2026: kein Rückstand): Falsches
 // kommt am nächsten Tag zuerst wieder, sonst Neues und länger nicht Gehörtes.
 
 export const AM_TAG = 10;    // so viele Gespräche hat eine Runde
@@ -66,9 +66,8 @@ export const heuteGehoert = (stand, heute) => (stand?.tag === heute ? stand.heut
 
 // Eine Runde: erst früher falsch Verstandenes, dann Neues (der Reihe nach) und
 // am längsten nicht Gehörtes; reicht das nicht, mehr Neues und zuletzt Heutiges.
-export function baueRunde(stuecke, stand, heute, { bereich = null, anzahl = AM_TAG, zufall = Math.random } = {}) {
-  const st = stand?.stuecke || {};
-  const alle = bereich == null ? stuecke : stuecke.filter(s => s.bereich === bereich);
+export function baueRunde(stuecke, stand, heute, { anzahl = AM_TAG, zufall = Math.random } = {}) {
+  const st = stand?.stuecke || {}, alle = stuecke;
   const nachTag = (a, b) => (st[a.id].t < st[b.id].t ? -1 : st[a.id].t > st[b.id].t ? 1 : 0);
   const gehoert = alle.filter(s => st[s.id]);
   const frueher = gehoert.filter(s => st[s.id].t < heute).sort(nachTag);
@@ -91,13 +90,15 @@ export function baueRunde(stuecke, stand, heute, { bereich = null, anzahl = AM_T
   return mische(runde, zufall);
 }
 
+export const jeVerstanden = s => !!(s?.e || s?.r);
+
 // Neuer Stand nach einer Antwort (der alte bleibt unverändert).
 export function merkeAntwort(stand, id, richtig, heute) {
   const alt = stand?.stuecke?.[id];
   return {
     tag: heute,
     heute: heuteGehoert(stand, heute) + 1,
-    stuecke: { ...(stand?.stuecke || {}), [id]: { t: heute, r: richtig ? 1 : 0, n: (alt?.n || 0) + 1 } },
+    stuecke: { ...(stand?.stuecke || {}), [id]: { t: heute, r: richtig ? 1 : 0, e: richtig || jeVerstanden(alt) ? 1 : 0, n: (alt?.n || 0) + 1 } },
   };
 }
 
@@ -107,7 +108,8 @@ export function vereineHoerStand(a, b) {
   const stuecke = { ...a.stuecke };
   for (const [id, s] of Object.entries(b.stuecke || {})) {
     const x = stuecke[id];
-    if (!x || s.t > x.t || (s.t === x.t && s.n > x.n)) stuecke[id] = s;
+    const neuer = !x || s.t > x.t || (s.t === x.t && s.n > x.n) ? s : x;
+    stuecke[id] = { ...neuer, e: jeVerstanden(s) || jeVerstanden(x) ? 1 : 0 };
   }
   const tag = (a.tag || '') > (b.tag || '') ? a.tag : b.tag;
   const verschiedene = Object.values(stuecke).filter(s => s.t === tag).length;
@@ -117,13 +119,13 @@ export function vereineHoerStand(a, b) {
 // Antworten gemischt: [{ text, richtig }]
 export const mischeAntworten = (stueck, zufall = Math.random) => mische(stueck.antworten.map((text, i) => ({ text, richtig: i === 0 })), zufall);
 
-// Je Bereich: wie viele Stücke, wie viele zuletzt richtig verstanden.
+// Je Bereich: wie viele Stücke, wie viele EINMAL verstanden (wie „einmal Guru“ bei den Karten).
 export function hoerUebersicht(stuecke, stand) {
   const st = stand?.stuecke || {}, aus = new Map();
   for (const s of stuecke) {
     const b = aus.get(s.bereich) || { bereich: s.bereich, gesamt: 0, verstanden: 0 };
     b.gesamt++;
-    if (st[s.id]?.r) b.verstanden++;
+    if (jeVerstanden(st[s.id])) b.verstanden++;
     aus.set(s.bereich, b);
   }
   return [...aus.values()].sort((a, b) => a.bereich - b.bereich);

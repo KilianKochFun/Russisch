@@ -71,10 +71,16 @@
   .sprache .gross { font-size: 1.6rem; font-weight: 700; }
   .sprache [data-z] > span { display: block; }
   .sprache [data-z] b { color: var(--text); }
-  .zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .zahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .zahl { font-size: 1.15rem; padding: 18px; text-align: left; background: var(--flaeche2); border-radius: 14px; }
   .zahl b { display: block; font-size: 2.2rem; }
   .zahl small { display: block; font-size: .8rem; color: var(--leise); margin-top: 2px; }
+  .zahl b i { font-style: normal; font-size: 1.2rem; font-weight: 600; color: var(--leise); }
+  .zahl { display: flex; flex-direction: column; align-items: flex-start; }
+  @media (max-width: 480px) { .zahl { padding: 14px 12px; font-size: 1.02rem; } }   /* „Wiederholungen“ passt in die halbe Breite */
+  /* Gespräche: links Karten, rechts Dialoge (auf dem Handy untereinander) */
+  .haelften { display: grid; gap: 16px 20px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+  .haelften > div { display: grid; grid-template-rows: auto 1fr; gap: 8px; }
   .breit-knopf { width: 100%; margin-top: 12px; }
 
   /* Widgets */
@@ -362,11 +368,6 @@
   .dialog .z.spielt { outline: 2px solid var(--akzent); }
   /* Hören: Kreise zeigen, wer gerade spricht; drei Antworten untereinander */
   .chat .blase.spielt { outline: 2px solid var(--akzent); }
-  .hoer-heute { display: grid; gap: 10px; }
-  .hoer-heute .breit-knopf { margin-top: 4px; }
-  .hoer-liste { display: grid; gap: 10px; }
-  .hoer-liste button { display: grid; gap: 10px; text-align: left; }
-  .hoer-liste .balken { display: block; }
   .hoer-personen { display: flex; justify-content: center; gap: 36px; margin: 22px 0 8px; }
   .hoer-personen > div { display: grid; justify-items: center; gap: 8px; min-width: 96px; color: var(--leise); }
   .hoer-kreis { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem;

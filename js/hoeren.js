@@ -1,6 +1,6 @@
-// 聽力 Hören (Kilian, 29.12.2026): ein kurzes Gespräch ohne Text hören, eine
-// Frage dazu beantworten, danach Text, Zhuyin und Deutsch sehen. Eigener
-// Bereich auf der Startseite, von Anfang an offen, ohne Level und ohne SRS.
+// 🎧 Hören (Kilian, 29.12.2026): ein kurzes Gespräch ohne Text hören, eine
+// Frage dazu beantworten, danach Text, Zhuyin und Deutsch sehen. Gehört wie das
+// Sprechen zu den Dialogen eines Gesprächs-Levels (js/dialoge.js, lernpfad).
 //
 // Pedale: beim Hören und nach der Antwort A langsam · B weiter · C nochmal;
 // bei der Frage sind A, B, C die drei Antworten.
@@ -20,17 +20,20 @@ const PAUSE = 350;            // ms zwischen zwei Sätzen
 const PERSON = { 1: 'Besucher', 2: 'Kunde', 3: 'Gast', 4: 'Kilian' };   // die „du“-Rolle, von außen gehört
 
 let stueckeDaten = null;
-async function ladeStuecke(ctx) {
-  if (stueckeDaten) return stueckeDaten;
-  const r = await fetch('data/mandarin/hoeren.json');
-  if (!r.ok) throw new Error('hoeren.json: ' + r.status);
-  stueckeDaten = baueStuecke((await r.json()).stuecke, ctx.szenen);
-  return stueckeDaten;
+export async function ladeStuecke(bereiche) {
+  if (stueckeDaten || !bereiche.length) return stueckeDaten || [];
+  try {
+    const r = await fetch('data/mandarin/hoeren.json');
+    if (!r.ok) return [];
+    stueckeDaten = baueStuecke((await r.json()).stuecke, bereiche);
+    return stueckeDaten;
+  } catch { return []; }
 }
 
-export const hoerZeile = () => {
+export const hoerFortschritt = stuecke => hoerUebersicht(stuecke, einstellung().hoeren);
+export const heuteText = () => {
   const n = heuteGehoert(einstellung().hoeren, tagVon());
-  return n >= AM_TAG ? `Heute ${n} gehört ✓` : `Heute <b>${n}</b> von ${AM_TAG}`;
+  return n >= AM_TAG ? `heute ${n} gehört ✓` : `heute ${n} von ${AM_TAG}`;
 };
 export const hoerKey = id => `hoeren:${id}`;
 
@@ -77,57 +80,20 @@ const textHtml = (stueck, bereich) => `<div class="chat hoer-text">${stueck.zeil
 
 const markiere = (wurzel, i) => wurzel.querySelectorAll('.blase[data-z]').forEach(b => b.classList.toggle('spielt', Number(b.dataset.z) === i));
 
-// ── Übersicht ────────────────────────────────────────────────────────────────
-
-export async function zeigeHoeren(ziel, ctx) {
-  aufraeumen();
-  halt();
-  let stuecke;
-  try { stuecke = await ladeStuecke(ctx); if (!stuecke.length) throw new Error('leer'); }
-  catch {
-    ziel.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
-      <p>Die Gespräche ließen sich nicht laden. Prüfe die Verbindung und versuche es noch einmal.</p>
-      <button class="haupt" data-a="neu">Nochmal versuchen</button>`;
-    ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
-    ziel.querySelector('[data-a=neu]').onclick = () => zeigeHoeren(ziel, ctx);
-    return;
-  }
-  const stand = einstellung().hoeren;
-  const n = heuteGehoert(stand, tagVon());
-  const titel = nr => ctx.szenen.find(b => b.nr === nr)?.titel || '';
-  ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
-    <h1>聽力 Hören</h1>
-    <p class="leise">Du hörst ein kurzes Gespräch ohne Text und beantwortest danach eine Frage. Dann siehst du, was gesagt wurde. Was du falsch hattest, kommt am nächsten Tag zuerst wieder.</p>
-    <div class="kachel hoer-heute">
-      <div class="zeile zwischen"><b>Heute</b><span>${n} von ${AM_TAG}${n >= AM_TAG ? ' ✓' : ''}</span></div>
-      <div class="balken"><div style="width:${Math.min(100, 100 * n / AM_TAG)}%"></div></div>
-      <button class="haupt breit-knopf" data-a="start">▶ ${n >= AM_TAG ? `Noch ${AM_TAG} hören` : 'Hören'} ${taste('anhoeren')}</button>
-    </div>
-    <h2>Nur eine Situation</h2>
-    <div class="hoer-liste">${hoerUebersicht(stuecke, stand).map(b => `
-      <button class="kachel" data-nur="${b.bereich}">
-        <span class="zeile zwischen"><b>${e(titel(b.bereich))}</b><span class="leise">${b.verstanden} von ${b.gesamt} verstanden</span></span>
-        <span class="balken duenn"><div style="width:${100 * b.verstanden / b.gesamt}%"></div></span></button>`).join('')}</div>`;
-  const los = bereich => { entsperre(); zeigeRunde(ziel, ctx, stuecke, bereich); };
-  ziel.querySelector('[data-a=zurueck]').onclick = ctx.zurueck;
-  ziel.querySelector('[data-a=start]').onclick = () => los(null);
-  ziel.querySelectorAll('[data-nur]').forEach(k => k.onclick = () => los(Number(k.dataset.nur)));
-  tasten = { el: ziel.querySelector('.hoer-heute'), f: (t, pedal) => { if (t === 'B' && pedal) los(null); else if (t === 'A') ctx.zurueck(); else return false; } };
-  scrollTo(0, 0);
-}
-
 // ── Runde ────────────────────────────────────────────────────────────────────
 
-function zeigeRunde(ziel, ctx, stuecke, nurBereich) {
+// `stuecke`: woraus die Runde kommt (die freien Level oder nur eins). Direkt aus
+// einem Klick aufrufen, sonst bleibt der Ton auf iPhone und iPad still.
+export function starteHoeren(ziel, ctx, stuecke) {
+  entsperre();
   aufraeumen();
   halt();
   const sprache = SPRACHEN[ctx.lang].audio;
-  const runde = baueRunde(stuecke, einstellung().hoeren, tagVon(), { bereich: nurBereich });
+  const runde = baueRunde(stuecke, einstellung().hoeren, tagVon());
   vorladen(runde.flatMap(s => s.zeilen.map(z => z.zh)), sprache);
-  const zurueck = () => { halt(); tasten = null; zeigeHoeren(ziel, ctx); };
+  const zurueck = () => { halt(); tasten = null; ctx.zurueck(); };
   ziel.innerHTML = `
-    <div class="kopf"><button class="klein" data-a="zurueck">← Hören</button><span class="leise" id="stand"></span></div>
+    <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise" id="stand"></span></div>
     <div id="hoer"></div>`;
   ziel.querySelector('[data-a=zurueck]').onclick = zurueck;
   const feld = ziel.querySelector('#hoer');
@@ -199,6 +165,7 @@ function zeigeRunde(ziel, ctx, stuecke, nurBereich) {
     if (!richtig) falsche.push(stueck);
     speichereEinstellungen({ hoeren: merkeAntwort(einstellung().hoeren, stueck.id, richtig, tagVon()) });
     zeichne();
+    ctx.nachSpeichern?.();
   };
 
   const ende = () => {
@@ -215,7 +182,7 @@ function zeigeRunde(ziel, ctx, stuecke, nurBereich) {
         <button data-a="fertig">← Fertig ${taste('richtig')}</button><span></span>
         <button class="haupt" data-a="neu">Noch ${AM_TAG} ${taste('falsch')}</button></div>`;
     feld.querySelector('[data-a=fertig]').onclick = zurueck;
-    feld.querySelector('[data-a=neu]').onclick = () => zeigeRunde(ziel, ctx, stuecke, nurBereich);
+    feld.querySelector('[data-a=neu]').onclick = () => starteHoeren(ziel, ctx, stuecke);
     feld.querySelectorAll('[data-spiel]').forEach(k => k.onclick = () => spiele(k.dataset.spiel, sprache));
     scrollTo(0, 0);
   };
@@ -225,7 +192,7 @@ function zeigeRunde(ziel, ctx, stuecke, nurBereich) {
     el: feld,
     f: (t, pedal) => {
       if (phase === 'frage') { if (!pedal) return false; antworte('ABC'.indexOf(t)); return; }
-      if (phase === 'ende') { if (t === 'A') zurueck(); else if (t === 'C') zeigeRunde(ziel, ctx, stuecke, nurBereich); else return false; return; }
+      if (phase === 'ende') { if (t === 'A') zurueck(); else if (t === 'C') starteHoeren(ziel, ctx, stuecke); else return false; return; }
       if (t === 'B') weiter(); else ab(t === 'A' ? LANGSAM : 1);
     },
   };
@@ -234,10 +201,10 @@ function zeigeRunde(ziel, ctx, stuecke, nurBereich) {
 
 // ── Ein Stück ansehen (aus der Fragenliste) ──────────────────────────────────
 
-export async function zeigeStueck(ziel, ctx, id) {
+export function zeigeStueck(ziel, ctx, id) {
   aufraeumen();
   halt();
-  const stueck = (await ladeStuecke(ctx).catch(() => [])).find(s => s.id === id);
+  const stueck = ctx.stuecke.find(s => s.id === id);
   if (!stueck) return ctx.zurueck();
   const sprache = SPRACHEN[ctx.lang].audio;
   const bereich = ctx.szenen.find(b => b.nr === stueck.bereich);

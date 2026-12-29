@@ -70,8 +70,8 @@ Ein Knopf auf jeder Karte wechselt **Tippen ↔ Pedal**.
 
 ## Zwei Bereiche: Vokabeln und Gespräche (Kilian, 25.12.2026)
 
-Die Startseite (`zeigeStart` in `js/app.js`) bietet zwei Lernbereiche mit Karten: **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
-Gespräche** (Muster, Wörter, Dialog). Beide sind eigene WaniKani-Systeme mit
+Die Startseite (`zeigeStart` in `js/app.js`) bietet zwei Bereiche: **字詞 Vokabeln** (Bausteine, Zeichen, Wörter) oder **對話
+Gespräche** (Muster, Wörter, Hören, Sprechen). Beide sind eigene WaniKani-Systeme mit
 eigenem Level, eigenen Lektionen, Wiederholungen, Statistik und
 Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
 „Alle Wiederholungen“ über der Auswahl, keine gemeinsamen Lektionen.
@@ -79,30 +79,6 @@ Widget-Anordnung und sehen fast gleich aus. Gemeinsam gibt es nur den Knopf
   (`SPRACHEN[lang].bereiche`, `typenVon()` in `js/sprachen.js`).
 - `ctx.items` sind immer ALLE Karten der Sprache (für Verweise und
   Beispielsätze), `ctx.auswahl` nur die des Bereichs (für Wiederholungen).
-
-## 聽力 Hören (Kilian, 29.12.2026)
-
-Dritter Knopf auf der Startseite, weil die Seite zu wenig Hören hatte
-(Gesprächskarten sind Deutsch → Mandarin, der Chat ist lange gesperrt).
-**Von Anfang an offen, ohne Level, ohne SRS, kein Rückstand.**
-- Ablauf: kurzes Gespräch ohne Text hören → Frage auf Deutsch mit **drei
-  Antworten auf A, B, C** → Text, Zhuyin, Deutsch, jeder Satz einzeln. Vor der
-  Antwort steht nie Mandarin da. Beim Hören und danach: A langsam, B weiter,
-  C nochmal.
-- Runde = 10 am Tag (`AM_TAG`): früher Falsches zuerst, dann höchstens 6 neue
-  der Reihe nach, dann am längsten nicht Gehörtes (`baueRunde`). „Nur eine
-  Situation“ geht auch.
-- Inhalt: `data/mandarin/hoeren.json`, 98 Stücke. **Nur Sätze, die im selben
-  Bereich in `dialoge.json` stehen** (`npm test` prüft es), also kein
-  ungeprüftes Mandarin und keine neuen Aufnahmen. Die erste Antwort ist
-  richtig, die App mischt. Falsche Antworten müssen eindeutig falsch sein.
-  `id` nie ändern, daran hängt der Stand.
-- Stand in `settings.data.app2.hoeren` (`{ tag, heute, stuecke }`); mehrere
-  Geräte werden zusammengeführt (`vereineHoerStand`), nicht überschrieben.
-- Ton: alle Sätze eines Gesprächs laufen über ein Audio-Element
-  (`entsperre()` im Klick), sonst bleibt Safari nach dem ersten Satz still.
-- Ideen für später: ganze Gespräche mit mehreren Fragen, zweite Stimme (bisher
-  spricht eine Stimme beide Personen).
 
 ## Fragen und Vorschläge (Kilian, 25.12.2026)
 
@@ -194,27 +170,45 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - **Level = Bereich** (`nr` in `data/mandarin/dialoge.json`): 1 Grundlagen,
   2 Convenience Store, 3 Essen bestellen, 4 Sich vorstellen. Unabhängig vom
   Zeichen-Level.
-- Je Level in dieser Reihenfolge (Kilians Wahl):
-  1. **Muster** (`muster`) — typische Sätze mit Lücke (有＿嗎？, 我要＿ …),
-  2. **Wörter** (`gwort`) — die Wörter des Bereichs,
-  beides Karten mit SRS (vorn Deutsch, gefragt ist das Mandarin, selbst
-  bewertet), dann
-  3. **Dialog** — ohne SRS.
-  Jede Stufe wird frei, wenn ⌈90 %⌉ der vorigen einmal Guru waren.
-- **Level geschafft** nach 3 ganzen Gesprächen, in denen man ≥ 80 % der
-  eigenen Zeilen wusste (Szenen einzeln üben zählt nicht). Dann wird das
-  nächste Level frei. Stand in `settings.data.app2.gespraechErfolge`
-  (`{ [Level]: Anzahl }`). Logik rein und getestet: `lernpfad()` in `js/dialoge.js`.
-- **Ansicht:** derselbe Überblick wie bei den Vokabeln. Lektionen = neue Muster
-  der freien Level, dann (wenn frei) Wörter (`offeneLektionen()`); das
-  Level-Widget blättert mit ‹ › durch alle Level und zeigt Kästen, Kacheln,
-  Dialog-Punkte und die Knöpfe zum Dialog (`gespraechLevelWidget`).
+- **Je Level zwei Hälften, alles sofort offen** (Kilian, 29.12.2026; vorher
+  Muster → Wörter → Dialog nacheinander gesperrt, damit stand das Schwerste vorn):
+  - **Karten**: Muster (`muster`, Sätze mit Lücke) und Wörter (`gwort`)
+    gemischt, SRS, vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
+    Wörter kommen kurz vor dem Muster, in dessen Sätzen sie vorkommen
+    (`kartenReihe`).
+  - **Dialoge**: **Hören** (Gespräch mit Frage) und **Sprechen** (Chat), ohne SRS.
+- **Level geschafft**, wenn alles drei sitzt: ⌈90 %⌉ der Karten einmal Guru,
+  ⌈90 %⌉ der Hörgespräche einmal verstanden, **5** ganze Gespräche mit ≥ 80 % der
+  eigenen Zeilen (`ERFOLGE_NOETIG`; 3 waren Kilian zu wenig). Szenen einzeln
+  zählen nicht. Dann wird das nächste Level frei. Logik rein und getestet:
+  `lernpfad()` in `js/dialoge.js`. Stand in `settings.data.app2`:
+  `gespraechErfolge` (`{ [Level]: Anzahl }`), `hoeren`, `gespraechLevel` (sinkt
+  nie). Diese drei werden zwischen Geräten zusammengeführt
+  (`vereineFortschritt` in `js/daten.js`), nicht überschrieben.
+- **Ansicht:** Überblick wie bei den Vokabeln, oben zwei Hälften: Karten
+  (Lektionen, Wiederholungen) und Dialoge (Hören, Sprechen). Das Level-Widget
+  blättert mit ‹ › durch alle Level und sagt, was bis zum nächsten fehlt
+  (`gespraechLevelWidget`).
+- **Hören** (`js/hoeren.js`, Kilian, 29.12.2026: die Seite übte zu wenig Hören):
+  kurzes Gespräch ohne Text → Frage auf Deutsch mit **drei Antworten auf A, B,
+  C** → Text, Zhuyin, Deutsch, jeder Satz einzeln. Vor der Antwort steht nie
+  Mandarin da. Beim Hören und danach: A langsam, B weiter, C nochmal.
+  - Runde = 10 (`AM_TAG`): früher Falsches zuerst, dann höchstens 6 neue der
+    Reihe nach, dann am längsten nicht Gehörtes (`baueRunde`). Der Knopf oben
+    nimmt alle freien Level, der im Level-Widget nur dieses. Kein Rückstand.
+  - Inhalt: `data/mandarin/hoeren.json`, 98 Stücke. **Nur Sätze, die im selben
+    Bereich in `dialoge.json` stehen** (`npm test` prüft es), also kein
+    ungeprüftes Mandarin und keine neuen Aufnahmen. Die erste Antwort ist
+    richtig, die App mischt. Falsche Antworten müssen eindeutig falsch sein.
+    `id` nie ändern, daran hängt der Stand.
+  - Ton: alle Sätze laufen über ein Audio-Element (`entsperre()` im Klick),
+    sonst bleibt Safari nach dem ersten Satz still.
+  - Ideen für später: ganze Gespräche mit mehreren Fragen, zweite Stimme.
 - **Alles ist vorher ansehbar, auch gesperrte Level** (Kilian, 25.12.2026):
   Kacheln öffnen das Item-Fenster (nennt den Sperrgrund), „📖 Dialoge
   durchlesen“ (`zeigeLesen`) zeigt alle Szenen mit allen Varianten samt Ton,
   Zhuyin und Deutsch, „📋 Muster & Kontext“ das Schema-Blatt. Durchlesen zählt
-  nicht; „▶ Gespräch üben“ und einzelne Szenen gibt es erst, wenn der Dialog
-  frei ist.
+  nicht; Hören, Sprechen und einzelne Szenen gibt es, sobald das Level frei ist.
 - **Szenen:** Ein Bereich besteht aus Szenen (Bausteine wie „Tüte?“,
   „Bezahlen“), jede mit Varianten (feste Mini-Dialoge). „Gespräch üben“
   nimmt einen zufälligen Weg durch den `ablauf` (feste Reihenfolge, zufällige
@@ -234,8 +228,9 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   oder Wort doppelt über alle Level). Pinyin mit Tonzahlen, 5 = Neutralton,
   bei 不/一 der gesprochene Ton. Inhalte selbst geschrieben (nicht aus einer
   Quelle) — bei Zweifeln Kilian fragen.
-- Karten einspielen: `node scripts/seed_gespraeche.mjs` (`--dry-run` nur
-  prüfen); ersetzt alle Gesprächskarten (`muster`, `gwort`, alte `satz`).
+- Karten ändern: `node scripts/seed_gespraeche.mjs --abgleich` zeigt alt → neu,
+  mit `--schreiben` live (nur betroffene Karten). Neue Karten: ohne Schalter
+  (`--dry-run` nur prüfen); ersetzt alle Gesprächskarten (`muster`, `gwort`, alte `satz`).
   Schlüssel `muster:<zh>`, `gwort:<zh>` — ein Muster umzuformulieren heißt,
   sein Lernstand beginnt neu.
 - Aufnahmen: `node scripts/audio_zh.js` nimmt alle Sätze und Wörter aus
@@ -263,7 +258,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/gespraeche.js` | Gespräche: Dialoge durchlesen, Chat, Schema-Blatt |
 | `js/fragen.js` | Fragen und Vorschläge an Karten und Szenen, Liste |
 | `js/dialoge.js` | Gespräch aus Szenen bauen, Lernpfad, Daten prüfen — rein, getestet |
-| `js/hoeren.js` | Hören: Übersicht, Runde, Auflösung |
+| `js/hoeren.js` | Hören: Runde und Auflösung |
 | `js/hoerlogik.js` | Hören: Runde bauen, Stand, Daten prüfen — rein, getestet |
 | `js/widgets.js` | Widgets des Überblicks |
 | `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |

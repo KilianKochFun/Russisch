@@ -160,18 +160,21 @@ function levelWidget(d) {
     blaettern(L, max, L === d.level ? '' : L < d.level ? ' ✓' : ' 🔒'));
 }
 
-// Dasselbe für Gespräche: Level = Situation, dazu der Dialog. Durchlesen und
-// „Muster & Kontext“ gehen immer, üben erst, wenn der Dialog frei ist.
+// Dasselbe für Gespräche: Level = Situation mit Karten und Dialogen. Durchlesen
+// und „Muster & Kontext“ gehen immer, üben, sobald das Level frei ist.
 function gespraechLevelWidget(d) {
   const p = d.pfad.find(x => x.nr === d.ansichtLevel);
   const b = d.szenen.find(x => x.nr === p.nr);
   const naechstes = d.pfad.find(x => x.nr > p.nr);
-  const noch = (n, eins, viele) => `Noch <b>${n}</b> ${n === 1 ? eins : viele}`;
+  const quote = Math.round(QUOTE_NOETIG * 100);
+  const fehlt = [
+    p.fehlt.karten && `<b>${p.fehlt.karten}</b> ${p.fehlt.karten === 1 ? 'Karte' : 'Karten'} auf Guru`,
+    p.fehlt.hoeren && `<b>${p.fehlt.hoeren}</b> ${p.fehlt.hoeren === 1 ? 'Hörgespräch' : 'Hörgespräche'} verstehen`,
+    p.fehlt.sprechen && `<b>${p.fehlt.sprechen}</b> ${p.fehlt.sprechen === 1 ? 'Gespräch' : 'Gespräche'} mit mindestens ${quote} % sprechen`,
+  ].filter(Boolean);
   const status = !p.frei ? `Wird frei, sobald du Level ${p.nr - 1} geschafft hast. Ansehen kannst du alles schon.`
     : p.geschafft ? 'Geschafft. Üben kannst du jederzeit weiter.'
-    : !p.woerterFrei ? `${noch(p.muster.noetig - p.muster.guru, 'Muster', 'Muster')} auf Guru, dann kommen die Wörter.`
-    : !p.dialogFrei ? `${noch(p.woerter.noetig - p.woerter.guru, 'Wort', 'Wörter')} auf Guru, dann kommt der Dialog.`
-    : `${noch(ERFOLGE_NOETIG - p.erfolge, 'Gespräch', 'Gespräche')} mit mindestens ${Math.round(QUOTE_NOETIG * 100)} %${naechstes ? ` bis Level ${naechstes.nr}` : ''}.`;
+    : `${naechstes ? `Bis Level ${naechstes.nr} fehlen` : 'Es fehlen'} noch: ${fehlt.join(' · ')}.`;
   const gruppe = typ => `<h4>${e(typName(d.lang, typ, true).replace('Gesprächswörter', 'Wörter'))}</h4>
     ${kacheln(d.items.filter(i => i.typ === typ && i.d.bereich === p.nr).sort((x, y) => x.position - y.position), d)}`;
   const punkte = Array.from({ length: ERFOLGE_NOETIG }, (_, k) => `<i class="${k < p.erfolge ? 'voll' : ''}"></i>`).join('');
@@ -180,19 +183,20 @@ function gespraechLevelWidget(d) {
     <div class="kaesten">
       ${kasten('muster', '句型 Muster', p.muster.guru, p.muster.gesamt)}
       ${kasten('gwort', '生詞 Wörter', p.woerter.guru, p.woerter.gesamt)}
-      ${kasten('dialog', '對話 Dialog', p.erfolge, ERFOLGE_NOETIG)}
+      ${kasten('dialog', '聽力 Hören', p.hoeren.verstanden, p.hoeren.gesamt)}
+      ${kasten('dialog', '對話 Sprechen', p.erfolge, ERFOLGE_NOETIG)}
     </div>
     <p class="klein-text">${status}</p>
     ${gruppe('muster')}
     ${gruppe('gwort')}
-    <h4>對話 Dialog</h4>
-    <div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${Math.round(QUOTE_NOETIG * 100)} %</span></div>
+    <h4>對話 Dialoge</h4>
+    ${p.frei ? `<div class="dialog-punkte"><span class="punkte">${punkte}</span><span class="leise klein-text">${p.erfolge} / ${ERFOLGE_NOETIG} Gespräche mit ≥ ${quote} % gesprochen</span></div>` : ''}
     <div class="zeile dialog-knoepfe">
-      ${p.dialogFrei ? '<button class="haupt" data-w-a="chat">▶ Gespräch üben</button>' : ''}
+      ${p.frei ? `<button class="haupt" data-w-a="hoeren" ${p.hoeren.gesamt ? '' : 'disabled'}>🎧 Hören</button><button class="haupt" data-w-a="chat">💬 Sprechen</button>` : ''}
       <button data-w-a="lesen">📖 Dialoge durchlesen</button>
       ${b.schema ? '<button data-w-a="schema">📋 Muster &amp; Kontext</button>' : ''}
     </div>
-    ${p.dialogFrei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln üben:</span>
+    ${p.frei ? `<div class="szenen-liste"><span class="leise klein-text">Szenen einzeln sprechen:</span>
       ${b.szenen.map(s => `<button class="klein" data-w-a="szene" data-szene="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>` : ''}`,
     blaettern(p.nr, d.pfad.at(-1).nr, p.geschafft ? ' ✓' : p.frei ? '' : ' 🔒'));
 }
