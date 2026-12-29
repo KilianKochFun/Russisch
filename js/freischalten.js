@@ -6,6 +6,8 @@
 //   Bausteine → Zeichen → Wörter.
 // - Ein Level ist geschafft, wenn ⌈90 %⌉ seiner Items vom Level-Typ (bei
 //   Mandarin die Zeichen) bestanden sind. Bausteine und Wörter zählen nicht.
+//   Später nachgetragene Zeichen (data.nachtrag) auch nicht: Sie sollen niemanden
+//   aufhalten, der im Level schon weit war.
 //
 // `stand` ist eine Map key → Zustand (siehe srs.js); fehlt ein key, ist das
 // Item noch nie angefasst worden.
@@ -37,7 +39,7 @@ export function faellig(items, stand, jetzt) {
 
 // Wie viele Items vom Level-Typ ein Level braucht und wie viele schon sitzen.
 export function levelFortschritt(items, stand, levelTyp, level) {
-  const eigene = items.filter(i => i.typ === levelTyp && i.level === level);
+  const eigene = items.filter(i => i.typ === levelTyp && i.level === level && !i.d?.nachtrag);
   const bestanden = eigene.filter(i => stand.get(i.key)?.passed_at != null).length;
   return { gesamt: eigene.length, bestanden, noetig: Math.ceil(eigene.length * 0.9) };
 }

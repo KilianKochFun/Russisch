@@ -11,6 +11,10 @@
 //   makemeahanzi.txt  Zerlegung als Baum (für größere Stücke, Abstimmung)
 //   cedict.txt, handedict.u8  Bedeutungen (en/de), Lesungen
 //   tocfl-1…4.csv     TOCFL-Wortliste (Wörter, Zhuyin, Pinyin)
+//   naer/             國家教育研究院 (Taiwan), 臺灣華語文能力基準: 14 423 Wörter mit
+//                     Zhuyin und Häufigkeit gesprochen/geschrieben je Million
+//                     (tocfl_words.json aus dem Paket docs.rs/crate/tocfl 0.5.0),
+//                     Grammatikliste tbcl-grammar.csv (github.com/ivankra/tocfl)
 //   wk-levels.js, wk-radicals-11-60.txt  WaniKani-Namen (privat, © Tofugu)
 //   moe/dict_concised_<Version>.xlsx  教育部《國語辭典簡編本》 (Taiwan, CC BY-ND 3.0 TW):
 //               Beispielsätze (unverändert, nur ganze Sätze, Eintrag mit unserer Lesung)
@@ -24,18 +28,25 @@
 // - Namen: WaniKani (Radical, dann Kanji) → Unicode-Radikal → HanDeDict →
 //   CC-CEDICT; Positionsvarianten per Abstimmung (CNS ↔ makemeahanzi) oder
 //   Bildvergleich (BILD), für den Rest Merknamen (MERK, mit Kilian abgestimmt).
-// - Reihenfolge nach Nutzen: Zahlen 一–十 auf Level 1–3 verteilt, dann im
-//   Wechsel ein Gesprächszeichen (nur wenn es in einem TOCFL-Wort vorkommt) und
-//   ein Zeichen aus TOCFL Band 1; dann Band 2; Gesprächszeichen ohne TOCFL-Wort
-//   (Namen, Ausrufe) zuletzt. Wortpartner (什麼, 意思 …) im selben Level.
-// - Je Level höchstens 20 Zeichen (+4 für Partner) und 25 neue Bausteine.
-// - Wörter: TOCFL-Wörter, sobald alle ihre Zeichen gelernt sind.
+// - Reihenfolge (Kilian, 29.12.2026), Wörter bestimmen alles andere:
+//   1. Was in Taiwan am häufigsten gesprochen wird, zuerst (A1, dann A2, dazu
+//      die Wörter der Gespräche). Reisewörter (VORN) werden vorgezogen.
+//   2. Gerechnet wird Nutzen durch Aufwand: Ein Wort, dessen Zeichen aus schon
+//      gelernten Bausteinen bestehen, kommt vor einem gleich häufigen mit
+//      neuen. Ist das Level voll mit Bausteinen, geht es nur noch mit bekannten.
+//   3. Grammatikzeichen (GRAMMATIK) in kleinen Portionen, etwa 5 je Level, in
+//      der Folge der amtlichen Grammatikliste; mit Level 10 ist A1–A2 da.
+//   4. Größe wie WaniKani ohne Kana-Wörter: höchstens 36 Zeichen, 30 Bausteine,
+//      80 Wörter; nie mit seltenen Wörtern auffüllen (SELTEN).
+// - Level 1 und 2 waren schon begonnen: Ihre Zeichen bleiben (ANGEFANGEN). Was in
+//   Level 2 dazukommt, trägt `nachtrag` und zählt nicht für den Aufstieg.
 //
-// Aufruf: node scripts/seed_mandarin.mjs [--dry-run] [--level N]
-//   --dry-run  nur rechnen und ausgeben, nichts hochladen
-//   --abgleich zeigt, welche Felder der Karten in der App anders wären;
-//              mit --schreiben werden genau diese Karten geändert (per id,
-//              Lernstand bleibt). Für kleine Korrekturen, statt neu hochladen.
+// Aufruf: node scripts/seed_mandarin.mjs --level N          nur rechnen und ausgeben
+//         … --liste                                           dazu jede Karte mit Bedeutung
+//         node --env-file=.env … --level N --abgleich         zeigt, was in der App anders wäre
+//         … --abgleich --schreiben                            trägt genau das ein: neue Karten
+//              dazu, geänderte per id (Lernstand bleibt). Karten, an denen schon jemand
+//              lernt, werden nie gelöscht und nie in ein höheres Level geschoben.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +54,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
-import { FESTGELEGT } from './bedeutungen.mjs';
+import { FESTGELEGT, NEU } from './bedeutungen.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadCedict, pinyinToZhuyin, deutschVon } = require('./zh_lib.js');
@@ -52,9 +63,10 @@ const WURZEL = path.resolve(new URL('..', import.meta.url).pathname);
 const CP = path.join(WURZEL, 'content-private');
 const SUPA = 'https://qqvmovinqupunbsexiev.supabase.co';
 const args = process.argv.slice(2);
-const TROCKEN = args.includes('--dry-run');
-const MAX_LEVEL = Number(args[args.indexOf('--level') + 1]) || 15;
-const MAX_ZEICHEN = 20, PARTNER_EXTRA = 4, MAX_BAUSTEINE = 25, FENSTER = 60, MAX_WOERTER = 30;
+const MAX_LEVEL = args.includes('--level') ? Number(args[args.indexOf('--level') + 1]) : 10;
+// Größe je Level: [Zeichen, neue Bausteine]
+const GROESSE = { 1: [18, 25], 2: [35, 33] }, SONST = [36, 30], MAX_WOERTER = 80;
+const SELTEN = 25;   // seltener als so oft je Million gesprochen: nicht aufnehmen (außer A1/A2)
 
 const lies = f => fs.readFileSync(path.join(CP, f), 'utf8');
 const tabelle = f => lies(f).split(/\r?\n/).filter(Boolean).map(l => l.split('\t'));
@@ -100,15 +112,26 @@ for (const l of lies('unicode/EquivalentUnifiedIdeograph.txt').split('\n')) {
   if (!radName.has(b)) radName.set(b, m[3].trim().replace(/^(KANGXI|CJK) RADICAL /, '').toLowerCase().replace(/^./, c => c.toUpperCase()));
 }
 // WaniKani schreibt manche Radicals mit ähnlich aussehenden Katakana.
-const KATAKANA = { '⺊': 'ト', '卜': 'ト', '𠂇': 'ナ', '厶': 'ム', '乂': 'メ', '礻': 'ネ', '彐': 'ヨ' };
+const KATAKANA = { '⺊': 'ト', '卜': 'ト', '𠂇': 'ナ', '厶': 'ム', '乂': 'メ', '礻': 'ネ', '彐': 'ヨ', '㐅': 'メ', '辶': '⻌', '爫': '⺤' };
 
 // Per Bildvergleich zugeordnet (CNS-Bild = diese Form), mit Kilian geprüft 10.12.2026
 const BILD = {
   50: '儿', 49: 'ハ', 5: '丿', 20: '十', 89: 'マ', 74: 'ユ',
   215: '罒', 106: '大', 309: '免', 219: '手', 123: '巾',
+  // 29.12.2026 (Kilian: „wie du meinst“): gestauchte Formen
+  208: '止', 27: '匕', 340: '立', 369: '至', 411: '聿', 481: '重', 239: '月',
 };
 // Merknamen für Formen ohne Namen in allen Quellen (mit Kilian abgestimmt)
-const MERK = { 2: 'Ramp', 140: 'Antlers', 316: 'Lightning', 230: 'Fishbone' };
+const MERK = {
+  2: 'Ramp', 140: 'Antlers', 316: 'Lightning', 230: 'Fishbone',
+  // 29.12.2026, von der KI vergeben (Kilian: „wie du meinst“)
+  207: 'Stride', 98: 'Antenna', 497: 'Chinese', 395: 'Two Hands', 34: 'Kick', 321: 'Drawers', 118: 'Few', 337: 'Sister',
+};
+const MERK_ZEICHEN = {
+  '至': 'Arrive', '疌': 'Haste', '曷': 'Thirst', '飠': 'Food', '甬': 'Bucket', '冉': 'Whiskers', '乛': 'Bent Line', '丅': 'Nail',
+  '弔': 'Crane', '尢': 'Limp', '睘': 'Ring', '龶': 'Plant', '冎': 'Bone', '帶': 'Belt', '戊': 'Halberd', '夬': 'Decide',
+  '孑': 'Lonely Child', '尌': 'Planting', '襄': 'Helper', '戉': 'Battle Axe', '婁': 'Basket', '畏': 'Fear', '久': 'Long Time',
+};
 // Deutsche Bedeutung von Hand, wo das Wörterbuch Kurioses liefert
 const DE_FIX = { '刀': 'Messer; Klinge', '己': 'selbst; sich selbst', '也': 'auch; ebenfalls', '士': 'Gelehrter; Krieger' };
 
@@ -141,10 +164,53 @@ const tocflEinzel = new Map(woerter.filter(x => [...x.w].length === 1).map(x => 
 const inTocfl = new Set(woerter.flatMap(x => [...x.w]));
 const gaengigeLesungen = z => Object.entries(tocflLesungen.get(z) || {}).sort((a, b) => b[1] - a[1]).map(([zy]) => zy);
 
-// Gesprächssätze
-const gData = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/gespraeche.json'), 'utf8'));
-const saetze = (gData.bereiche || gData).flatMap(b => b.zeilen);
-const inGespraech = w => saetze.some(s => s.zh.includes(w));
+// Gespräche: Sätze (für die Ausgabe „lesbar“) und Wörter
+const bereiche = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche;
+const saetze = [...new Set(bereiche.flatMap(b => b.szenen.flatMap(s => s.varianten.flatMap(v => v.zeilen))).map(z => z.zh).filter(Boolean))];
+const gespraechswoerter = bereiche.flatMap(b => b.schema.woerter);
+
+// ── Wortliste: TOCFL bis A2, Gespräche, dazu häufig Gesprochenes ─────────────
+
+const naer = new Map();
+for (const l of lies('naer/tocfl_words.json').trim().split('\n')) {
+  const x = JSON.parse(l);
+  [x.text, ...x.text_alt].forEach((w, i) => {
+    const s = x.spoken_per_million || 0;
+    if (!naer.has(w) || naer.get(w).s < s) naer.set(w, { s, zy: i ? x.zhuyin_alt[i - 1] || '' : x.zhuyin, py: i ? x.pinyin_alt[i - 1] || '' : x.pinyin });
+  });
+}
+const gesprochen = w => naer.get(w)?.s || 0;
+// Schreibweise wie TOCFL: 一 und 不 im Wörterbuchton, Punkt vor der Silbe.
+function lautschrift(w, zy) {
+  const s = zy.replace(/[\s　]+/g, ' ').trim().split(' ').map(x => x.replace(/^(.+)˙$/, '˙$1').replace('˙ㄇㄛ', '˙ㄇㄜ'));
+  if (s.length !== [...w].length) return null;
+  return [...w].map((c, i) => c === '一' ? 'ㄧ' : c === '不' ? 'ㄅㄨˋ' : s[i]).join('　');
+}
+const zhuyinAus = py => py.split(' ').map(pinyinToZhuyin).join(' ');
+// In Taiwan sagt man es anders (公車, 這裡, 一點 …)
+const NICHT_TAIWAN = w => w === '公共汽車' || (/兒$/.test(w) && !['女兒', '嬰兒'].includes(w));
+// Braucht man auf der Reise, steht in der Häufigkeitsliste aber weit hinten
+const VORN = new Set(['禮拜', '朋友', '名字', '知道', '七', '八', '九', '十', '台灣', '錢', '多少', '貴', '便宜', '買', '吃', '好吃', '喝', '水', '茶', '咖啡', '飯', '左邊', '右邊', '廁所', '捷運站', '出口', '入口', '車站', '公車', '票', '痛', '藥', '熱', '冷', '電話', '東西', '喜歡', '工作']);
+// Seltener gezählt, im Alltag trotzdem nützlich
+const AUCH = new Set('一會 有錢 來回 中藥 作家 作文 想起 不見了 出國 運氣 難題 後天 話題 早安 晚安 生日 天天 女生 男生 手機 房間 打開 有空 上車 下車 回家 開車 外國人 好喝 好玩 便利商店 夜市 雨傘 上班 下班'.split(' '));
+// Häufig in der Liste, aber Schriftsprache oder für den Anfang nutzlos
+const PAPIERDEUTSCH = new Set('他人 人文 大會 國會 明日 好意思 文人 好在 大大小小 上天 早日 早年 一再 住家 用意 運作 長年 多半 一時 今日 重大 作用 天然 運用 人工 做人 大氣 定位 面對 上下 上台 下台 回想 現今 人道 出面 說出 做出 看出 可見 小看 不便 不時 難關 定時 電台 分子 影像 百姓 老百姓 大地 再生 帶動 水分 人間 著名 如今 然而 人為 外來 加工 興起 作為 近年 前往 當下 雙方 生長 道路 西元 人員 自我 腦子 進口 當作 子女'.split(' '));
+// Amtliche Reihen, die in der Wortliste nur als Muster stehen (星期～/禮拜～, ～人)
+const REIHEN = [...[...'一二三四五六'].map(z => ['禮拜' + z, 'li3 bai4 ' + { 一: 'yi1', 二: 'er4', 三: 'san1', 四: 'si4', 五: 'wu3', 六: 'liu4' }[z]]),
+  ['日本人', 'ri4 ben3 ren2'], ['美國人', 'mei3 guo2 ren2'], ['台灣人', 'tai2 wan1 ren2'], ['中國人', 'zhong1 guo2 ren2']];
+const wortliste = new Map();
+// TOCFL-Einträge ohne Abstand zwischen den Silben oder mit 一 statt ㄧ glätten
+const glatt = (w, zy) => { const s = zy.replace(/一/g, 'ㄧ').replace(/([ㄅ-ㄩ]+)˙(?![ㄅ-ㄩ])/g, '˙$1').replace(/([ˊˇˋ])(?=[ㄅ-ㄩ˙])/g, '$1　').split(/[\s　]+/); return s.length === [...w].length ? s.join('　') : zy; };
+for (const x of woerter) if (!NICHT_TAIWAN(x.w)) wortliste.set(x.w, { ...x, zy: glatt(x.w, x.zy) });
+for (const g of gespraechswoerter) if (!wortliste.has(g.zh)) wortliste.set(g.zh, { w: g.zh, zy: lautschrift(g.zh, zhuyinAus(g.py)), py: g.py, band: null });
+for (const [w, py] of REIHEN) if (!wortliste.has(w)) wortliste.set(w, { w, zy: lautschrift(w, zhuyinAus(py)), py, band: null });
+for (const [w, x] of naer) {
+  // Einzelne Zeichen stehen schon auf der Zeichenkarte
+  if (wortliste.has(w) || (x.s < SELTEN && !VORN.has(w) && !AUCH.has(w)) || PAPIERDEUTSCH.has(w) || [...w].length < 2 || !/^\p{Script=Han}+$/u.test(w) || NICHT_TAIWAN(w)) continue;
+  const zy = lautschrift(w, x.zy);
+  if (zy) wortliste.set(w, { w, zy, py: x.py.replace(/\s+/g, ''), band: null });
+}
+const imGespraech = new Set(gespraechswoerter.map(g => g.zh));
 
 // ── Taiwan: Beispielsätze und Silbenaufnahmen ────────────────────────────────
 
@@ -251,6 +317,7 @@ for (const [id, m] of stimmen) {
 }
 
 function nameFuer(z) {
+  if (MERK_ZEICHEN[z]) return { name: MERK_ZEICHEN[z], quelle: 'Merkname' };
   for (const k of [z, radEq.get(z), KATAKANA[z]].filter(Boolean)) if (wkRad.has(k)) return { name: wkRad.get(k), quelle: 'WaniKani-Radical' };
   for (const k of [z, radEq.get(z)].filter(Boolean)) if (wkKanji.has(k)) return { name: wkKanji.get(k), quelle: 'WaniKani-Kanji' };
   if (radName.has(z)) return { name: radName.get(z), quelle: 'Unicode-Radikal' };
@@ -269,7 +336,8 @@ function baustein(id) {
   if (MERK[id]) b = { key: 'cns' + id, zeichen: null, bild: id, name: MERK[id], quelle: 'Merkname' };
   else {
     const v = vertreter.get(id);
-    const basis = BILD[id] || (v && nameFuer(v) ? v : abstimmung.get(id) || v || null);
+    let basis = BILD[id] || (v && nameFuer(v) ? v : abstimmung.get(id) || v || null);
+    if (basis === '卜') basis = '⺊';   // dieselbe Form, beide „Toe“
     const n = basis ? nameFuer(basis) : null;
     if (basis && istCJK(basis)) b = { key: basis, zeichen: basis, bild: id, name: n?.name || null, quelle: n?.quelle || 'fehlt' };
     else b = { key: 'cns' + id, zeichen: null, bild: id, name: n?.name || null, quelle: n?.quelle || 'fehlt' };
@@ -303,6 +371,7 @@ function lesung(z) {
   return { ...haupt, auch, weitere };
 }
 
+const zySchluessel = zy => zy.replace(/一/g, 'ㄧ').replace(/[\s　]/g, '');
 function bedeutung(z, pinyin) {
   const de = deutschVon(handedict, z, pinyin || null);
   const en = (cedict.get(z) || []).filter(e => !e.eigenname);
@@ -316,28 +385,17 @@ function bedeutung(z, pinyin) {
 
 // ── Reihenfolge ──────────────────────────────────────────────────────────────
 
-const gespr = [], kern = [], band2 = [];
-for (const c of saetze.map(s => s.zh).join('').match(/\p{Script=Han}/gu)) if (!gespr.includes(c)) gespr.push(c);
-for (const x of woerter.filter(x => x.band === 1)) for (const c of x.w) if (!kern.includes(c)) kern.push(c);
-for (const x of woerter.filter(x => x.band === 2)) for (const c of x.w) if (!band2.includes(c)) band2.push(c);
-const prio = [];
-const dazu = l => l.forEach(c => { if (!prio.includes(c) && uni2cns.has(c)) prio.push(c); });
-const gNutzbar = gespr.filter(c => inTocfl.has(c));
-for (let i = 0; i < Math.max(gNutzbar.length, kern.length); i++) { dazu(gNutzbar.slice(i, i + 1)); dazu(kern.slice(i, i + 1)); }
-dazu(band2);
-dazu(gespr);
-const ZAHLGRUPPEN = [[...'一二三'], [...'四五六'], [...'七八九十']];
-
-// Wortpartner: Ein Zeichen, das allein kein TOCFL-Wort ist, kommt mit dem
-// Partner aus seinem ersten Wort (bevorzugt aus den Gesprächen).
+const ANGEFANGEN = { 1: '一二三你我好謝他不們客氣您誰會人日次', 2: '四五六意思中文國對美起沒本關家說天' };
+// Grammatik A1–A2 (臺灣華語文能力基準, Stufe 1–3), je Level eine kleine Portion
+const GRAMMATIK = { 2: '是的在有嗎', 3: '什麼這那哪', 4: '很了也都和', 5: '怎可以要呢', 6: '給從到就還', 7: '因為所得過', 8: '但比又著如果', 9: '先才離往正', 10: '讓別越而且' };
+const grammatik = new Set(Object.values(GRAMMATIK).join(''));
 const gelernt = new Set();
-function partner(c) {
-  if (tocflEinzel.has(c)) return [];
-  const offen = x => [...x.w].filter(z => z !== c && !gelernt.has(z)).length;
-  const w = woerter.filter(x => [...x.w].length >= 2 && [...x.w].length <= 3 && x.w.includes(c))
-    .sort((a, b) => inGespraech(b.w) - inGespraech(a.w) || offen(a) - offen(b) || a.band - b.band)[0];
-  return w ? [...w.w].filter(x => x !== c) : [];
-}
+// Mindestwert je Prüfungsstufe: Die Liste zählt Gesprochenes aus Funk und
+// Fernsehen, da kommt 明天 seltener vor, als man es im Alltag braucht.
+const MINDEST = { 1: 800, 2: 300, 3: 80, 4: 20 };
+const nutzen = x => Math.sqrt(Math.max(gesprochen(x.w), VORN.has(x.w) ? 5000 : 0, imGespraech.has(x.w) ? 200 : 0, MINDEST[x.band] || 0)) * (x.band === 4 ? 0.6 : 1);
+// Zeichen führen nur A1/A2 und die Gespräche ein, nicht die übrigen häufigen Wörter
+const quelle = [...wortliste.values()].filter(x => x.band || imGespraech.has(x.w) || VORN.has(x.w));
 
 // Zerlegung eines Zeichens: gelernte Zeichen als Ganzes, sonst CNS-Bausteine;
 // unbenannte Normteile werden durch das kleinste benannte Teilstück ersetzt.
@@ -350,7 +408,9 @@ function planung(c) {
       if (tt.length && rest.slice(i, i + tt.length).every((x, j) => x.id === tt[j])) { rest.splice(i, tt.length, { zeichen: t }); break; }
     }
   }
-  const unbenannt = () => rest.filter(x => x.id && !hatName(x.id));
+  // 起 wurde mit dem ganzen Stück 走 „Run“ gelernt, das bleibt so
+  const benannt = id => hatName(id) && !(c === '起' && Number(id) === 207);
+  const unbenannt = () => rest.filter(x => x.id && !benannt(x.id));
   if (unbenannt().length) {
     const knoten = [];
     const gehe = (z, tiefe) => {
@@ -363,7 +423,7 @@ function planung(c) {
       if (!unbenannt().length) break;
       for (let i = 0; i + q.length <= rest.length; i++) {
         const span = rest.slice(i, i + q.length);
-        if (span.every((x, j) => x.id === q[j]) && span.some(x => !hatName(x.id))) { rest.splice(i, q.length, { stueck: k }); break; }
+        if (span.every((x, j) => x.id === q[j]) && span.some(x => !benannt(x.id))) { rest.splice(i, q.length, { stueck: k }); break; }
       }
     }
     if (unbenannt().length && wkRad.has(c)) rest = [{ stueck: c }];
@@ -377,33 +437,45 @@ function planung(c) {
 // ── Level bauen ──────────────────────────────────────────────────────────────
 
 const bausteinBekannt = new Map();   // key → Baustein (mit allen CNS-ids)
-const offen = [...prio];
 const benutzteWoerter = new Set();
 const level = [];
-for (let L = 1; L <= MAX_LEVEL && offen.length; L++) {
-  const zeichen = [], neueB = new Map();
-  const versuche = gruppe => {
-    gruppe = gruppe.filter(c => !gelernt.has(c) && !zeichen.some(x => x.c === c) && uni2cns.has(c));
-    if (!gruppe.length || zeichen.length + gruppe.length > MAX_ZEICHEN + PARTNER_EXTRA) return false;
-    const pl = gruppe.map(planung);
+for (let L = 1; L <= MAX_LEVEL; L++) {
+  const [maxZ, maxB] = GROESSE[L] || SONST;
+  const zeichen = [], neueB = new Map(), plan = new Map();
+  const planVon = c => { if (!plan.has(c)) plan.set(c, planung(c)); return plan.get(c); };
+  const da = c => gelernt.has(c) || zeichen.some(x => x.c === c);
+  const neueTeile = gruppe => {
     const neu = new Map();
-    for (const p of pl) for (const t of p.teile) if (t.art === 'component' && !bausteinBekannt.has(t.key) && !neueB.has(t.key)) neu.set(t.key, t);
-    if (neueB.size + neu.size > MAX_BAUSTEINE) return false;
+    for (const c of gruppe) for (const t of planVon(c).teile) if (t.art === 'component' && !bausteinBekannt.has(t.key) && !neueB.has(t.key)) neu.set(t.key, t);
+    return neu;
+  };
+  const nimm = gruppe => {
+    gruppe = [...new Set(gruppe)].filter(c => !da(c) && uni2cns.has(c));
+    const neu = neueTeile(gruppe);
+    if (!gruppe.length || zeichen.length + gruppe.length > maxZ || neueB.size + neu.size > maxB) return false;
     for (const [k, t] of neu) neueB.set(k, t);
-    zeichen.push(...pl);
-    gruppe.forEach(c => { const i = offen.indexOf(c); if (i >= 0) offen.splice(i, 1); });
+    zeichen.push(...gruppe.map(planVon));
     return true;
   };
-  if (L <= 3) versuche(ZAHLGRUPPEN[L - 1]);
-  for (const c of offen.slice(0, FENSTER)) {
-    if (zeichen.length >= MAX_ZEICHEN) break;
-    if (offen.includes(c)) versuche([c, ...partner(c)]);
+  for (const c of [...(ANGEFANGEN[L] || ''), ...(GRAMMATIK[L] || '')]) nimm([c]);
+  // Immer das Wort mit dem meisten Nutzen je neuem Zeichen und neuem Baustein
+  for (;;) {
+    let best = null;
+    for (const x of quelle) {
+      const fehlt = [...new Set(x.w)].filter(c => !da(c));
+      if (!fehlt.length || fehlt.some(c => grammatik.has(c) || !uni2cns.has(c)) || zeichen.length + fehlt.length > maxZ) continue;
+      const b = neueTeile(fehlt).size;
+      if (neueB.size + b > maxB) continue;
+      const wert = nutzen(x) / (fehlt.length + 0.3 * b);
+      if (!best || wert > best.wert) best = { wert, fehlt };
+    }
+    if (!best || !nimm(best.fehlt)) break;
   }
   for (const [k, t] of neueB) bausteinBekannt.set(k, t);
-  zeichen.forEach(x => gelernt.add(x.c));
-  const ws = woerter.filter(x => !benutzteWoerter.has(x.w) && [...x.w].every(c => gelernt.has(c)))
-    .sort((a, b) => inGespraech(b.w) - inGespraech(a.w) || ([...b.w].length > 1) - ([...a.w].length > 1) || a.band - b.band)
-    .slice(0, MAX_WOERTER);
+  zeichen.forEach(x => { if (ANGEFANGEN[L] && !ANGEFANGEN[L].includes(x.c)) x.nachtrag = true; gelernt.add(x.c); });
+  const vorrang = x => x.band && x.band <= 3 ? 2 : imGespraech.has(x.w) || REIHEN.some(([w]) => w === x.w) ? 1 : 0;
+  const ws = [...wortliste.values()].filter(x => !benutzteWoerter.has(x.w) && [...x.w].every(c => gelernt.has(c)))
+    .sort((a, b) => vorrang(b) - vorrang(a) || gesprochen(b.w) - gesprochen(a.w)).slice(0, MAX_WOERTER);
   ws.forEach(x => benutzteWoerter.add(x.w));
   level.push({ L, zeichen, bausteine: [...neueB.values()], woerter: ws });
 }
@@ -437,12 +509,15 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, ...(les.auch.length ? { auch_lesungen: les.auch } : {}), weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
-      beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c),
+      beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c), ...(x.nachtrag ? { nachtrag: true } : {}),
     } });
     if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
   lv.woerter.forEach((w, position) => {
-    const bed = bedeutung(w.w, null);
+    // Lesung mitgeben, sonst steht bei 都 „Hauptstadt“ statt „alle“
+    const zy = zySchluessel(w.zy);
+    const passend = [...(cedict.get(w.w) || [])].find(x => !x.eigenname && zySchluessel(zhuyinAus(x.py)) === zy);
+    const bed = bedeutung(w.w, passend?.py || null);
     rows.push({ language: 'chinese-tw', item_type: 'word', level: lv.L, position, data: {
       zeichen: w.w, zhuyin: w.zy, pinyin: w.py, ...bed, tocfl: w.band,
       beispiele: moeBeispiele(w.w, w.zy), eigene_beispiele: eigeneFuer(w.w),
@@ -452,7 +527,11 @@ for (const lv of level) {
 }
 
 // Mit Kilian festgelegte Bedeutungen gehen vor.
-for (const r of rows) Object.assign(r.data, FESTGELEGT[`${r.item_type}:${r.data.zeichen}`]);
+for (const r of rows) {
+  const neu = NEU[`${r.item_type}:${r.data.zeichen}`] || (r.item_type !== 'component' && NEU[r.data.zeichen]);
+  if (neu) { const [de, ...rest] = neu.split(' | '); Object.assign(r.data, { de, defs_de: [de, ...rest] }); }
+  Object.assign(r.data, FESTGELEGT[`${r.item_type}:${r.data.zeichen}`]);
+}
 
 // ── Ausgabe ──────────────────────────────────────────────────────────────────
 
@@ -460,12 +539,12 @@ let lesbar = 0;
 const alle = new Set();
 for (const lv of level) {
   lv.zeichen.forEach(x => alle.add(x.c));
-  const jetzt = saetze.filter(s => s.zh.match(/\p{Script=Han}/gu).every(c => alle.has(c))).length;
+  const jetzt = saetze.filter(s => s.match(/\p{Script=Han}/gu).every(c => alle.has(c))).length;
   console.log(`Level ${String(lv.L).padStart(2)}: ${lv.bausteine.length} Bausteine, ${lv.zeichen.length} Zeichen ${lv.zeichen.map(x => x.c).join('')}, ${lv.woerter.length} Wörter · lesbar ${jetzt}/${saetze.length} Sätze`);
   lesbar = jetzt;
 }
 console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
-if (fehlerListe.length) { console.error(fehlerListe.join('\n')); process.exit(1); }
+if (fehlerListe.length) { console.error(fehlerListe.join("\n")); if (!args.includes("--liste")) process.exit(1); }
 if (args.includes('--beispiele')) {
   const gesehen = new Set();
   for (const r of rows) for (const s of r.data.eigene_beispiele || []) if (!gesehen.has(s.zh)) { gesehen.add(s.zh); console.log(`${s.zh}  ${s.zhuyin}  — ${s.de}`); }
@@ -476,54 +555,70 @@ if (args.includes('--diag')) {
     console.log('ohne Satz:', r.data.zeichen, r.data.zhuyin, '| MOE:', e.map(x => zyNorm(x['注音一式']) + (String(x['釋義']).includes('[例]') ? ' [例]' : '')).join(' ; ') || '— kein Eintrag');
   }
 }
-if (TROCKEN) process.exit(0);
+if (args.includes('--liste')) for (const r of rows) console.log([`L${r.level}`, r.item_type, r.data.zeichen || r.data.key, r.data.zhuyin || '', r.item_type === 'component' ? `${r.data.name} [${r.data.quelle}]` : r.data.de, r.data.meaning || '', r.data.tocfl ?? '-', gesprochen(r.data.zeichen)].join(' | '));
+if (!args.includes('--abgleich')) process.exit(0);
 
 const KEY = process.env.SUPABASE_SECRET_KEY;
 if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (mit --env-file=.env starten)'); process.exit(1); }
 const headers = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
-const typen = 'component,character,word,zhuyin';
+const typen = 'component,character,word';
+const hole = async pfad => {
+  const r = await fetch(`${SUPA}/rest/v1/${pfad}`, { headers: { ...headers, Range: '0-9999' } });
+  if (!r.ok) throw new Error(`Lesen: ${r.status} ${await r.text()}`);
+  return r.json();
+};
+const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
+const alt = await hole(`vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`);
+const live = new Map(alt.map(r => [name(r), r]));
+const begonnen = new Set((await hole('lernstand?lang=eq.chinese-tw&select=item_key')).map(x => x.item_key));
 
-if (args.includes('--abgleich')) {
-  const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
-  const r0 = await fetch(`${SUPA}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, { headers: { ...headers, Range: '0-9999' } });
-  if (!r0.ok) throw new Error(`Lesen: ${r0.status} ${await r0.text()}`);
-  const live = new Map((await r0.json()).map(r => [name(r), r]));
-  let anders = 0;
-  for (const neu of rows) {
-    const da = live.get(name(neu));
-    if (!da) { console.log(`${name(neu)}: fehlt in der App`); continue; }
-    const felder = [...new Set([...Object.keys(neu.data), ...Object.keys(da.data)])].filter(k => !isDeepStrictEqual(neu.data[k], da.data[k]));
-    if (!felder.length) continue;
-    anders++;
-    console.log(`L${neu.level} ${name(neu)}\n${felder.map(k => `    ${k}: ${JSON.stringify(da.data[k])} → ${JSON.stringify(neu.data[k])}`).join('\n')}`);
-    if (!args.includes('--schreiben')) continue;
-    const r = await fetch(`${SUPA}/rest/v1/vocab_items?id=eq.${da.id}`, { method: 'PATCH', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify({ data: neu.data }) });
-    if (!r.ok || (await r.json()).length !== 1) throw new Error(`${name(neu)}: nicht gespeichert (${r.status})`);
+// Schon begonnene Karten behalten Bedeutung und Lesung, wie sie gelernt werden.
+const FEST = ['de', 'defs_de', 'meaning', 'defs', 'zhuyin', 'pinyin', 'name', 'quelle'];
+const neueKarten = [], anders = [], stopp = [];
+const soll = new Set(rows.map(name));
+for (const r of rows) {
+  const da = live.get(name(r));
+  if (!da) { neueKarten.push(r); continue; }
+  if (begonnen.has(name(r))) {
+    if (r.level > da.level) stopp.push(`${name(r)}: begonnen, käme aber von Level ${da.level} nach ${r.level}`);
+    for (const k of FEST) if (k in da.data) r.data[k] = da.data[k];
   }
-  console.log(`${anders} Karten ${args.includes('--schreiben') ? 'geändert' : 'anders (nur Vorschau)'}`);
-  process.exit(0);
+  const felder = [...new Set([...Object.keys(r.data), ...Object.keys(da.data)])].filter(k => !isDeepStrictEqual(r.data[k], da.data[k]));
+  if (felder.length || r.level !== da.level || r.position !== da.position) anders.push({ r, da, felder });
 }
+const weg = alt.filter(r => !soll.has(name(r)));
+for (const r of weg) if (begonnen.has(name(r))) stopp.push(`${name(r)}: begonnen, käme aber nicht mehr vor`);
 
-// ── Bilder: transparent, 96 px, nach bilder/bausteine/ ───────────────────────
+if (args.includes('--genau')) for (const { r, da, felder } of anders) console.log(`${name(r)}  L${da.level} → L${r.level}\n${felder.map(k => `    ${k}: ${JSON.stringify(da.data[k])} → ${JSON.stringify(r.data[k])}`).join('\n')}`);
+const zaehle = l => JSON.stringify(l.reduce((m, r) => { const k = `L${r.level} ${r.item_type}`; m[k] = (m[k] || 0) + 1; return m; }, {}));
+console.log(`Neu: ${neueKarten.length} ${zaehle(neueKarten)}`);
+console.log(`Geändert: ${anders.length}, davon anderes Level: ${anders.filter(x => x.r.level !== x.da.level).length}, begonnen: ${anders.filter(x => begonnen.has(name(x.r))).map(x => `${name(x.r)}(${x.felder.join(',') || 'nur Platz'})`).join(' ')}`);
+console.log(`Entfällt (nie begonnen): ${weg.map(name).join(' ')}`);
+if (stopp.length) { console.error('Abbruch, Lernstand wäre betroffen:\n' + stopp.join('\n')); process.exit(1); }
+if (!args.includes('--schreiben')) { console.log('Nur Vorschau.'); process.exit(0); }
+
+// Bilder: transparent, 96 px, nach bilder/bausteine/
 const ziel = path.join(WURZEL, 'bilder', 'bausteine');
 fs.mkdirSync(ziel, { recursive: true });
 for (const id of bilderNoetig) {
   const aus = path.join(ziel, `${id}.png`);
-  if (fs.existsSync(aus)) continue;
-  execFileSync('magick', [path.join(CP, 'cns', 'bilder', `${id}.png`), '-fuzz', '20%', '-transparent', 'white', '-resize', '96x96', '-strip', aus]);
+  if (!fs.existsSync(aus)) execFileSync('magick', [path.join(CP, 'cns', 'bilder', `${id}.png`), '-fuzz', '20%', '-transparent', 'white', '-resize', '96x96', '-strip', aus]);
 }
+const sicherung = path.join(CP, `sicherung-vocab-chinese-tw-${new Date().toISOString().slice(0, 16).replace(':', '')}.json`);
+fs.writeFileSync(sicherung, JSON.stringify(alt));
+console.log(`Gesichert: ${alt.length} Karten → ${path.relative(WURZEL, sicherung)}`);
 
-// ── Hochladen ────────────────────────────────────────────────────────────────
-const alt = await (await fetch(`${SUPA}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, { headers: { ...headers, Range: '0-9999' } })).json();
-const sicherung = path.join(CP, `sicherung-vocab-chinese-tw-${new Date().toISOString().slice(0, 10)}.json`);
-// Pro Tag nur die ERSTE Sicherung schreiben — ein zweiter Lauf soll den
-// ursprünglichen Stand nicht mit dem eben hochgeladenen überschreiben.
-if (!fs.existsSync(sicherung)) { fs.writeFileSync(sicherung, JSON.stringify(alt)); console.log(`Gesichert: ${alt.length} alte Zeilen → ${path.relative(WURZEL, sicherung)}`); }
-else console.log(`Sicherung von heute liegt schon da (${path.relative(WURZEL, sicherung)}), nicht überschrieben.`);
-const del = await fetch(`${SUPA}/rest/v1/vocab_items?language=eq.chinese-tw&item_type=in.(${typen})`, { method: 'DELETE', headers });
-if (!del.ok) throw new Error('DELETE: ' + del.status + ' ' + await del.text());
-for (let i = 0; i < rows.length; i += 500) {
-  const r = await fetch(`${SUPA}/rest/v1/vocab_items`, { method: 'POST', headers, body: JSON.stringify(rows.slice(i, i + 500)) });
-  if (!r.ok) throw new Error('INSERT: ' + r.status + ' ' + await r.text());
-}
-console.log(`✓ ${rows.length} Items hochgeladen (Sätze bleiben unberührt)`);
+const schicke = async (methode, pfad, body) => {
+  const r = await fetch(`${SUPA}/rest/v1/vocab_items${pfad}`, { method: methode, headers: { ...headers, Prefer: 'return=minimal' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  if (!r.ok) throw new Error(`${methode} ${pfad}: ${r.status} ${await r.text()}`);
+};
+// Jeder Platz (Typ, Level, position) darf in der Datenbank nur einmal belegt sein:
+// geänderte Karten erst beiseite (Platz ab 10000), Übriges weg, Neues hinein, dann
+// alle an ihren Platz. Bricht es ab, einfach noch einmal starten.
+const reihe = async (liste, tu) => { for (let i = 0; i < liste.length; i += 10) await Promise.all(liste.slice(i, i + 10).map(tu)); };
+let platz = 10000 + Math.max(0, ...alt.map(r => r.position - 9999));
+await reihe(anders.filter(({ r, da }) => r.level !== da.level || r.position !== da.position), ({ da }) => schicke('PATCH', `?id=eq.${da.id}`, { position: platz++ }));
+await reihe(weg, r => schicke('DELETE', `?id=eq.${r.id}`));
+for (let i = 0; i < neueKarten.length; i += 300) await schicke('POST', '', neueKarten.slice(i, i + 300));
+await reihe(anders, ({ r, da }) => schicke('PATCH', `?id=eq.${da.id}`, { level: r.level, position: r.position, data: r.data }));
+console.log(`✓ ${neueKarten.length} neu, ${anders.length} geändert, ${weg.length} entfernt (Lernstand unberührt)`);
