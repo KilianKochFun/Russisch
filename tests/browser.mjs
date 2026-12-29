@@ -156,6 +156,8 @@ try {
   await seite.click('.overlay [data-reiter]:has-text("Bedeutung")');
   const herkunft = await seite.textContent('.overlay .itemseite');
   pruefe(/Zeichen aus/.test(herkunft) && /TOCFL|Bildungsakademie/.test(herkunft) && /HanDeDict|Claude|festgelegt/.test(herkunft), 'Karte nennt, woher Zeichen und Bedeutung kommen');
+  const listenLink = await seite.locator('.overlay .itemseite dd a[href*="tocfl.html#L"], .overlay .itemseite dd a[href*="tbcl"]').first().getAttribute('href');
+  pruefe(/202[24]/.test(herkunft) && !!listenLink, 'Quelle nennt das Jahr und verlinkt den Eintrag in der Liste');
   await bild('2c-herkunft');
   await seite.keyboard.press('Escape');
 

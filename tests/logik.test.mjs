@@ -10,6 +10,7 @@ import { neueSitzung } from '../js/sitzung.js';
 import { pruefe, erwartet, zeigePinyin } from '../js/pruefen.js';
 import { silben, silbenAusPinyin, silbenAusZhuyin, zhuyinText, tippeZhuyin } from '../js/zhuyin.js';
 import { infoHtml } from '../js/info.js';
+import { quellenHtml } from '../js/quellen.js';
 
 const H = 3600e3;
 
@@ -731,4 +732,15 @@ test('Hörstand von zwei Geräten: je Stück zählt die neuere Antwort, nichts g
   assert.deepEqual(hoerUebersicht([{ id: 'a', bereich: 1 }, { id: 'c', bereich: 1 }], z), [{ bereich: 1, gesamt: 2, verstanden: 1 }]);
   const m = mischeAntworten({ antworten: ['r', 'f', 'g'] });
   assert.deepEqual(m.filter(x => x.richtig).map(x => x.text), ['r']);
+});
+
+test('Quellen: Listen werden zu Links mit Sprung zum Wort, der Rest bleibt Text', () => {
+  const d = { zeichen: '中', tocfl_nr: 'L4-0123' };
+  const wort = quellenHtml('gebraucht für 國中: Wortliste der Bildungsakademie Taiwan 2022, Stufe 3 von 7 · in der TOCFL-Wortliste 2024: Stufe B2', d);
+  assert.ok(wort.includes(`tbcl.html#${encodeURIComponent('國中')}"`));
+  assert.ok(wort.includes('tocfl.html#L4-0123"'));
+  assert.equal(wort.match(/<a /g).length, 2);
+  assert.equal(quellenHtml('mit dir festgelegt', d), '<span class="leise">mit dir festgelegt</span>');
+  assert.ok(!quellenHtml('<b>HanDeDict', d).includes('<b>'));
+  assert.equal(quellenHtml(undefined, d), '');
 });

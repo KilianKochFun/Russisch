@@ -161,7 +161,11 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Herkunft steht auf jeder Karte** (Kilian, 29.12.2026: „markieren, wo du die
   Sachen her hast“), Reiter „Bedeutung“: `data.herkunft` (Wortliste, Stufe, wie oft
   gesprochen; bei Zeichen das Wort, für das es gebraucht wird) und `data.herkunft_de`
-  (HanDeDict, mit Kilian festgelegt oder von Claude geschrieben). Das Skript bricht
+  (HanDeDict, mit Kilian festgelegt oder von Claude geschrieben). Dabei steht immer
+  das **Jahr der Liste** und die heutige Stufe (vor A1 bis C, TOCFL 2024); die Namen
+  der Listen sind Links (`js/quellen.js`), alles erklärt in `QUELLEN.md`. Ausgewählt
+  und sortiert wurde mit TOCFL 2018; die Reihenfolge deshalb nicht ändern (Kilian,
+  29.12.2026: „erstmal egal“), nur die Angabe stimmt jetzt. Das Skript bricht
   ab, wenn eine Karte keine Herkunft hat. Nie etwas ohne diese Angabe einstellen.
 - **Bedeutung neuer Karten** wähle ich selbst (`NEU` in `scripts/bedeutungen.mjs`;
   Kilian, 29.12.2026: „alles hinzufügen online, wie du meinst“). Karten, die es

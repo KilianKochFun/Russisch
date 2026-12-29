@@ -1,0 +1,51 @@
+# Woher die Mandarin-Karten kommen
+
+Stand: 29.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
+„Bedeutung“, mit Jahr und Link zum Eintrag.
+
+## Wörter und Stufen
+
+| Liste | Jahr | Wofür | Lesen | Amtliche Stelle |
+|---|---|---|---|---|
+| **TOCFL-Wortliste** (華語八千詞表), Wortliste der staatlichen Chinesisch-Prüfung in Taiwan | letzte Fassung 23.09.2024, Stufen von 2022 | **Stufe auf den Karten** (vor A1 bis C) | [Liste mit allen Wörtern](https://ivankra.github.io/tocfl/tocfl.html) | [TOCFL, Downloads](https://tocfl.edu.tw/tocfl/index.php/exam/download) |
+| dieselbe Liste, ältere Fassung | 2018 | Auswahl und Reihenfolge der Wörter bis A2 | [Liste 2018](https://ivankra.github.io/tocfl/tocfl-20180419.html) | nicht mehr angeboten |
+| **Wortliste der Bildungsakademie Taiwan** (國家教育研究院, TBCL) | 14.11.2022 | wie oft ein Wort in Taiwan gesprochen wird; häufige Wörter, die in der TOCFL-Liste bis A2 fehlen | [Liste mit allen Wörtern](https://ivankra.github.io/tocfl/tbcl.html) (groß) | [Bildungsakademie](https://coct.naer.edu.tw/page.jsp?ID=1) |
+| Wortbildungsliste der Bildungsakademie | in der Datei kein Jahr | Reihen wie 日本人, 禮拜一 | [Tabelle](https://github.com/ivankra/tocfl/blob/master/tbcl-affix.csv) | [Bildungsakademie](https://bcoct.naer.edu.tw/MTSS/affixes/) |
+| Grammatikliste der Bildungsakademie | in der Datei kein Jahr | Grammatikzeichen | [Tabelle](https://github.com/ivankra/tocfl/blob/master/tbcl-grammar.csv) | [Bildungsakademie](https://bcoct.naer.edu.tw/MTSS/grammar/) |
+
+- Die lesbaren Listen sind Abschriften der amtlichen Dateien
+  ([github.com/ivankra/tocfl](https://github.com/ivankra/tocfl)). Die TOCFL-Abschrift
+  hat den Stand 2023; Wörter und Stufen sind dieselben wie in der Fassung 2024
+  (alle 7517 Einträge verglichen).
+- Die TOCFL-Liste trennt C1 und C2 nicht.
+- „Steht nicht in der TOCFL-Wortliste 2024“ heißt nicht, dass es das Wort nicht gibt:
+  Einfache Zusammensetzungen wie 日本人 oder 吃飯 fehlen dort.
+- Seit November 2026 wird die TOCFL-Liste nicht mehr weitergeführt. Ab 2027 richtet
+  sich die Prüfung nach dem gemeinsamen
+  [TBCL 華語文詞表 2026](https://bcoct.naer.edu.tw/MTSS/TBCL_table_2026/) (sieben Stufen
+  statt A1 bis C). Die Karten benutzen es noch nicht.
+
+### Level 1 bis 10 nach Stufen (TOCFL 2024)
+
+| Stufe | Wörter auf den Karten | Wörter in der Liste |
+|---|---|---|
+| vor A1 | 305 | 394 |
+| A1 | 126 | 347 |
+| A2 | 83 | 485 |
+| B1 | 62 | 1173 |
+| B2 | 34 | 2342 |
+| C1/C2 | 5 | 2776 |
+| nicht in der Liste | 66 | |
+
+## Bedeutungen, Zeichen, Sätze, Ton
+
+| Was | Quelle |
+|---|---|
+| Deutsche Bedeutung | [HanDeDict](https://handedict.zydeo.net/) (Stand 24.07.2026, CC BY-SA 3.0), mit Kilian festgelegt oder von Claude geschrieben; steht auf jeder Karte |
+| Englische Bedeutung | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (Stand 24.07.2026, CC BY-SA 4.0) |
+| Bausteine und Zhuyin der Zeichen | [CNS11643 全字庫](https://data.gov.tw/dataset/5961), Zeichennorm von Taiwan |
+| Beispielsätze | [教育部《國語辭典簡編本》](https://dict.concised.moe.edu.tw/), Version 2014_20260929 (CC BY-ND 3.0 TW), eigene Gespräche oder selbst geschrieben; steht am Satz |
+| Ton | Google-Sprachausgabe, Chinesisch (Taiwan) |
+
+Wie Auswahl und Reihenfolge gerechnet werden, steht am Anfang von
+[scripts/seed_mandarin.mjs](scripts/seed_mandarin.mjs).

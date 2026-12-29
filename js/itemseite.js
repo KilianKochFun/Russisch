@@ -14,6 +14,7 @@ import { lesungen } from './pruefen.js';
 import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
+import { quellenHtml } from './quellen.js';
 import { fragenBlock, verdrahteFragen, kartenText } from './fragen.js';
 
 const zeile = (titel, wert) => (wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : '');
@@ -133,8 +134,8 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Bedeutung', `<b>${e(d.de || d.name || '')}</b>`)}
           ${zeile('auch', e(weitere.join(' · ')))}
           ${zeile('Englisch', e([...new Set(englisch)].join(' · ')))}
-          ${zeile(item.typ === 'character' ? 'Zeichen aus' : 'Wort aus', d.herkunft ? `<span class="leise">${e(d.herkunft)}</span>` : '')}
-          ${zeile('Deutsch', d.herkunft_de ? `<span class="leise">${e(d.herkunft_de)}</span>` : '')}
+          ${zeile(item.typ === 'character' ? 'Zeichen aus' : 'Wort aus', quellenHtml(d.herkunft, d))}
+          ${zeile('Deutsch', quellenHtml(d.herkunft_de, d))}
           ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
           ${zeile('Gespräch', item.typ === 'muster' || item.typ === 'gwort' ? e(d.titel || '') : '')}
         </dl>${d.beispiele?.length && item.typ === 'muster' ? `<h3 class="is-zwischen">Beispiele</h3>${d.beispiele.map(b => satzHtml({ ...b, quelle: `aus deinem Gespräch „${e(d.titel || '')}“` })).join('')}` : ''}

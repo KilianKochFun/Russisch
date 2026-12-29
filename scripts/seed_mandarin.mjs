@@ -10,7 +10,10 @@
 //   unicode/    EquivalentUnifiedIdeograph.txt (Unicode-Radikalnamen)
 //   makemeahanzi.txt  Zerlegung als Baum (für größere Stücke, Abstimmung)
 //   cedict.txt, handedict.u8  Bedeutungen (en/de), Lesungen
-//   tocfl-1…4.csv     TOCFL-Wortliste (Wörter, Zhuyin, Pinyin)
+//   tocfl-1…4.csv     TOCFL-Wortliste 2018, Stufen bis A2 (Wörter, Zhuyin, Pinyin):
+//                     Grundlage für Auswahl und Reihenfolge
+//   naer/tocfl-202307.csv, 華語八千詞表20240923.xlsx  TOCFL-Wortliste, heutige Stufen
+//                     (nur für die Angabe auf der Karte). Alle Links: QUELLEN.md
 //   naer/             國家教育研究院 (Taiwan), 臺灣華語文能力基準: 14 423 Wörter mit
 //                     Zhuyin und Häufigkeit gesprochen/geschrieben je Million
 //                     (tocfl_words.json aus dem Paket docs.rs/crate/tocfl 0.5.0),
@@ -373,14 +376,37 @@ function lesung(z) {
 
 // ── Herkunft: steht auf jeder Karte (Kilian, 29.12.2026: „markieren, wo du die
 // Sachen her hast“) ──────────────────────────────────────────────────────────
-const TOCFL_NAME = { 1: 'TOCFL-Wortliste, Vorstufe zu A1', 2: 'TOCFL-Wortliste, Vorstufe zu A1', 3: 'TOCFL-Wortliste, A1', 4: 'TOCFL-Wortliste, A2' };
+// Stufe nach der amtlichen TOCFL-Wortliste 華語八千詞表, letzte Fassung 23.09.2024
+// (naer/華語八千詞表20240923.xlsx). Gelesen wird die aufbereitete Fassung 202307 mit
+// Nummern: Wörter und Stufen sind gleich (29.12.2026 alle 7517 Einträge verglichen,
+// nur der leichte Ton ist anders notiert). Die Stufen gelten so seit 2022.
+// Ausgewählt und sortiert wurde mit der Fassung 2018 (tocfl-1…4.csv, `band`).
+const STUFE = { L0: 'Vorstufe zu A1', L1: 'Stufe A1', L2: 'Stufe A2', L3: 'Stufe B1', L4: 'Stufe B2', L5: 'Stufe C1/C2' };
+const STUFE_2018 = { 1: STUFE.L0, 2: STUFE.L0, 3: STUFE.L1, 4: STUFE.L2 };
+const pyGlatt = p => (p || '').toLowerCase().normalize('NFD').replace(/\u0306/g, '\u030c').replace(/[^a-z\u0300\u0301\u0304\u0308\u030c]/g, '');
+const tocfl2024 = new Map();
+for (const zeile of lies('naer/tocfl-202307.csv').trim().split('\n').slice(1)) {
+  const sp = [...zeile.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map(m => m[1].replace(/^"|"$/g, '').replaceAll('""', '"').trim());
+  const formen = [...sp[1].split('/').map(w => [w, sp[3]]), ...(sp[5] ? JSON.parse(sp[5]).map(v => [v.Traditional, v.Pinyin]) : [])];
+  for (const [w, py] of formen) for (const f of new Set([w, w.replace(/\(.*?\)/g, ''), w.replace(/[()]/g, '')])) {
+    if (!tocfl2024.has(f)) tocfl2024.set(f, []);
+    tocfl2024.get(f).push({ id: sp[0], py: pyGlatt(py) });
+  }
+}
+// Mehrere Einträge für dasselbe Wort: der mit unserer Lesung, sonst der leichteste
+function tocflEintrag(w) {
+  const l = tocfl2024.get(w) || [], py = pyGlatt(wortliste.get(w)?.py);
+  return l.find(x => x.py === py) || l[0] || null;
+}
 const affixe = lies('naer/tbcl-affix.csv');
+// Die Namen der Listen macht die App zu Links (js/quellen.js).
 function herkunftWort(w) {
-  const x = wortliste.get(w), n = naer.get(w);
-  if (x?.band) return TOCFL_NAME[x.band];
-  if (n) return `Wortliste der Bildungsakademie Taiwan (國家教育研究院), Stufe ${n.stufe} von 7${n.s ? `, ${Math.round(n.s)}-mal je Million Wörter gesprochen` : ''}`;
-  if (affixe.includes(w)) return 'Wortbildungsliste der Bildungsakademie Taiwan (國家教育研究院)';
-  if (imGespraech.has(w)) return 'aus deinen Gesprächen, von Claude geschrieben';
+  const x = wortliste.get(w), n = naer.get(w), t = tocflEintrag(w);
+  const stufe = t && STUFE[t.id.slice(0, 2)], dazu = t ? ` · in der TOCFL-Wortliste 2024: ${stufe}` : ' · steht nicht in der TOCFL-Wortliste 2024';
+  if (x?.band) return t ? `TOCFL-Wortliste 2024, ${stufe} (so eingestuft seit 2022)` : `TOCFL-Wortliste 2018, ${STUFE_2018[x.band]} · steht nicht mehr in der TOCFL-Wortliste 2024`;
+  if (n) return `Wortliste der Bildungsakademie Taiwan 2022, Stufe ${n.stufe} von 7${n.s ? `, ${Math.round(n.s)}-mal je Million Wörter gesprochen` : ''}${dazu}`;
+  if (affixe.includes(w)) return `Wortbildungsliste der Bildungsakademie Taiwan${dazu}`;
+  if (imGespraech.has(w)) return `aus deinen Gesprächen, von Claude geschrieben${dazu}`;
   return null;
 }
 const woerterbuch = (karte, z) => new Set((karte.get(z) || []).flatMap(e => e.defs.map(d => d.split('; Bsp.:')[0].trim())));
@@ -399,7 +425,9 @@ function markiereHerkunft(rows) {
     if (r.item_type === 'component') continue;
     const z = r.data.zeichen, w = r.item_type === 'word' || wortliste.has(z) ? z : erstesWort.get(z);
     const h = w && herkunftWort(w);
-    r.data.herkunft = h ? (w === z ? h : `gebraucht für ${w} (${h})`) : grammatik.has(z) ? 'Grammatikliste der Bildungsakademie Taiwan (國家教育研究院)' : null;
+    r.data.herkunft = h ? (w === z ? h : `gebraucht für ${w}: ${h}`) : grammatik.has(z) ? 'Grammatikliste der Bildungsakademie Taiwan' : null;
+    const nr = h && tocflEintrag(w)?.id;
+    if (nr) r.data.tocfl_nr = nr; // Sprungmarke in der lesbaren Liste
     r.data.herkunft_de = herkunftDeutsch(r);
     if (!r.data.herkunft) fehlerListe.push(`${name(r)}: ohne Herkunft`);
   }
