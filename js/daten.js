@@ -68,7 +68,7 @@ export async function ladeStand(lang) {
     for (let von = 0; ; von += 1000) {
       const { data, error } = await supabase.from('lernstand')
         .select('item_key, srs, started_at, passed_at, burned_at, available_at')
-        .eq('lang', lang).eq('user_id', nutzer.id)
+        .eq('lang', lang).eq('user_id', nutzer.id).order('item_key')
         .range(von, von + 999);
       if (error) throw error;
       zeilen.push(...data);

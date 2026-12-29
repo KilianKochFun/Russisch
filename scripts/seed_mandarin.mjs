@@ -66,7 +66,7 @@ const args = process.argv.slice(2);
 const MAX_LEVEL = args.includes('--level') ? Number(args[args.indexOf('--level') + 1]) : 10;
 // Größe je Level: [Zeichen, neue Bausteine]
 const GROESSE = { 1: [18, 25], 2: [35, 33] }, SONST = [36, 30], MAX_WOERTER = 80;
-const SELTEN = 25;   // seltener als so oft je Million gesprochen: nicht aufnehmen (außer A1/A2)
+const SELTEN = 40;   // seltener als so oft je Million gesprochen: nicht aufnehmen (außer A1/A2)
 
 const lies = f => fs.readFileSync(path.join(CP, f), 'utf8');
 const tabelle = f => lies(f).split(/\r?\n/).filter(Boolean).map(l => l.split('\t'));
@@ -192,15 +192,15 @@ const NICHT_TAIWAN = w => w === '公共汽車' || (/兒$/.test(w) && !['女兒',
 // Braucht man auf der Reise, steht in der Häufigkeitsliste aber weit hinten
 const VORN = new Set(['禮拜', '朋友', '名字', '知道', '七', '八', '九', '十', '台灣', '錢', '多少', '貴', '便宜', '買', '吃', '好吃', '喝', '水', '茶', '咖啡', '飯', '左邊', '右邊', '廁所', '捷運站', '出口', '入口', '車站', '公車', '票', '痛', '藥', '熱', '冷', '電話', '東西', '喜歡', '工作']);
 // Seltener gezählt, im Alltag trotzdem nützlich
-const AUCH = new Set('一會 有錢 來回 中藥 作家 作文 想起 不見了 出國 運氣 難題 後天 話題 早安 晚安 生日 天天 女生 男生 手機 房間 打開 有空 上車 下車 回家 開車 外國人 好喝 好玩 便利商店 夜市 雨傘 上班 下班'.split(' '));
+const AUCH = new Set('便當 生意 明白 常見 正好 別的 自信 中年 了不起 午飯 在意 多麼 大小 客氣 思想 明明 有意思 歡喜 知名 說不定 零用錢 外國 多久 自動 電動 放學 難過 掰掰 一會 有錢 來回 中藥 作家 作文 想起 不見了 出國 運氣 難題 後天 話題 早安 晚安 生日 天天 女生 男生 手機 房間 打開 有空 上車 下車 回家 開車 外國人 好喝 好玩 便利商店 夜市 雨傘 上班 下班'.split(' '));
 // Häufig in der Liste, aber Schriftsprache oder für den Anfang nutzlos
-const PAPIERDEUTSCH = new Set('他人 人文 大會 國會 明日 好意思 文人 好在 大大小小 上天 早日 早年 一再 住家 用意 運作 長年 多半 一時 今日 重大 作用 天然 運用 人工 做人 大氣 定位 面對 上下 上台 下台 回想 現今 人道 出面 說出 做出 看出 可見 小看 不便 不時 難關 定時 電台 分子 影像 百姓 老百姓 大地 再生 帶動 水分 人間 著名 如今 然而 人為 外來 加工 興起 作為 近年 前往 當下 雙方 生長 道路 西元 人員 自我 腦子 進口 當作 子女'.split(' '));
+const PAPIERDEUTSCH = new Set('他人 人文 大會 國會 明日 好意思 文人 好在 大大小小 上天 早日 早年 一再 住家 用意 運作 長年 多半 一時 今日 重大 作用 天然 運用 人工 做人 大氣 定位 面對 上下 上台 下台 回想 現今 人道 出面 說出 做出 看出 可見 小看 不便 不時 難關 定時 電台 分子 影像 百姓 老百姓 大地 再生 帶動 水分 人間 著名 如今 然而 人為 外來 加工 興起 作為 近年 前往 當下 雙方 生長 道路 西元 人員 自我 腦子 進口 當作 子女 得以 歲月 教會 前進 人心 大師 以往 往生 多數 一帶 大腦 動手 視為 有心 特地 見到 開花 公開 地位 當中'.split(' '));
 // Amtliche Reihen, die in der Wortliste nur als Muster stehen (星期～/禮拜～, ～人)
 const REIHEN = [...[...'一二三四五六'].map(z => ['禮拜' + z, 'li3 bai4 ' + { 一: 'yi1', 二: 'er4', 三: 'san1', 四: 'si4', 五: 'wu3', 六: 'liu4' }[z]]),
   ['日本人', 'ri4 ben3 ren2'], ['美國人', 'mei3 guo2 ren2'], ['台灣人', 'tai2 wan1 ren2'], ['中國人', 'zhong1 guo2 ren2']];
 const wortliste = new Map();
 // TOCFL-Einträge ohne Abstand zwischen den Silben oder mit 一 statt ㄧ glätten
-const glatt = (w, zy) => { const s = zy.replace(/一/g, 'ㄧ').replace(/([ㄅ-ㄩ]+)˙(?![ㄅ-ㄩ])/g, '˙$1').replace(/([ˊˇˋ])(?=[ㄅ-ㄩ˙])/g, '$1　').split(/[\s　]+/); return s.length === [...w].length ? s.join('　') : zy; };
+const glatt = (w, zy) => { const s = zy.replace(/[\uE000-\uF8FF]/g, '　').replace(/一/g, 'ㄧ').replace(/([ㄅ-ㄩ]+)˙(?![ㄅ-ㄩ])/g, '˙$1').replace(/([ˊˇˋ])(?=[ㄅ-ㄩ˙])/g, '$1　').split(/[\s　]+/).filter(Boolean); return s.length === [...w].length ? s.join('　') : zy; };
 for (const x of woerter) if (!NICHT_TAIWAN(x.w)) wortliste.set(x.w, { ...x, zy: glatt(x.w, x.zy) });
 for (const g of gespraechswoerter) if (!wortliste.has(g.zh)) wortliste.set(g.zh, { w: g.zh, zy: lautschrift(g.zh, zhuyinAus(g.py)), py: g.py, band: null });
 for (const [w, py] of REIHEN) if (!wortliste.has(w)) wortliste.set(w, { w, zy: lautschrift(w, zhuyinAus(py)), py, band: null });
@@ -562,18 +562,25 @@ const KEY = process.env.SUPABASE_SECRET_KEY;
 if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (mit --env-file=.env starten)'); process.exit(1); }
 const headers = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
 const typen = 'component,character,word';
-const hole = async pfad => {
-  const r = await fetch(`${SUPA}/rest/v1/${pfad}`, { headers: { ...headers, Range: '0-9999' } });
-  if (!r.ok) throw new Error(`Lesen: ${r.status} ${await r.text()}`);
-  return r.json();
+// Die Datenbank gibt höchstens 1000 Zeilen auf einmal heraus.
+const hole = async (pfad, ordnung) => {
+  const alle = [];
+  for (let von = 0; ; von += 1000) {
+    const r = await fetch(`${SUPA}/rest/v1/${pfad}&order=${ordnung}&offset=${von}&limit=1000`, { headers });
+    if (!r.ok) throw new Error(`Lesen: ${r.status} ${await r.text()}`);
+    const teil = await r.json();
+    alle.push(...teil);
+    if (teil.length < 1000) return alle;
+  }
 };
 const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
-const alt = await hole(`vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`);
+const alt = await hole(`vocab_items?language=eq.chinese-tw&item_type=in.(${typen})&select=*`, 'id');
 const live = new Map(alt.map(r => [name(r), r]));
-const begonnen = new Set((await hole('lernstand?lang=eq.chinese-tw&select=item_key')).map(x => x.item_key));
+const begonnen = new Set((await hole('lernstand?lang=eq.chinese-tw&select=item_key', 'user_id,item_key')).map(x => x.item_key));
 
-// Schon begonnene Karten behalten Bedeutung und Lesung, wie sie gelernt werden.
-const FEST = ['de', 'defs_de', 'meaning', 'defs', 'zhuyin', 'pinyin', 'name', 'quelle'];
+// Karten, die es schon gibt, behalten ihre Bedeutung: Die ändert nur Kilian, einzeln,
+// über FESTGELEGT. Begonnene Karten behalten auch Lesung und Namen.
+const BEDEUTUNG = ['de', 'defs_de', 'meaning', 'defs'], FEST = ['zhuyin', 'pinyin', 'name', 'quelle'];
 const neueKarten = [], anders = [], stopp = [];
 const soll = new Set(rows.map(name));
 for (const r of rows) {
@@ -583,6 +590,7 @@ for (const r of rows) {
     if (r.level > da.level) stopp.push(`${name(r)}: begonnen, käme aber von Level ${da.level} nach ${r.level}`);
     for (const k of FEST) if (k in da.data) r.data[k] = da.data[k];
   }
+  for (const k of BEDEUTUNG) if (k in da.data && !(k in (FESTGELEGT[name(r)] || {}))) r.data[k] = da.data[k];
   const felder = [...new Set([...Object.keys(r.data), ...Object.keys(da.data)])].filter(k => !isDeepStrictEqual(r.data[k], da.data[k]));
   if (felder.length || r.level !== da.level || r.position !== da.position) anders.push({ r, da, felder });
 }

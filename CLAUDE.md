@@ -117,13 +117,15 @@ Gespeichert als `widgets: [{ id, an }]` (Gespräche: `widgetsGespraeche`) in
 
 ## Mandarin-Inhalte (Bausteine, Zeichen, Wörter)
 
-Gebaut von `scripts/seed_mandarin.mjs` (`--dry-run` nur rechnen, `--level N`
-bis Level N; lädt mit `.env` hoch und sichert vorher die alten Zeilen nach
-`content-private/sicherung-vocab-chinese-tw-<Datum>.json`). **Nur belegte
+Gebaut von `scripts/seed_mandarin.mjs`: `--level N` rechnet nur, `--liste` zeigt
+jede Karte, `--abgleich` vergleicht mit der App (mit `--env-file=.env`), dazu
+`--schreiben` trägt den Unterschied ein und sichert vorher nach `content-private/`.
+Karten, an denen jemand lernt, werden nie gelöscht oder in ein höheres Level
+geschoben (das Skript bricht sonst ab). **Nur belegte
 Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Bedeutungen ändern wir einzeln und nur, wenn Kilian es sagt** (25.12.2026:
   keine Regel, keine Sammel-Korrektur). Eintragen in `scripts/bedeutungen.mjs`,
-  dann `node --env-file=.env scripts/seed_mandarin.mjs --level 5 --abgleich`
+  dann `node --env-file=.env scripts/seed_mandarin.mjs --level 10 --abgleich`
   (zeigt alt → neu) und mit `--schreiben` live. Der Lernstand bleibt, weil nur
   die betroffenen Karten geändert werden.
 - **Lesungen wie WaniKani** (Kilian, 25.12.2026): Alle gängigen Lesungen stehen
@@ -141,10 +143,24 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   `content-private/`, © Tofugu) → Unicode-Radikal → HanDeDict → CC-CEDICT;
   Varianten per Abstimmung CNS ↔ makemeahanzi oder Bildvergleich (`BILD`),
   Rest Merknamen (`MERK`) — beides mit Kilian abgestimmt.
-- Reihenfolge nach Nutzen: Zahlen auf Level 1–3, dann im Wechsel Gesprächs-
-  zeichen (mit TOCFL-Wort) und TOCFL Band 1, dann Band 2; Wortpartner
-  (什麼, 意思) im selben Level; ≤ 20 Zeichen und ≤ 25 neue Bausteine je Level.
-- Wörter: TOCFL-Wortliste, sobald alle Zeichen gelernt sind.
+- **Reihenfolge** (Kilian, 29.12.2026: häufigste Wörter zuerst, Grammatik ist nicht
+  so wichtig, auf vorhandenen Bausteinen aufbauen). Wörter bestimmen alles:
+  1. A1/A2-Wörter (TOCFL) und Gesprächswörter nach **Häufigkeit gesprochen in
+     Taiwan** (`content-private/naer/`, 國家教育研究院). Reisewörter vorgezogen (`VORN`).
+  2. Nutzen durch Aufwand: Zeichen aus schon gelernten Bausteinen zuerst.
+  3. Grammatikzeichen etwa 5 je Level nach der amtlichen Liste (`GRAMMATIK`);
+     mit Level 10 sind die wichtigen für A1–A2 da.
+  4. Größe wie WaniKani: höchstens 36 Zeichen, 30 Bausteine, 80 Wörter je Level
+     (WaniKani 1–10: 360 Zeichen, 759 Wörter mit Kanji).
+  5. Wörter: sobald alle Zeichen da sind. A1 zuerst, dann nach Häufigkeit. Unter
+     40 je Million nur A1/A2, Gespräche und die Liste `AUCH`; Schriftsprache
+     (`PAPIERDEUTSCH`) nie. Lieber weniger Wörter als seltene.
+- **Nachträge:** Level 1 und 2 waren schon begonnen, ihre Zeichen stehen fest
+  (`ANGEFANGEN`). Später ergänzte Zeichen tragen `data.nachtrag` und zählen nicht
+  für den Aufstieg (js/freischalten.js).
+- **Bedeutung neuer Karten** wähle ich selbst (`NEU` in `scripts/bedeutungen.mjs`;
+  Kilian, 29.12.2026: „alles hinzufügen online, wie du meinst“). Karten, die es
+  schon gibt, ändert weiterhin nur `FESTGELEGT`, einzeln und auf sein Wort.
 - **Nur sicher Taiwan:** Beispielsätze ausschließlich aus 教育部《國語辭典簡編本》
   (content-private/moe/, CC BY-ND 3.0 TW: unverändert, Quellenangabe mit
   Version, Nutzungsbedingungen liegen in `quellen/`), nur ganze Sätze aus dem
@@ -158,8 +174,8 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   js/info.js und `texte()` in audio_zh.js müssen dazu passen. Fehlt eine
   Aufnahme: Gerätestimme, sonst Hinweis. (CNS-Silbenaufnahmen wurden verworfen:
   zu gedehnt, Kilian 10.12.2026.)
-- Stand 10.12.2026: Level 1–5 hochgeladen. Ab Level 6 fehlen noch Namen für
-  16 Bausteine (das Skript bricht ab und listet sie).
+- Stand 29.12.2026: Level 1–10 online, 1249 Karten (227 Bausteine, 341 Zeichen,
+  681 Wörter; A1 331 von 487 Wörtern). Ab Level 11 fehlt noch die Durchsicht.
 
 ## Gespräche — eigener Lernpfad (Kilian, 13.12.2026)
 
@@ -268,7 +284,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
 | `scripts/fragen.mjs` | Fragen lesen und beantworten |
-| `scripts/bedeutungen.mjs` | Mit Kilian festgelegte Bedeutungen (Daten für seed_mandarin) |
+| `scripts/bedeutungen.mjs` | Bedeutungen: von Kilian festgelegt (`FESTGELEGT`), von mir für neue Karten gewählt (`NEU`) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
 | `supabase/migrations/` | Schema; neu: `20261210120000_lernstand.sql` |
 | `scripts/seed_mandarin.mjs` | Mandarin-Inhalte neu (siehe oben); ersetzt seed_hanzi/seed_words/seed_zhuyin |
