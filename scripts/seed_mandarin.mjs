@@ -60,6 +60,7 @@ import os from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import { createRequire } from 'node:module';
 import { FESTGELEGT, NEU, NACH_MINISTERIUM } from './bedeutungen.mjs';
+import { ladeJapanisch } from './japanisch.mjs';
 
 const require = createRequire(import.meta.url);
 const { loadCedict, pinyinToZhuyin, deutschVon } = require('./zh_lib.js');
@@ -542,6 +543,14 @@ for (const r of rows) {
   Object.assign(r.data, FESTGELEGT[`${r.item_type}:${r.data.zeichen}`]);
 }
 markiereHerkunft(rows);
+
+const japanisch = ladeJapanisch();
+for (const r of rows) {
+  if (r.item_type === 'component') continue;
+  const ja = japanisch.fuer(r.item_type, r.data.zeichen);
+  if (ja) r.data.ja = ja;
+  else console.log(`Ohne Japanisch: ${name(r)}`);
+}
 
 // ── Ausgabe ──────────────────────────────────────────────────────────────────
 

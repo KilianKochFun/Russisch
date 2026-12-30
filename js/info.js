@@ -4,7 +4,7 @@ import { escapeHtml as e } from './html.js';
 import { musterTon, musterTonSchluessel } from './dialoge.js';
 import { SPRACHEN } from './sprachen.js';
 import { lesungen } from './pruefen.js';
-import { quellenHtml } from './quellen.js';
+import { quellenHtml, japanischHtml } from './quellen.js';
 import { beispielListe, satzHtml } from './saetze.js';
 
 function zeile(titel, wert) {
@@ -33,6 +33,7 @@ export function infoHtml(item, alle = []) {
         .filter(x => x && !/^CL:/.test(x))
         .map(x => x.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim());
       if (englisch.length) html += zeile('Englisch', e([...new Set(englisch)].join(' · ')));
+      if (d.ja) html += zeile('Japanisch', japanischHtml(d.ja));
       html += zeile('Lesung', `<span class="cjk">${e(lesungen(d).join(', '))}</span>`);
       if (d.weitere_lesungen?.length) {
         html += zeile('seltene Lesungen', `<span class="cjk">${d.weitere_lesungen.map(w => e(w.zhuyin)).join(', ')}</span>`);

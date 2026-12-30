@@ -43,6 +43,7 @@ Stand: 30.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
 |---|---|
 | Deutsche Bedeutung | [HanDeDict](https://handedict.zydeo.net/) (Stand 24.07.2026, CC BY-SA 3.0), mit Kilian festgelegt oder KI; steht auf jeder Karte |
 | Englische Bedeutung | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (Stand 24.07.2026, CC BY-SA 4.0) |
+| Japanisch | [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) der EDRDG (Stand 30.12.2026, [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html)), Wort und Lesung; welches Wort zur Karte passt, hat die KI gewählt. Der Link führt zum Eintrag bei [Jisho](https://jisho.org/), das JMdict anzeigt |
 | Bausteine und Zhuyin der Zeichen | [CNS11643 全字庫](https://data.gov.tw/dataset/5961), Zeichennorm von Taiwan |
 | Beispielsätze | siehe unten; Quelle mit Link steht an jedem Satz |
 | Gespräche und Hörübungen | KI; stehen in der Datenbank, Tabelle `vocab_items` |

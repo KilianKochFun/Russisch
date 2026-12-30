@@ -157,6 +157,8 @@ try {
   pruefe(/Zeichen aus/.test(herkunft) && /TOCFL|Bildungsakademie/.test(herkunft) && /HanDeDict|KI|festgelegt/.test(herkunft) && !/Claude/.test(herkunft), 'Karte nennt, woher Zeichen und Bedeutung kommen');
   const listenLink = await seite.locator('.overlay .itemseite dd a[href*="tocfl.html#L"], .overlay .itemseite dd a[href*="tbcl"]').first().getAttribute('href');
   pruefe(/202[24]/.test(herkunft) && !!listenLink, 'Quelle nennt das Jahr und verlinkt den Eintrag in der Liste');
+  const ja = await seite.$$eval('.overlay a.ja', l => l.map(a => ({ text: a.textContent, ziel: a.href, sprache: a.lang })));
+  pruefe(ja.length >= 1 && ja.every(x => x.ziel.startsWith('https://jisho.org/search/') && x.sprache === 'ja'), `Japanisch mit Lesung und Link: ${ja.map(x => x.text).join(' · ')}`);
   await bild('2c-herkunft');
 
   console.log('Beispielsätze: Quelle an jedem Satz, Deutsch ausblenden und wieder einblenden');

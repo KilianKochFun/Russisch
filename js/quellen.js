@@ -14,11 +14,17 @@ const LISTEN = [
   ['Wörterbuch des Bildungsministeriums', wort => `https://dict.concised.moe.edu.tw/search.jsp?md=1&word=${encodeURIComponent(wort)}`],
   ['HanDeDict', wort => `https://handedict.zydeo.net/de/search/${encodeURIComponent(wort)}`],
   ['CC-CEDICT', wort => `https://www.mdbg.net/chinese/dictionary?page=worddict&wdrst=1&wdqb=${encodeURIComponent(wort)}`],
+  ['JMdict', () => 'https://www.edrdg.org/jmdict/j_jmdict.html'],
   ['WaniKani-Radical', () => 'https://www.wanikani.com/radicals'],
   ['WaniKani-Kanji', () => 'https://www.wanikani.com/kanji'],
   ['Unicode-Radikal', () => 'https://www.unicode.org/charts/PDF/U2F00.pdf'],
   ['CNS11643 全字庫', () => 'https://www.cns11643.gov.tw/'],
 ];
+
+// Japanische Wörter einer Karte ([{ w, l?, s? }] aus scripts/japanisch.mjs): jedes mit
+// Lesung und Link zu seinem JMdict-Eintrag bei Jisho; s ist der Suchtext dafür.
+export const japanischHtml = ja => (ja || []).map(({ w, l, s }) =>
+  `<a class="ja" lang="ja" href="https://jisho.org/search/${encodeURIComponent(s || (l ? `${w} ${l}` : w))}" target="_blank" rel="noopener">${e(l ? `${w}（${l}）` : w)}</a>`).join(' · ');
 
 export function quellenHtml(text, d = {}) {
   if (!text) return '';

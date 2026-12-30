@@ -749,6 +749,18 @@ test('Quellen: Listen werden zu Links mit Sprung zum Wort, der Rest bleibt Text'
   assert.equal(quellenHtml(undefined, d), '');
 });
 
+test('Japanisch: alle Wörter im JMdict, Anzeige mit Lesung und Link zum richtigen Eintrag', async () => {
+  const { ladeJapanisch } = await import('../scripts/japanisch.mjs');
+  const { japanischHtml } = await import('../js/quellen.js');
+  const { karten, fuer } = ladeJapanisch();   // wirft, wenn ein Wort nicht im JMdict steht
+  assert.ok(karten.size > 800);
+  assert.notDeepEqual(fuer('word', '本'), fuer('character', '本'));
+  const html = japanischHtml(fuer('word', '走'));
+  assert.ok(html.includes('歩く（あるく）') && html.includes(encodeURIComponent('歩く あるく')) && html.includes('lang="ja"'));
+  assert.ok(japanischHtml(fuer('word', '旁邊')).includes(encodeURIComponent('側 そば')));
+  assert.equal(japanischHtml(undefined), '');
+});
+
 test('Beispielsätze: jeder mit Deutsch, Quelle und Karte; amtliche mit Link zum Eintrag', async () => {
   const { pruefeSaetze, quelleHtml } = await import('../js/saetze.js');
   const { saetze } = inhalt('saetze');

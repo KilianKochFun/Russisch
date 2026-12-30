@@ -14,7 +14,7 @@ import { lesungen } from './pruefen.js';
 import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
-import { quellenHtml } from './quellen.js';
+import { quellenHtml, japanischHtml } from './quellen.js';
 import { beispielListe, kurzeListe, satzHtml, deutschSchalter } from './saetze.js';
 import { fragenBlock, verdrahteFragen, kartenText } from './fragen.js';
 
@@ -119,6 +119,7 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           ${zeile('Bedeutung', `<b>${e(d.de || d.name || '')}</b>`)}
           ${zeile('auch', e(weitere.join(' · ')))}
           ${zeile('Englisch', englisch.length ? `${e([...new Set(englisch)].join(' · '))}<br>${quellenHtml('CC-CEDICT', d)}` : '')}
+          ${zeile('Japanisch', d.ja ? `${japanischHtml(d.ja)}<br>${quellenHtml('JMdict · Auswahl: KI', d)}` : '')}
           ${zeile(item.typ === 'character' ? 'Zeichen aus' : 'Wort aus', quellenHtml(d.herkunft, d))}
           ${zeile('Deutsch', quellenHtml(d.herkunft_de, d))}
           ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
