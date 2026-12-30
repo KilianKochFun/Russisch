@@ -44,7 +44,7 @@
 //
 // Aufruf: node scripts/seed_mandarin.mjs --level N          nur rechnen und ausgeben
 //         … --liste                                           dazu jede Karte mit Bedeutung
-//         … --zhuyin                                          Zhuyin für eigene Sätze (q: 'ki') in
+//         … --zhuyin                                          Zhuyin für Sätze, die keins haben, in
 //              content-private/inhalte/saetze.json ergänzen
 // Die Beispielsätze stehen nicht auf den Karten, sondern in eigenen Zeilen
 // (scripts/inhalte.mjs, scripts/saetze_suchen.mjs).
@@ -217,7 +217,7 @@ for (const [w, x] of naer) {
 }
 const imGespraech = new Set(gespraechswoerter.map(g => g.zh));
 
-// ── Zhuyin für eigene Beispielsätze (--zhuyin) ───────────────────────────────
+// ── Zhuyin für Beispielsätze ohne (--zhuyin) ─ ───────────────────────────────
 // Längste Wörter der Listen zuerst, sonst die Lesung des Zeichens. Ergebnis immer
 // durchsehen: 了, 得, 還, 長 … hängen vom Satz ab.
 const zyNorm = s => String(s || '').replace(/[\s　]+/g, ' ').trim();
@@ -559,7 +559,7 @@ if (fehlerListe.length) { console.error(fehlerListe.join("\n")); if (!args.inclu
 if (args.includes('--zhuyin')) {
   const datei = path.join(WURZEL, 'content-private/inhalte/saetze.json');
   let text = fs.readFileSync(datei, 'utf8'), n = 0;
-  for (const x of JSON.parse(text).saetze) if (x.q === 'ki' && !x.zy) {
+  for (const x of JSON.parse(text).saetze) if (!x.zy) {
     x.zy = satzZhuyin(x.zh);
     const vorn = `"zh": ${JSON.stringify(x.zh)}`;
     if (!text.includes(vorn)) throw new Error(`${x.zh}: Stelle in saetze.json nicht gefunden`);

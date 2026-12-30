@@ -757,12 +757,12 @@ test('Beispielsätze: jeder mit Deutsch, Quelle und Karte; amtliche mit Link zum
   for (const s of saetze) {
     const html = quelleHtml(s);
     if (s.q === 'ki') { assert.equal(html, 'Quelle: KI'); continue; }
-    assert.match(html, /^Quelle: .*<a href="https:\/\/.*Übersetzung: KI$/, s.zh);
+    assert.match(html, s.q === 'mini' ? /^Quelle: .*<a href="https:\/\/.* · Übersetzung: KI$/ : /^Quelle: .*<a href="https:\/\/.* · Zhuyin und Übersetzung: KI$/, s.zh);
     if (s.eintrag) assert.ok(html.includes(encodeURIComponent(s.eintrag)) && /版本編號：20\d\d_\d{8}/.test(html) && html.includes('Nutzungsbedingungen'), s.zh);
     else assert.ok(html.includes(`#L${s.nr + 1}"`), s.zh);
   }
   const kaputt = { zh: '你好！', de: '', q: 'web', fuer: ['再見'] };
-  assert.equal(pruefeSaetze([kaputt, kaputt]).length, 7);   // je 3 Fehler, dazu „doppelt“
+  assert.equal(pruefeSaetze([kaputt, kaputt]).length, 9);   // je 4 Fehler, dazu „doppelt“
 });
 
 test('Beispielsätze hängen an ihren Karten: zwei aus dem Gespräch zuerst, keiner doppelt', async () => {

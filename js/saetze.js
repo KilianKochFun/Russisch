@@ -2,7 +2,7 @@
 // Ausblenden der deutschen Übersetzungen.
 //
 // In der Datenbank ist jeder Satz eine Zeile (item_type 'beispielsatz', gepflegt mit
-// scripts/inhalte.mjs): { zh, de, q, fuer: [Zeichen und Wörter], eintrag?, nr?, zy? }.
+// scripts/inhalte.mjs): { zh, zy, de, q, fuer: [Zeichen und Wörter], eintrag?, nr? }.
 // q sagt, woher er ist. Von der KI geschriebene Sätze heißen überall schlicht „KI“
 // (Kilian, 30.12.2026).
 
@@ -25,7 +25,10 @@ export const SATZ_QUELLEN = {
   ki: () => 'KI',
 };
 
-export const quelleHtml = s => `Quelle: ${SATZ_QUELLEN[s.q](s)}${s.gespraech ? ` · aus deinem Gespräch „${e(s.gespraech)}“` : ''}${s.q === 'ki' ? '' : ' · Übersetzung: KI'}`;
+// Was nicht aus der Quelle stammt: nur das kleine Wörterbuch druckt das Zhuyin mit ab.
+const ERGAENZT = { moe: ' · Zhuyin und Übersetzung: KI', naer: ' · Zhuyin und Übersetzung: KI', mini: ' · Übersetzung: KI' };
+
+export const quelleHtml = s => `Quelle: ${SATZ_QUELLEN[s.q](s)}${s.gespraech ? ` · aus deinem Gespräch „${e(s.gespraech)}“` : ''}${ERGAENZT[s.q] || ''}`;
 
 // Die Sätze an ihre Karten hängen (d.saetze), in der Reihenfolge der Datenbank.
 export function verteileSaetze(items, saetze) {
@@ -105,7 +108,7 @@ export function pruefeSaetze(saetze) {
     if (!SATZ_QUELLEN[s.q]) f(`Quelle „${s.q}“ unbekannt`);
     if ((s.q === 'moe' || s.q === 'mini') && !s.eintrag) f('Eintrag im Wörterbuch fehlt');
     if (s.q === 'naer' && !Number.isInteger(s.nr)) f('Nummer in der Grammatikliste fehlt');
-    if (s.q === 'ki' && !s.zy) f('Zhuyin fehlt (seed_mandarin.mjs --zhuyin)');
+    if (!s.zy) f('Zhuyin fehlt (seed_mandarin.mjs --zhuyin)');
     if (s.zy && s.zy.trim().split(/\s+/).length !== (s.zh.match(HAN) || []).length) f('Zhuyin hat nicht so viele Silben wie der Satz Zeichen');
     if (!s.fuer?.length) f('keiner Karte zugeordnet');
     for (const w of s.fuer || []) if (!s.zh.includes(w)) f(`„${w}“ kommt nicht vor`);

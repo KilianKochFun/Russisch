@@ -173,7 +173,8 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Beispielsätze** (Kilian, 30.12.2026: „Quellen ist ein sehr wichtiges Ding“): je Satz
   eine Zeile `beispielsatz` in `vocab_items`, gepflegt in
   `content-private/inhalte/saetze.json` (`scripts/inhalte.mjs`), Anzeige und Prüfung
-  `js/saetze.js`. Jede Karte hat mindestens zwei, **jeder Satz hat Deutsch und Quelle**.
+  `js/saetze.js`. Jede Karte hat mindestens zwei, **jeder Satz hat Zhuyin, Deutsch und Quelle**
+  (Kilian, 30.12.2026: Zhuyin geht immer, nie weglassen, weil die Quelle keins druckt).
   - Quellen, nur sicher Taiwan: 教育部《國語辭典簡編本》 und 《國語小字典》 (CC BY-ND 3.0
     TW: Satz unverändert, Version und Nutzungsbedingungen nennen, PDFs in `quellen/`),
     Grammatikliste der Bildungsakademie (alle Rechte vorbehalten: nur einzelne kurze
@@ -185,7 +186,9 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
     ausblenden (`satzDeutsch`, wird gemerkt); auch beim Durchlesen und im Hören.
   - Neue Karten: `scripts/saetze_suchen.mjs --level N` schlägt amtliche Sätze vor. Von
     Hand prüfen (Bedeutung und Lesung der Karte, Wortgrenze: 有機會 ist nicht 有機),
-    übersetzen, Lücken selbst schreiben (`q: "ki"`), `seed_mandarin.mjs --zhuyin`,
+    übersetzen, Lücken selbst schreiben (`q: "ki"`), `seed_mandarin.mjs --zhuyin` (füllt
+    alle Sätze ohne; bei Zeichen mit mehreren Lesungen irrt es oft: 長 得 為 地 教 期
+    提 量 著 還 mit dem Wörterbuch des Ministeriums vergleichen),
     `inhalte.mjs --schreiben`, `audio_zh.js`.
 - Ton: alles Google zh-TW (`scripts/audio_zh.js`, Bucket `audio`). Einzelzeichen
   und Ein-Zeichen-Wörter über ihr **Bopomofo** (Google spricht damit genau die

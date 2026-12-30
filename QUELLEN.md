@@ -59,7 +59,10 @@ Stand: 30.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
 | KI | 267 | |
 
 - Die Sätze aus den Quellen stehen unverändert da. **Alle deutschen Übersetzungen sind
-  von der KI** und so gekennzeichnet; sie gehören nicht zu den Wörterbüchern.
+  von der KI**, ebenso das Zhuyin, wo die Quelle keins abdruckt (Wörterbuch
+  《國語辭典簡編本》 und Grammatikliste). Beides steht so unter jedem Satz und gehört
+  nicht zu den Quellen. Das Zhuyin ist mit den Lesungen im Wörterbuch des Ministeriums
+  abgeglichen, Abweichungen einzeln durchgesehen.
 - „ND“ heißt: keine Bearbeitungen verbreiten. Ob eine danebenstehende Übersetzung
   darunter fällt, ist nicht sicher. Die Sätze sind deshalb nur nach Anmeldung zu sehen
   und stehen nicht in diesem Repo.
