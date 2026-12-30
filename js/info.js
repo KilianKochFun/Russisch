@@ -4,6 +4,8 @@ import { escapeHtml as e } from './html.js';
 import { musterTon, musterTonSchluessel } from './dialoge.js';
 import { SPRACHEN } from './sprachen.js';
 import { lesungen } from './pruefen.js';
+import { quellenHtml } from './quellen.js';
+import { beispielListe, satzHtml } from './saetze.js';
 
 function zeile(titel, wert) {
   return wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : '';
@@ -17,7 +19,7 @@ export function infoHtml(item, alle = []) {
     case 'component': {
       const drin = alle.filter(i => i.typ === 'character' && i.voraus.includes(item.key)).slice(0, 12);
       html += zeile('Name', e(d.name));
-      if (d.quelle) html += zeile('Quelle', `<span class="leise">${e(d.quelle)}</span>`);
+      if (d.quelle) html += zeile('Quelle', quellenHtml(d.quelle, d));
       if (drin.length) html += zeile('steckt in', `<span class="cjk">${drin.map(i => e(i.d.zeichen)).join(' ')}</span>`);
       break;
     }
@@ -47,13 +49,8 @@ export function infoHtml(item, alle = []) {
         const woerter = alle.filter(i => i.typ === 'word' && i.voraus.includes(item.key) && i.d.zeichen !== d.zeichen).slice(0, 6);
         if (woerter.length) html += zeile('in Wörtern', woerter.map(w => `<span data-key="${e(w.key)}" class="verweis"><span class="cjk">${e(w.d.zeichen)}</span> ${e(w.d.de || '')}</span>`).join(' · '));
       }
-      // Beispiel mit Übersetzung bevorzugt: Gespräch, eigener Satz, sonst Wörterbuch (ohne Deutsch)
-      // Beispiele der Gesprächsmuster (Sätze aus deinen Gesprächen)
-      const ges = alle.filter(i => i.typ === 'muster').flatMap(i => i.d.beispiele || []).find(b => b.zh.includes(d.zeichen));
-      const eig = d.eigene_beispiele?.[0];
-      if (ges) html += zeile('Beispiel', `<span class="cjk">${e(ges.zh)}</span> — ${e(ges.de)}`);
-      else if (eig) html += zeile('Beispiel', `<span class="cjk">${e(eig.zh)}</span> — ${e(eig.de)} <span class="leise klein-text">(selbst geschrieben)</span>`);
-      else if (d.beispiele?.length) html += zeile('Beispiel', `<span class="cjk">${e(d.beispiele[0])}</span> <span class="leise klein-text">(教育部《國語辭典簡編本》)</span>`);
+      const satz = beispielListe(item, alle)[0];
+      if (satz) html += zeile('Beispiel', satzHtml(satz, { ton: false }));
       break;
     }
     case 'muster':
@@ -61,7 +58,7 @@ export function infoHtml(item, alle = []) {
       html += zeile('Bedeutung', e(d.de));
       html += zeile('Lesung', `<span class="cjk">${e(d.zhuyin)}</span>`);
       if (d.antwort) html += zeile('Antwort', `<span class="cjk">${e(d.antwort)}</span>`);
-      html += zeile('Beispiele', (d.beispiele || []).map(b => `<span class="cjk">${e(b.zh)}</span> — ${e(b.de)}`).join('<br>'));
+      html += zeile('Beispiele', (d.beispiele || []).map(b => satzHtml({ zh: b.zh, de: b.de, q: 'ki', gespraech: d.titel }, { ton: false })).join(''));
       html += zeile('Gespräch', e(d.titel || ''));
       break;
   }

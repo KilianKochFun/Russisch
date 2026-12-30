@@ -52,12 +52,12 @@ async function texte() {
       const einzeln = (item_type === 'character' || item_type === 'word') && [...(data.zeichen || '')].length === 1 && data.zhuyin;
       const t = item_type === 'zhuyin' ? data.beispiel?.zh : item_type === 'gwort' ? data.zh : einzeln ? data.zhuyin : data.zeichen;
       if (t) alle.add(t.trim());
-      // Beispielsätze (Wörterbuch des Bildungsministeriums und eigene) sprechen auch
-      for (const s of data.beispiele || []) alle.add(String(s).trim());
-      for (const s of data.eigene_beispiele || []) if (s.zh) alle.add(s.zh.trim());
     }
     if (zeilen.length < 1000) break;
   }
+  // Beispielsätze der Karten
+  const { saetze } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content-private', 'inhalte', 'saetze.json'), 'utf-8'));
+  for (const s of saetze) alle.add(s.zh);
   // Gesprächs-Chat (Arbeitskopie der Datenbank, scripts/inhalte.mjs): alle Sätze aller Szenen
   const dialoge = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content-private', 'inhalte', 'dialoge.json'), 'utf-8'));
   for (const b of dialoge.bereiche) for (const sz of b.szenen) for (const v of sz.varianten) {

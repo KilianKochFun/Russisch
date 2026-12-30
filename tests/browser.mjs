@@ -154,10 +154,40 @@ try {
   await seite.click('.widgets [data-key^="character:"] >> nth=0');
   await seite.click('.overlay [data-reiter]:has-text("Bedeutung")');
   const herkunft = await seite.textContent('.overlay .itemseite');
-  pruefe(/Zeichen aus/.test(herkunft) && /TOCFL|Bildungsakademie/.test(herkunft) && /HanDeDict|Claude|festgelegt/.test(herkunft), 'Karte nennt, woher Zeichen und Bedeutung kommen');
+  pruefe(/Zeichen aus/.test(herkunft) && /TOCFL|Bildungsakademie/.test(herkunft) && /HanDeDict|KI|festgelegt/.test(herkunft) && !/Claude/.test(herkunft), 'Karte nennt, woher Zeichen und Bedeutung kommen');
   const listenLink = await seite.locator('.overlay .itemseite dd a[href*="tocfl.html#L"], .overlay .itemseite dd a[href*="tbcl"]').first().getAttribute('href');
   pruefe(/202[24]/.test(herkunft) && !!listenLink, 'Quelle nennt das Jahr und verlinkt den Eintrag in der Liste');
   await bild('2c-herkunft');
+
+  console.log('Beispielsätze: Quelle an jedem Satz, Deutsch ausblenden und wieder einblenden');
+  await seite.click('.overlay [data-reiter]:has-text("Kontext")');
+  const saetze = seite.locator('.overlay .is-satz');
+  const satzZahl = await saetze.count();
+  const angaben = await seite.locator('.overlay .is-satz .satz-quelle').allTextContents();
+  pruefe(satzZahl >= 2 && angaben.length === satzZahl && angaben.every(a => /^Quelle: (KI|中華民國教育部|國家教育研究院)/.test(a)), `Kontext: ${satzZahl} Sätze, jeder mit Quelle`);
+  const links = await seite.locator('.overlay .is-satz').evaluateAll(l => l.every(s => /Quelle: KI/.test(s.textContent) || s.querySelector('.satz-quelle a[href^="https://"]')));
+  pruefe(links && angaben.every(a => a.startsWith('Quelle: KI') || a.endsWith('Übersetzung: KI')), 'amtliche Sätze: Link zur Quelle, Übersetzung als KI markiert');
+  const sichtbarDe = () => seite.locator('.overlay .de-text:visible').count();
+  pruefe(await sichtbarDe() === satzZahl, 'Deutsch steht unter jedem Satz');
+  await bild('2d-saetze');
+  await seite.locator('.overlay [data-deutsch]').first().click();
+  pruefe(await sichtbarDe() === satzZahl - 1 && await seite.isVisible('.overlay .de-zu:visible'), 'Antippen blendet ein Deutsch aus');
+  await seite.locator('.overlay [data-deutsch]').first().click();
+  pruefe(await sichtbarDe() === satzZahl, 'nochmal antippen blendet es ein');
+  await seite.click('.overlay [data-deutsch-alle]');
+  pruefe(await sichtbarDe() === 0 && (await seite.textContent('.overlay [data-deutsch-alle]')) === 'Deutsch einblenden', 'Schalter blendet alle aus');
+  await bild('2e-saetze-zu');
+  await seite.keyboard.press('Escape');
+  await seite.waitForTimeout(1500);
+  await seite.reload();
+  await seite.waitForSelector('#bereiche', { timeout: 30000 });
+  await seite.click('[data-bereich=vokabeln]');
+  await seite.waitForSelector('.widgets');
+  await seite.click('.widgets [data-key^="character:"] >> nth=1');
+  await seite.click('.overlay [data-reiter]:has-text("Kontext")');
+  pruefe(await seite.locator('.overlay .is-satz').count() >= 2 && await sichtbarDe() === 0, 'ausgeblendet bleibt nach dem Neuladen');
+  await seite.click('.overlay [data-deutsch-alle]');
+  pruefe(await sichtbarDe() > 0, 'Schalter blendet alle wieder ein');
   await seite.keyboard.press('Escape');
 
   console.log('Lektion (mit Pedal C, auch im Tipp-Modus)');
@@ -279,6 +309,9 @@ try {
     pruefe(await seite.locator('.lesen > section').count() === szenen && await seite.locator('.lesen .blase .zh').count() > 40 && !(await seite.isVisible('[data-a=chat]')), `Level ${nr} durchlesen: ${szenen} Szenen, kein Üben`);
     if (nr === 2) {
       await bild('12-lesen');
+      await seite.click('.kopf [data-deutsch-alle]');
+      pruefe(await seite.locator('.lesen .de-text:visible').count() === 0 && await seite.locator('.lesen .blase .zh:visible').count() > 40, 'Durchlesen: Deutsch lässt sich ausblenden');
+      await seite.click('.kopf [data-deutsch-alle]');
       await seite.click('[data-lese-szene=suchen] .fragen summary');
       await seite.fill('[data-lese-szene=suchen] .fragen textarea', 'Sagt man das so?');
       await seite.click('[data-lese-szene=suchen] [data-fr-senden]');
@@ -295,6 +328,7 @@ try {
   pruefe(!(await seite.isVisible('[data-a=chat]')), 'Muster & Kontext bietet das Gespräch noch nicht an');
   pruefe(await seite.locator('.schema-muster > .kachel').count() === 8 && await seite.locator('.schema-wort').count() > 10 && await seite.locator('.schema-kontext').count() >= 4,
     'Schema-Blatt Level 1: 8 Muster, Wörter, Kontext');
+  pruefe(await seite.locator('.schema-kontext .satz-quelle').count() === await seite.locator('.schema-kontext').count() && await seite.locator('.schema-bsp .de-text:visible').count() > 5, 'jeder Hintergrund-Text nennt seine Quelle, Beispiele mit Deutsch');
   await bild('14-schema');
   await seite.click('[data-a=zurueck]');
 

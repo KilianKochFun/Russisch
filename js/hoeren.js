@@ -13,6 +13,7 @@ import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
 import { fragenBlock, verdrahteFragen } from './fragen.js';
 import { tipptGerade } from './itemseite.js';
+import { deutschHtml, deutschSchalter } from './saetze.js';
 import { AM_TAG, tagVon, baueRunde, merkeAntwort, mischeAntworten, hoerUebersicht, heuteGehoert } from './hoerlogik.js';
 
 const LANGSAM = 0.7;
@@ -60,12 +61,12 @@ async function spieleAlles(el, zeilen, sprache, tempo, beiZeile) {
 }
 
 // Das Gespräch zum Lesen (nach der Antwort).
-const textHtml = (stueck, bereich) => `<div class="chat hoer-text">${stueck.zeilen.map((z, i) => `
+const textHtml = (stueck, bereich) => `<div class="satz-kopf"><span class="leise klein-text">Quelle: KI</span>${deutschSchalter()}</div><div class="chat hoer-text">${stueck.zeilen.map((z, i) => `
   <div class="chat-zeile"><div class="blase ${z.wer}" data-z="${i}">
     <div class="wer">${e(nameVon(bereich, z.wer))}</div>
     <div class="zh"><span>${e(z.zh)}</span><button class="klein" data-ton data-spiel="${e(z.zh)}" aria-label="Anhören">🔊</button></div>
     <div class="zy">${e(zhuyinAusPinyin(z.py))}</div>
-    <div class="de">${e(z.de)}</div></div></div>`).join('')}</div>`;
+    ${deutschHtml(z.de, 'de')}</div></div>`).join('')}</div>`;
 
 const markiere = (wurzel, i) => wurzel.querySelectorAll('.blase[data-z]').forEach(b => b.classList.toggle('spielt', Number(b.dataset.z) === i));
 

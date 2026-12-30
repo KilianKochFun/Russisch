@@ -1,12 +1,11 @@
-// Gespräche, Hörübungen und eigene Beispielsätze: Datenbank ↔ Arbeitskopie.
+// Gespräche, Hörübungen und Beispielsätze: Datenbank ↔ Arbeitskopie.
 //
 // Die App liest alles aus der Datenbank (Tabelle vocab_items, neben den Karten):
 //   item_type 'dialog'     eine Zeile je Gesprächs-Level (level = nr)
 //   item_type 'hoeren'     eine Zeile je Hörübung (level = Bereich, position = Reihenfolge)
-//   item_type 'eigensatz'  selbst geschriebene Beispielsätze je Wort (level 0). Die App
-//                          zeigt sie über die Karten; scripts/seed_mandarin.mjs baut sie ein.
+//   item_type 'beispielsatz'  eine Zeile je Beispielsatz (level 0, position = Reihenfolge)
 // Bearbeitet wird eine Arbeitskopie auf dem Rechner, content-private/inhalte/ (nicht im
-// Repo): dialoge.json, hoeren.json, beispiele.json. Auch npm test und die anderen
+// Repo): dialoge.json, hoeren.json, saetze.json. Auch npm test und die anderen
 // Skripte lesen sie.
 //
 // Aufruf: node --env-file=.env scripts/inhalte.mjs                vergleicht nur
@@ -31,15 +30,23 @@
 //              desselben Levels (dort stehen Zhuyin und Deutsch, die Aufnahmen sind da)
 //   antworten  die erste ist richtig, die App mischt
 //   id         nie ändern, daran hängt der Lernstand. Reihenfolge: leicht zuerst.
+// Aufbau eines Beispielsatzes (Prüfung und Anzeige: js/saetze.js):
+//   zh, de     Satz und deutsche Übersetzung (immer von der KI). Sätze aus Quellen
+//              stehen unverändert da.
+//   q          Quelle: moe, mini (Wörterbücher des Bildungsministeriums, mit `eintrag`),
+//              naer (Grammatikliste, mit `nr`) oder ki (selbst geschrieben, mit `zy`)
+//   fuer       zu welchen Zeichen und Wörtern er gehört. Reihenfolge: leicht zuerst.
+//   Vorschläge aus den Quellen: scripts/saetze_suchen.mjs
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { pruefeBereich } from '../js/dialoge.js';
 import { pruefeStuecke } from '../js/hoerlogik.js';
+import { pruefeSaetze } from '../js/saetze.js';
 
 const API = 'https://qqvmovinqupunbsexiev.supabase.co/rest/v1/vocab_items';
 const ORDNER = new URL('../content-private/inhalte/', import.meta.url);
-const TYPEN = ['dialog', 'hoeren', 'eigensatz'];
+const TYPEN = ['dialog', 'hoeren', 'beispielsatz'];
 const KEY = process.env.SUPABASE_SECRET_KEY;
 if (!KEY) { console.error('SUPABASE_SECRET_KEY fehlt (mit --env-file=.env starten)'); process.exit(1); }
 
@@ -51,13 +58,13 @@ const frage = async (pfad, opt = {}) => {
 
 // ── Zeilen der Datenbank ↔ Dateien ───────────────────────────────────────────
 
-const name = z => `${z.item_type} ${z.data.id || z.data.wort || z.data.nr}`;
+const name = z => `${z.item_type} ${z.data.id || z.data.zh || z.data.nr}`;
 const platz = z => `${z.item_type}|${z.level}|${z.position}`;
 
-async function ausDatenbank() {
+async function ausDatenbank(typen = TYPEN, felder = 'data') {
   const alle = [];
   for (let von = 0; ; von += 1000) {
-    const teil = await (await frage(`?language=eq.chinese-tw&item_type=in.(${TYPEN})&select=id,item_type,level,position,data&order=item_type,level,position&offset=${von}&limit=1000`)).json();
+    const teil = await (await frage(`?language=eq.chinese-tw&item_type=in.(${typen})&select=id,item_type,level,position,${felder}&order=item_type,level,position&offset=${von}&limit=1000`)).json();
     alle.push(...teil);
     if (teil.length < 1000) return alle;
   }
@@ -68,7 +75,7 @@ function zuZeilen({ bereiche, stuecke, saetze }) {
   return [
     ...bereiche.map(b => ({ item_type: 'dialog', level: b.nr, position: 0, data: b })),
     ...stuecke.map(s => ({ item_type: 'hoeren', level: s.bereich, position: (zahl[s.bereich] = (zahl[s.bereich] ?? -1) + 1), data: s })),
-    ...Object.entries(saetze).map(([wort, s], position) => ({ item_type: 'eigensatz', level: 0, position, data: { wort, saetze: s } })),
+    ...saetze.map((s, position) => ({ item_type: 'beispielsatz', level: 0, position, data: s })),
   ];
 }
 
@@ -77,19 +84,19 @@ function zuDateien(zeilen) {
   return {
     dialoge: { bereiche: nur('dialog') },
     hoeren: { stuecke: nur('hoeren') },
-    beispiele: { saetze: Object.fromEntries(nur('eigensatz').map(d => [d.wort, d.saetze])) },
+    saetze: { saetze: nur('beispielsatz') },
   };
 }
 
 function ausDateien() {
   const lies = n => JSON.parse(readFileSync(new URL(n + '.json', ORDNER), 'utf8'));
-  return { bereiche: lies('dialoge').bereiche, stuecke: lies('hoeren').stuecke, saetze: lies('beispiele').saetze };
+  return { bereiche: lies('dialoge').bereiche, stuecke: lies('hoeren').stuecke, saetze: lies('saetze').saetze };
 }
 
 // Lesbar schreiben: feste Reihenfolge der Felder (die Datenbank sortiert sie um),
 // kurze Einträge in einer Zeile.
 const FOLGE = ['nr', 'id', 'bereich', 'titel', 'situation', 'andere', 'schema', 'einleitung', 'regel', 'muster', 'woerter', 'ablauf', 'szenen',
-  'szene', 'braucht', 'setzt', 'wer', 'zh', 'py', 'de', 'zeilen', 'frage', 'antworten'];
+  'szene', 'braucht', 'setzt', 'wer', 'zh', 'zy', 'py', 'de', 'zeilen', 'frage', 'antworten', 'q', 'eintrag', 'fuer'];
 const rang = k => (FOLGE.indexOf(k) + 1) || 99;
 function schoen(w, ein = 0) {
   if (w === null || typeof w !== 'object') return JSON.stringify(w);
@@ -111,7 +118,7 @@ function pruefe({ bereiche, stuecke, saetze }) {
   fehler.push(...keys.filter((k, i) => keys.indexOf(k) !== i).map(k => `doppelt: ${k}`));
   bereiche.forEach((b, i) => { if (b.nr !== i + 1) fehler.push(`${b.titel}: Level ${b.nr} statt ${i + 1}`); });
   fehler.push(...pruefeStuecke(stuecke, bereiche));
-  for (const [w, s] of Object.entries(saetze)) if (!s.length || !s.every(x => x.zh && x.de)) fehler.push(`Beispielsatz ${w}: zh oder de fehlt`);
+  fehler.push(...pruefeSaetze(saetze));
   return fehler;
 }
 
@@ -158,6 +165,13 @@ const soll = zuZeilen(lokal);
 console.log(`Arbeitskopie: ${zaehle(soll)}`);
 const fehler = pruefe(lokal);
 if (fehler.length) { console.error('Fehler in der Arbeitskopie:\n  ' + fehler.join('\n  ')); process.exit(1); }
+// Jede Karte soll Beispielsätze haben, und jeder Satz eine Karte.
+const karten = new Set((await ausDatenbank(['character', 'word'], 'zeichen:data->>zeichen')).map(k => k.zeichen));
+const hat = new Map();
+for (const s of lokal.saetze) for (const f of s.fuer) hat.set(f, (hat.get(f) || 0) + 1);
+const ohneKarte = [...hat.keys()].filter(f => !karten.has(f)), zuWenig = [...karten].filter(k => (hat.get(k) || 0) < 2);
+if (ohneKarte.length) console.log(`Sätze für Karten, die es nicht gibt: ${ohneKarte.join(' ')}`);
+console.log(zuWenig.length ? `Weniger als 2 Beispielsätze: ${zuWenig.join(' ')}` : `Alle ${karten.size} Zeichen und Wörter haben mindestens 2 Beispielsätze.`);
 const unterschiede = vergleiche(da, soll);
 console.log(unterschiede ? `${unterschiede} Unterschiede` : 'Beide gleich.');
 if (!process.argv.includes('--schreiben') || !unterschiede) process.exit(0);

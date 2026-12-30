@@ -10,6 +10,7 @@ import { baueItems } from './sprachen.js';
 import { itemMap } from './statistik.js';
 import { vereineHoerStand, baueStuecke } from './hoerlogik.js';
 import { vereineErfolge } from './dialoge.js';
+import { verteileSaetze } from './saetze.js';
 
 let nutzer = null;                       // { id, email }
 export function setzeNutzer(u) { nutzer = u; }
@@ -25,7 +26,7 @@ const iso = t => (t == null ? null : new Date(t).toISOString());
 
 // ── Inhalte ──────────────────────────────────────────────────────────────────
 
-// Alle Zeilen einer Sprache aus vocab_items: Karten, Gespräche und Hörübungen.
+// Alle Zeilen einer Sprache aus vocab_items: Karten, Beispielsätze, Gespräche, Hörübungen.
 // Werden nur einmal geholt und für unterwegs lokal behalten.
 const zeilenLauf = {};
 function ladeZeilen(lang) {
@@ -55,7 +56,8 @@ async function holeZeilen(lang) {
 
 const itemCache = {};
 export async function ladeItems(lang) {
-  return (itemCache[lang] ||= baueItems(lang, await ladeZeilen(lang)));
+  const zeilen = await ladeZeilen(lang);
+  return (itemCache[lang] ||= verteileSaetze(baueItems(lang, zeilen), zeilen.filter(z => z.item_type === 'beispielsatz').map(z => z.data)));
 }
 
 // Gespräche (je Level eine Zeile 'dialog') und Hörübungen ('hoeren'). Gepflegt
@@ -249,6 +251,7 @@ export const STANDARD = {
   paket: 5,                                          // Lektionen pro Paket
   reihenfolge: 'gemischt',                           // | 'niedrig-zuerst'
   audioAuto: true,
+  satzDeutsch: true,                                 // deutsche Übersetzung unter Sätzen (js/saetze.js)
   widgets: null,                                     // [{ id, an }] — null = alle in Standardreihenfolge
   widgetsGespraeche: null,                           // dasselbe für den Bereich Gespräche
   tageslimit: 0,                                     // höchstens so viele neue Lektionen pro Tag (0 = aus)

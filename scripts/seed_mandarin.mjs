@@ -19,8 +19,6 @@
 //                     (tocfl_words.json aus dem Paket docs.rs/crate/tocfl 0.5.0),
 //                     Grammatikliste tbcl-grammar.csv (github.com/ivankra/tocfl)
 //   wk-levels.js, wk-radicals-11-60.txt  WaniKani-Namen (privat, © Tofugu)
-//   moe/dict_concised_<Version>.xlsx  教育部《國語辭典簡編本》 (Taiwan, CC BY-ND 3.0 TW):
-//               Beispielsätze (unverändert, nur ganze Sätze, Eintrag mit unserer Lesung)
 //   (Ton: Google zh-TW über scripts/audio_zh.js, Einzelzeichen über ihr Bopomofo;
 //    die CNS-Silbenaufnahmen klangen Kilian zu gedehnt und wurden verworfen)
 //
@@ -46,6 +44,10 @@
 //
 // Aufruf: node scripts/seed_mandarin.mjs --level N          nur rechnen und ausgeben
 //         … --liste                                           dazu jede Karte mit Bedeutung
+//         … --zhuyin                                          Zhuyin für eigene Sätze (q: 'ki') in
+//              content-private/inhalte/saetze.json ergänzen
+// Die Beispielsätze stehen nicht auf den Karten, sondern in eigenen Zeilen
+// (scripts/inhalte.mjs, scripts/saetze_suchen.mjs).
 //         node --env-file=.env … --level N --abgleich         zeigt, was in der App anders wäre
 //         … --abgleich --schreiben                            trägt genau das ein: neue Karten
 //              dazu, geänderte per id (Lernstand bleibt). Karten, an denen schon jemand
@@ -215,75 +217,25 @@ for (const [w, x] of naer) {
 }
 const imGespraech = new Set(gespraechswoerter.map(g => g.zh));
 
-// ── Taiwan: Beispielsätze und Silbenaufnahmen ────────────────────────────────
-
-const MOE_VERSION = '2014_20260929';
-export const MOE_QUELLE = `中華民國教育部《國語辭典簡編本》（版本編號：${MOE_VERSION}）`;
-// xlsx ist ein Zip mit XML: entpacken, Tabelle 1 lesen, erste Zeile = Spaltennamen.
-function leseXlsx(datei) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xlsx-'));
-  execFileSync('unzip', ['-o', '-q', datei, '-d', tmp]);
-  const dec = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&');
-  const ss = [...fs.readFileSync(path.join(tmp, 'xl/sharedStrings.xml'), 'utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)]
-    .map(m => dec([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')));
-  const spalte = ref => { let n = 0; for (const c of ref.match(/^[A-Z]+/)[0]) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
-  const zeilen = [];
-  for (const r of fs.readFileSync(path.join(tmp, 'xl/worksheets/sheet1.xml'), 'utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
-    const z = [];
-    for (const c of r[1].matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const v = (c[3] || '').match(/<v>([\s\S]*?)<\/v>/)?.[1];
-      z[spalte(c[1])] = /t="s"/.test(c[2]) ? ss[+v] : v != null ? dec(v) : '';
-    }
-    zeilen.push(z);
-  }
-  fs.rmSync(tmp, { recursive: true, force: true });
-  return zeilen.slice(1).map(z => Object.fromEntries(zeilen[0].map((k, i) => [k, z[i] ?? ''])));
-}
+// ── Zhuyin für eigene Beispielsätze (--zhuyin) ───────────────────────────────
+// Längste Wörter der Listen zuerst, sonst die Lesung des Zeichens. Ergebnis immer
+// durchsehen: 了, 得, 還, 長 … hängen vom Satz ab.
 const zyNorm = s => String(s || '').replace(/[\s　]+/g, ' ').trim();
-const moe = new Map();
-for (const e of leseXlsx(path.join(CP, 'moe', `dict_concised_${MOE_VERSION}.xlsx`))) {
-  const k = e['字詞名'].trim();
-  if (!moe.has(k)) moe.set(k, []);
-  moe.get(k).push(e);
-}
-// Ganze Beispielsätze (enden auf 。！？) aus dem Eintrag mit unserer Lesung,
-// unverändert (Lizenz: keine Änderung), die kürzesten zuerst.
-function moeBeispiele(wort, zhuyin) {
-  const eintraege = moe.get(wort) || [];
-  const passend = eintraege.filter(e => zyNorm(e['注音一式']) === zyNorm(zhuyin));
-  const saetze = [];
-  for (const e of passend.length ? passend : eintraege.length === 1 ? eintraege : []) {
-    for (const zeile of String(e['釋義']).replace(/_x000D_/g, '').split(/\r?\n/)) {
-      for (const m of zeile.matchAll(/\[例\]([^\[]*)/g)) {
-        for (const teil of m[1].split(/　+|\(\d+\)/)) {
-          const s = teil.replace(/◎/g, '').trim();
-          if (/[。！？]$/.test(s) && [...s].length >= 5 && s.includes(wort)) saetze.push(s);
-        }
-      }
-    }
-  }
-  return [...new Set(saetze)].sort((a, b) => [...a].length - [...b].length).slice(0, 3);
-}
-// Eigene Beispielsätze (content-private/inhalte/beispiele.json), wo Wörterbuch und
-// Gespräche keinen haben. Zhuyin: längste TOCFL-Wörter zuerst, sonst die
-// Lesung des Zeichens.
-const eigene = JSON.parse(fs.readFileSync(path.join(WURZEL, 'content-private/inhalte/beispiele.json'), 'utf8')).saetze;
 function satzZhuyin(zh) {
   const z = [...zh], aus = [];
   for (let i = 0; i < z.length;) {
     if (!/\p{Script=Han}/u.test(z[i])) { i++; continue; }
-    let treffer = null;
-    for (let l = Math.min(4, z.length - i); l >= 2 && !treffer; l--) {
-      const w = woerter.find(x => x.w === z.slice(i, i + l).join(''));
-      if (w && w.zy) treffer = { l, zy: zyNorm(w.zy) };
+    let l = Math.min(5, z.length - i), zy = null;
+    for (; l >= 2; l--) {
+      const w = z.slice(i, i + l).join('');
+      zy = zyNorm(woerter.find(x => x.w === w)?.zy || wortliste.get(w)?.zy || (naer.has(w) ? lautschrift(w, naer.get(w).zy) : ''));
+      if (zy && zy.split(' ').length === l) break;
     }
-    if (!treffer) treffer = { l: 1, zy: lesung(z[i]).zhuyin };
-    aus.push(treffer.zy);
-    i += treffer.l;
+    aus.push(l >= 2 ? zy : lesung(z[i]).zhuyin);
+    i += l;
   }
   return aus.join('　');
 }
-const eigeneFuer = text => (eigene[text] || []).map(s => ({ zh: s.zh, de: s.de, zhuyin: satzZhuyin(s.zh) }));
 
 // ── Bausteine benennen ───────────────────────────────────────────────────────
 
@@ -406,7 +358,7 @@ function herkunftWort(w) {
   if (x?.band) return t ? `TOCFL-Wortliste 2024, ${stufe} (so eingestuft seit 2022)` : `TOCFL-Wortliste 2018, ${STUFE_2018[x.band]} · steht nicht mehr in der TOCFL-Wortliste 2024`;
   if (n) return `Wortliste der Bildungsakademie Taiwan 2022, Stufe ${n.stufe} von 7${n.s ? `, ${Math.round(n.s)}-mal je Million Wörter gesprochen` : ''}${dazu}`;
   if (affixe.includes(w)) return `Wortbildungsliste der Bildungsakademie Taiwan${dazu}`;
-  if (imGespraech.has(w)) return `aus deinen Gesprächen, von Claude geschrieben${dazu}`;
+  if (imGespraech.has(w)) return `aus deinen Gesprächen (KI)${dazu}`;
   return null;
 }
 const woerterbuch = (karte, z) => new Set((karte.get(z) || []).flatMap(e => e.defs.map(d => d.split('; Bsp.:')[0].trim())));
@@ -415,7 +367,7 @@ function herkunftDeutsch(r) {
   if (FESTGELEGT[name(r)]?.de) return NACH_MINISTERIUM.includes(z) ? 'nach dem Wörterbuch des Bildungsministeriums (教育部《國語辭典簡編本》)' : 'mit dir festgelegt';
   if (woerterbuch(handedict, z).has(de)) return 'HanDeDict';
   if (woerterbuch(cedict, z).has(de)) return 'CC-CEDICT (englisch, noch nicht übersetzt)';
-  return 'von Claude geschrieben, nicht aus dem Wörterbuch';
+  return 'KI';
 }
 const name = r => `${r.item_type}:${r.data.key || r.data.zeichen}`;
 function markiereHerkunft(rows) {
@@ -554,7 +506,6 @@ for (const id of new Set([...komp.values()].flat())) {
 const rows = [];
 const fehlerListe = [];
 const bilderNoetig = new Set();
-let mitBeispiel = 0; const zaehlTyp = {};
 for (const lv of level) {
   lv.bausteine.forEach((b, position) => {
     if (!b.name) fehlerListe.push(`Level ${lv.L}: Baustein ${b.key} hat keinen Namen`);
@@ -571,9 +522,8 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, ...(les.auch.length ? { auch_lesungen: les.auch } : {}), weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
-      beispiele: moeBeispiele(x.c, les.zhuyin), eigene_beispiele: eigeneFuer(x.c), ...(x.nachtrag ? { nachtrag: true } : {}),
+      ...(x.nachtrag ? { nachtrag: true } : {}),
     } });
-    if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
   lv.woerter.forEach((w, position) => {
     // Lesung mitgeben, sonst steht bei 都 „Hauptstadt“ statt „alle“
@@ -582,9 +532,7 @@ for (const lv of level) {
     const bed = bedeutung(w.w, passend?.py || null);
     rows.push({ language: 'chinese-tw', item_type: 'word', level: lv.L, position, data: {
       zeichen: w.w, zhuyin: w.zy, pinyin: w.py, ...bed, tocfl: w.band,
-      beispiele: moeBeispiele(w.w, w.zy), eigene_beispiele: eigeneFuer(w.w),
     } });
-    if (rows.at(-1).data.beispiele.length) { mitBeispiel++; zaehlTyp[rows.at(-1).item_type] = (zaehlTyp[rows.at(-1).item_type] || 0) + 1; }
   });
 }
 
@@ -606,17 +554,21 @@ for (const lv of level) {
   console.log(`Level ${String(lv.L).padStart(2)}: ${lv.bausteine.length} Bausteine, ${lv.zeichen.length} Zeichen ${lv.zeichen.map(x => x.c).join('')}, ${lv.woerter.length} Wörter · lesbar ${jetzt}/${saetze.length} Sätze`);
   lesbar = jetzt;
 }
-console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder · Beispielsatz: ${zaehlTyp.word || 0} Wörter, ${zaehlTyp.character || 0} Zeichen`);
+console.log(`Zusammen: ${rows.length} Items · ${bilderNoetig.size} Bausteinbilder`);
 if (fehlerListe.length) { console.error(fehlerListe.join("\n")); if (!args.includes("--liste")) process.exit(1); }
-if (args.includes('--beispiele')) {
-  const gesehen = new Set();
-  for (const r of rows) for (const s of r.data.eigene_beispiele || []) if (!gesehen.has(s.zh)) { gesehen.add(s.zh); console.log(`${s.zh}  ${s.zhuyin}  — ${s.de}`); }
-}
-if (args.includes('--diag')) {
-  for (const r of rows.filter(r => r.item_type !== 'component' && !r.data.beispiele.length)) {
-    const e = moe.get(r.data.zeichen) || [];
-    console.log('ohne Satz:', r.data.zeichen, r.data.zhuyin, '| MOE:', e.map(x => zyNorm(x['注音一式']) + (String(x['釋義']).includes('[例]') ? ' [例]' : '')).join(' ; ') || '— kein Eintrag');
+if (args.includes('--zhuyin')) {
+  const datei = path.join(WURZEL, 'content-private/inhalte/saetze.json');
+  let text = fs.readFileSync(datei, 'utf8'), n = 0;
+  for (const x of JSON.parse(text).saetze) if (x.q === 'ki' && !x.zy) {
+    x.zy = satzZhuyin(x.zh);
+    const vorn = `"zh": ${JSON.stringify(x.zh)}`;
+    if (!text.includes(vorn)) throw new Error(`${x.zh}: Stelle in saetze.json nicht gefunden`);
+    text = text.replace(vorn, `${vorn}, "zy": ${JSON.stringify(x.zy)}`);
+    console.log(`${x.zh}  ${x.zy}`);
+    n++;
   }
+  fs.writeFileSync(datei, text);
+  console.log(`${n} Sätze mit Zhuyin ergänzt. Bitte durchsehen.`);
 }
 if (args.includes('--liste')) for (const r of rows) console.log([`L${r.level}`, r.item_type, r.data.zeichen || r.data.key, r.data.zhuyin || '', r.item_type === 'component' ? `${r.data.name} [${r.data.quelle}]` : r.data.de, r.data.meaning || '', r.data.tocfl ?? '-', gesprochen(r.data.zeichen)].join(' | '));
 if (!args.includes('--abgleich')) process.exit(0);

@@ -15,35 +15,20 @@ import { spiele, vorladen } from './audio.js';
 import { fortschritt } from './statistik.js';
 import * as daten from './daten.js';
 import { quellenHtml } from './quellen.js';
+import { beispielListe, kurzeListe, satzHtml, deutschSchalter } from './saetze.js';
 import { fragenBlock, verdrahteFragen, kartenText } from './fragen.js';
 
 const zeile = (titel, wert) => (wert ? `<dt>${e(titel)}</dt><dd>${wert}</dd>` : '');
 const cjk = t => `<span class="cjk">${e(t)}</span>`;
 const datum = t => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const prozent = x => (x == null ? '–' : `${Math.round(100 * x)} %`);
-// Quellenangabe, wie die Lizenz (CC BY-ND 3.0 TW) sie verlangt, mit den Nutzungsbedingungen.
-const MOE_LINK = '中華民國教育部《國語辭典簡編本》（版本編號：2014_20260929） <a href="https://dict.concised.moe.edu.tw/" target="_blank" rel="noopener">dict.concised.moe.edu.tw</a> · <a href="quellen/conciseddict_10312.pdf" target="_blank" rel="noopener">Nutzungsbedingungen</a>';
 
 // Eine anklickbare Item-Zeile (Kachel + Text), öffnet das Item.
 function verweis(i, text = '') {
   return `<button class="is-verweis typ-${i.typ}" data-key="${e(i.key)}"><span class="mini typ-${i.typ}">${anzeigeHtml(i)}</span><span>${text}</span></button>`;
 }
+const satzKopf = titel => `<div class="satz-kopf"><h3 class="is-zwischen">${e(titel)}</h3>${deutschSchalter()}</div>`;
 const bedeutungVon = i => i.d.de || i.d.name || i.d.meaning || '';
-
-// Alle Beispielsätze eines Items: Gespräche und eigene (mit Deutsch) zuerst,
-// dann das Wörterbuch des Bildungsministeriums (ohne Übersetzung).
-export function beispielListe(item, alle) {
-  const d = item.d, text = d.zeichen;
-  if (!text) return [];
-  const ges = alle.filter(i => i.typ === 'muster').flatMap(i => (i.d.beispiele || []).map(b => ({ ...b, titel: i.d.titel })))
-    .filter((s, n, l) => s.zh.includes(text) && l.findIndex(x => x.zh === s.zh) === n).slice(0, 6)
-    .map(s => ({ zh: s.zh, zhuyin: s.zhuyin, de: s.de, quelle: `aus deinem Gespräch „${e(s.titel || '')}“`, art: 'gespraech' }));
-  const eig = (d.eigene_beispiele || []).map(s => ({ ...s, quelle: 'selbst geschrieben, nicht aus dem Wörterbuch', art: 'eigen' }));
-  const moe = (d.beispiele || []).map(s => ({ zh: s, quelle: `aus ${MOE_LINK}`, art: 'moe' }));
-  return [...ges, ...eig, ...moe];
-}
-const satzHtml = s => `<div class="is-satz${s.art === 'eigen' ? ' eigen' : ''}"><div>${cjk(s.zh)} <button class="klein" data-spiel="${e(s.zh)}" aria-label="Anhören">🔊</button></div>
-  ${s.zhuyin ? `<div class="cjk leise">${e(s.zhuyin)}</div>` : ''}${s.de ? `<div class="leise">${e(s.de)}</div>` : ''}<div class="leise klein-text">${s.quelle}</div></div>`;
 
 // Welche Reiter ein Item hat.
 function reiterFuer(item) {
@@ -108,7 +93,7 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
     const alle = ctx.items;
     switch (art) {
       case 'name':
-        return `<dl>${zeile('Name', e(d.name))}${zeile('Quelle', `<span class="leise">${e(d.quelle || '')}</span>`)}
+        return `<dl>${zeile('Name', e(d.name))}${zeile('Quelle', quellenHtml(d.quelle, d))}
           ${d.bild ? zeile('Form', '<span class="leise">Taiwan-Norm (CNS11643 全字庫), kein eigenes Unicode-Zeichen</span>') : ''}</dl>${notizHtml('bedeutung', 'Eigene Eselsbrücke')}`;
       case 'steckt': {
         const z = alle.filter(i => i.typ === 'character' && i.voraus.includes(item.key));
@@ -120,7 +105,7 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           const i = alle.find(x => x.key === t.key);
           return i ? verweis(i, e(t.name || bedeutungVon(i))) : `<span>${t.z ? cjk(t.z) : ''} ${e(t.name || '')}</span>`;
         });
-        return teile.length ? `<p class="leise">Das Zeichen besteht aus diesen Bausteinen (Schreibreihenfolge):</p><div class="is-liste">${teile.join('<span class="plus">+</span>')}</div>`
+        return teile.length ? `<p class="leise">Das Zeichen besteht aus diesen Bausteinen (Schreibreihenfolge):</p><div class="is-liste">${teile.join('<span class="plus">+</span>')}</div><p class="klein-text">${quellenHtml('Quelle: CNS11643 全字庫, Zeichennorm von Taiwan')}</p>`
           : '<p class="leise">Keine Zerlegung hinterlegt.</p>';
       }
       case 'zeichen': {
@@ -133,14 +118,14 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
         return `<dl>
           ${zeile('Bedeutung', `<b>${e(d.de || d.name || '')}</b>`)}
           ${zeile('auch', e(weitere.join(' · ')))}
-          ${zeile('Englisch', e([...new Set(englisch)].join(' · ')))}
+          ${zeile('Englisch', englisch.length ? `${e([...new Set(englisch)].join(' · '))}<br>${quellenHtml('CC-CEDICT', d)}` : '')}
           ${zeile(item.typ === 'character' ? 'Zeichen aus' : 'Wort aus', quellenHtml(d.herkunft, d))}
           ${zeile('Deutsch', quellenHtml(d.herkunft_de, d))}
           ${zeile('Antwort', d.antwort ? cjk(d.antwort) : '')}
           ${zeile('Gespräch', item.typ === 'muster' || item.typ === 'gwort' ? e(d.titel || '') : '')}
-        </dl>${d.beispiele?.length && item.typ === 'muster' ? `<h3 class="is-zwischen">Beispiele</h3>${d.beispiele.map(b => satzHtml({ ...b, quelle: `aus deinem Gespräch „${e(d.titel || '')}“` })).join('')}` : ''}
+        </dl>${d.beispiele?.length && item.typ === 'muster' ? `${satzKopf('Beispiele')}${d.beispiele.map(b => satzHtml({ zh: b.zh, zy: b.zhuyin, de: b.de, q: 'ki', gespraech: d.titel })).join('')}` : ''}
         ${(item.typ === 'word' || item.typ === 'character') && beispielListe(item, alle).length
-          ? `<h3 class="is-zwischen">Beispiel</h3>${beispielListe(item, alle).slice(0, 2).map(satzHtml).join('')}` : ''}
+          ? `${satzKopf('Beispiele')}${kurzeListe(beispielListe(item, alle)).map(s => satzHtml(s)).join('')}` : ''}
         ${notizHtml('bedeutung', 'Eigene Eselsbrücke zur Bedeutung')}`;
       }
       case 'lesung':
@@ -153,10 +138,10 @@ export function itemSeite(ziel, item, ctx, opt = {}) {
           : '<p class="leise">Noch in keinem Wort der bisherigen Level.</p>';
       }
       case 'kontext': {
-        // Nur sicher taiwanische Sätze: Gespräche, eigene (markiert) und das Wörterbuch
-        // des Bildungsministeriums (unverändert, ohne Übersetzung).
+        // Taiwanische Sätze: aus Gesprächen, amtlichen Listen (unverändert) und von der
+        // KI. Quelle und Übersetzung stehen an jedem.
         const liste = beispielListe(item, alle);
-        return liste.length ? liste.map(satzHtml).join('') : '<p class="leise">Noch kein Beispielsatz.</p>';
+        return liste.length ? `${satzKopf(`${liste.length} Beispielsätze`)}${liste.map(s => satzHtml(s)).join('')}` : '<p class="leise">Noch kein Beispielsatz.</p>';
       }
       case 'fortschritt': {
         const s = ctx.stand.get(item.key);

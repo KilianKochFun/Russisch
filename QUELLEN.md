@@ -1,6 +1,6 @@
 # Woher die Mandarin-Karten kommen
 
-Stand: 29.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
+Stand: 30.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
 „Bedeutung“, mit Jahr und Link zum Eintrag.
 
 ## Wörter und Stufen
@@ -41,12 +41,28 @@ Stand: 29.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
 
 | Was | Quelle |
 |---|---|
-| Deutsche Bedeutung | [HanDeDict](https://handedict.zydeo.net/) (Stand 24.07.2026, CC BY-SA 3.0), mit Kilian festgelegt oder von Claude geschrieben; steht auf jeder Karte |
+| Deutsche Bedeutung | [HanDeDict](https://handedict.zydeo.net/) (Stand 24.07.2026, CC BY-SA 3.0), mit Kilian festgelegt oder KI; steht auf jeder Karte |
 | Englische Bedeutung | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (Stand 24.07.2026, CC BY-SA 4.0) |
 | Bausteine und Zhuyin der Zeichen | [CNS11643 全字庫](https://data.gov.tw/dataset/5961), Zeichennorm von Taiwan |
-| Beispielsätze | [教育部《國語辭典簡編本》](https://dict.concised.moe.edu.tw/), Version 2014_20260929 (CC BY-ND 3.0 TW), eigene Gespräche oder selbst geschrieben; steht am Satz |
-| Gespräche und Hörübungen | selbst geschrieben (Claude), nicht aus einer Quelle; stehen in der Datenbank, Tabelle `vocab_items` |
+| Beispielsätze | siehe unten; Quelle mit Link steht an jedem Satz |
+| Gespräche und Hörübungen | KI; stehen in der Datenbank, Tabelle `vocab_items` |
+| Fakten unter „Gut zu wissen“ | amtliche Seite, am Text verlinkt, sonst KI |
 | Ton | Google-Sprachausgabe, Chinesisch (Taiwan) |
+
+## Beispielsätze
+
+| Quelle | Sätze | Lizenz |
+|---|---|---|
+| [教育部《國語辭典簡編本》](https://dict.concised.moe.edu.tw/), Wörterbuch des Bildungsministeriums, Version 2014_20260929 | 529 | CC BY-ND 3.0 TW ([Bedingungen](quellen/conciseddict_10312.pdf)) |
+| [教育部《國語小字典》](https://dict.mini.moe.edu.tw/), Grundschul-Wörterbuch des Ministeriums, Version 2019_20260929 (mit Zhuyin) | 259 | CC BY-ND 3.0 TW ([Bedingungen](quellen/minidict_10312.pdf)) |
+| [Grammatikliste der Bildungsakademie Taiwan](https://bcoct.naer.edu.tw/MTSS/grammar/) | 155 | alle Rechte vorbehalten, nur einzelne kurze Sätze zitiert |
+| KI | 267 | |
+
+- Die Sätze aus den Quellen stehen unverändert da. **Alle deutschen Übersetzungen sind
+  von der KI** und so gekennzeichnet; sie gehören nicht zu den Wörterbüchern.
+- „ND“ heißt: keine Bearbeitungen verbreiten. Ob eine danebenstehende Übersetzung
+  darunter fällt, ist nicht sicher. Die Sätze sind deshalb nur nach Anmeldung zu sehen
+  und stehen nicht in diesem Repo.
 
 Wie Auswahl und Reihenfolge gerechnet werden, steht am Anfang von
 [scripts/seed_mandarin.mjs](scripts/seed_mandarin.mjs).

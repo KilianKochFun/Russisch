@@ -16,7 +16,8 @@ import { neueSitzung, ordne } from './sitzung.js';
 import { nachLektion, nachWiederholung, STUFEN } from './srs.js';
 import { zeigeKarte, aufraeumen } from './karte.js';
 import { audioText } from './info.js';
-import { itemSeite, tipptGerade, beispielListe } from './itemseite.js';
+import { itemSeite, tipptGerade } from './itemseite.js';
+import { beispielListe } from './saetze.js';
 import { spiele, vorladen } from './audio.js';
 import { einstellung, speichereEinstellungen, speichereZustand, protokolliere } from './daten.js';
 

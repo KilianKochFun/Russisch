@@ -748,3 +748,37 @@ test('Quellen: Listen werden zu Links mit Sprung zum Wort, der Rest bleibt Text'
   assert.ok(!quellenHtml('<b>HanDeDict', d).includes('<b>'));
   assert.equal(quellenHtml(undefined, d), '');
 });
+
+test('Beispielsätze: jeder mit Deutsch, Quelle und Karte; amtliche mit Link zum Eintrag', async () => {
+  const { pruefeSaetze, quelleHtml } = await import('../js/saetze.js');
+  const { saetze } = inhalt('saetze');
+  assert.deepEqual(pruefeSaetze(saetze), []);
+  assert.ok(saetze.length > 1000);
+  for (const s of saetze) {
+    const html = quelleHtml(s);
+    if (s.q === 'ki') { assert.equal(html, 'Quelle: KI'); continue; }
+    assert.match(html, /^Quelle: .*<a href="https:\/\/.*Übersetzung: KI$/, s.zh);
+    if (s.eintrag) assert.ok(html.includes(encodeURIComponent(s.eintrag)) && /版本編號：20\d\d_\d{8}/.test(html) && html.includes('Nutzungsbedingungen'), s.zh);
+    else assert.ok(html.includes(`#L${s.nr + 1}"`), s.zh);
+  }
+  const kaputt = { zh: '你好！', de: '', q: 'web', fuer: ['再見'] };
+  assert.equal(pruefeSaetze([kaputt, kaputt]).length, 7);   // je 3 Fehler, dazu „doppelt“
+});
+
+test('Beispielsätze hängen an ihren Karten: zwei aus dem Gespräch zuerst, keiner doppelt', async () => {
+  const { verteileSaetze, beispielListe, kurzeListe } = await import('../js/saetze.js');
+  const items = [
+    { typ: 'character', d: { zeichen: '好' } }, { typ: 'word', d: { zeichen: '好' } }, { typ: 'word', d: { zeichen: '你好' } }, { typ: 'component', d: { zeichen: '好' } },
+    { typ: 'muster', d: { titel: 'Grundlagen', beispiele: ['好吃。', '好。', '很好。', '你好！'].map(zh => ({ zh, zhuyin: 'x', de: 'd' })) } },
+  ];
+  const saetze = [{ zh: '你好！', q: 'ki', de: 'Hallo!', fuer: ['你好', '好'] }, { zh: '他很好。', q: 'moe', eintrag: '好', de: 'Ihm geht es gut.', fuer: ['好'] }];
+  verteileSaetze(items, saetze);
+  assert.equal(items[3].d.saetze, undefined);
+  for (const i of [items[0], items[1]]) assert.deepEqual(beispielListe(i, items).map(s => s.zh), ['好吃。', '好。', '他很好。', '很好。', '你好！']);
+  assert.deepEqual(beispielListe(items[2], items).map(s => s.zh), ['你好！']);
+  assert.deepEqual(kurzeListe(beispielListe(items[0], items)).map(s => s.zh), ['好吃。', '他很好。']);
+  assert.deepEqual(beispielListe(items[3], items), []);
+  // Zweimal verteilen verdoppelt nichts
+  verteileSaetze(items, saetze);
+  assert.equal(items[0].d.saetze.length, 2);
+});

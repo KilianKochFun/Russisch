@@ -17,8 +17,10 @@ import { pfadVon as pfadAus, zeigeLesen, zeigeChat, zeigeSchema } from './gespra
 import { offeneLektionen, aktuellesLevel, erreichtesLevel, gespraechSperre, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 import { zeigeFragen, fragenKnopf } from './fragen.js';
 import { starteHoeren, zeigeStueck, heuteText } from './hoeren.js';
+import { verdrahteDeutsch } from './saetze.js';
 
 const app = document.getElementById('app');
+verdrahteDeutsch(() => daten.einstellung().satzDeutsch !== false, an => daten.speichereEinstellungen({ satzDeutsch: an }));
 const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen, stuecke }
 
 if ('serviceWorker' in navigator) {
@@ -568,6 +570,7 @@ async function zeigeEinstellungen(opt = {}) {
       <label>Reihenfolge der Wiederholungen
         <select name="reihenfolge"><option value="gemischt">gemischt</option><option value="niedrig-zuerst">niedrige Level zuerst</option></select></label>
       <label class="zeile"><input type="checkbox" name="audioAuto" ${ein.audioAuto ? 'checked' : ''}> Aussprache automatisch abspielen</label>
+      <label class="zeile"><input type="checkbox" name="satzDeutsch" ${ein.satzDeutsch ? 'checked' : ''}> Deutsche Übersetzung unter Sätzen gleich zeigen</label>
     </div>
     <h2>Pedal-Tasten</h2>
     <div class="kachel" style="display:grid;gap:10px">
@@ -588,6 +591,7 @@ async function zeigeEinstellungen(opt = {}) {
   app.querySelector('[name=paket]').onchange = ev => daten.speichereEinstellungen({ paket: Math.max(1, Math.min(20, Number(ev.target.value) || 5)) });
   app.querySelector('[name=tageslimit]').onchange = ev => daten.speichereEinstellungen({ tageslimit: Math.max(0, Math.min(500, Math.floor(Number(ev.target.value)) || 0)) });
   app.querySelector('[name=audioAuto]').onchange = ev => daten.speichereEinstellungen({ audioAuto: ev.target.checked });
+  app.querySelector('[name=satzDeutsch]').onchange = ev => daten.speichereEinstellungen({ satzDeutsch: ev.target.checked });
   app.querySelector('[data-a=name]').onclick = async () => {
     try { await daten.setzeName(app.querySelector('[name=name]').value); toast('Name gespeichert'); } catch (err) { toast(fehlerText(err)); }
   };

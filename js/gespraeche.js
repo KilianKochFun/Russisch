@@ -29,6 +29,7 @@ import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
 import { fragenBlock, verdrahteFragen, szeneKey } from './fragen.js';
 import { hoerFortschritt } from './hoeren.js';
+import { deutschHtml, deutschSchalter } from './saetze.js';
 import { erzeugeGespraech, szenenUebung, leseSzenen, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 
 // Tasten nur, solange der Chat zu sehen ist.
@@ -61,13 +62,14 @@ export function zeigeLesen(ziel, ctx, bereich, szeneId = null) {
       <div class="wer">${wer}${z.beispiel ? ' · Beispiel, wechselt je nach Einkauf' : ''}</div>
       <div class="zh"><span>${e(z.zh)}</span><button class="klein" data-ton data-spiel="${e(z.zh)}" aria-label="Anhören">🔊</button></div>
       <div class="zy">${e(zhuyinAusPinyin(z.py))}</div>
-      <div class="de">${e(z.de)}</div></div></div>`;
+      ${deutschHtml(z.de, 'de')}</div></div>`;
   };
   ziel.innerHTML = `
     <div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button>
-      <button class="klein" data-a="zhuyin" title="Zhuyin unter dem Mandarin">${zhuyinKnopf()}</button></div>
+      <span class="kopf-schalter">${deutschSchalter()}<button class="klein" data-a="zhuyin" title="Zhuyin unter dem Mandarin">${zhuyinKnopf()}</button></span></div>
     <h1>Level ${bereich.nr} · ${e(bereich.titel)}</h1>
     <p class="leise">${e(bereich.situation)} Beim Üben kommt aus jeder Szene zufällig eine Variante, manche Szenen fallen auch weg.</p>
+    <p class="leise quelle-kopf">Quelle: KI, Gespräche und Übersetzungen</p>
     <div class="szenen-liste">${szenen.map(s => `<button class="klein" data-hin="${e(s.id)}">${e(s.titel)}</button>`).join('')}</div>
     <div class="lesen${einstellung().dialogZhuyin ? '' : ' ohne-zhuyin'}">${szenen.map(s => `
       <section class="kachel" data-lese-szene="${e(s.id)}">
@@ -292,8 +294,9 @@ export function zeigeSchema(ziel, ctx, bereich) {
     <div class="kopf"><button class="klein" data-a="zurueck">← Gespräche</button><span class="leise">${e(bereich.titel)}</span></div>
     <h1>Muster &amp; Kontext</h1>
     <p class="leise">${e(s.einleitung || '')}</p>
+    <p class="leise quelle-kopf">Quelle: KI, außer wo etwas anderes steht</p>
     <div class="kachel schema-regel">${e(s.regel || '')}</div>
-    <h2>Satzmuster</h2>
+    <div class="satz-kopf"><h2>Satzmuster</h2>${deutschSchalter()}</div>
     <div class="schema-muster">${s.muster.map(m => `
       <div class="kachel">
         <div class="schema-kopf"><span class="cjk">${e(m.zh)}</span><span class="zy">${zy(m.py)}</span></div>
@@ -301,13 +304,14 @@ export function zeigeSchema(ziel, ctx, bereich) {
         ${m.antwort ? `<div class="leise">Antwort: <span class="cjk">${e(m.antwort)}</span></div>` : ''}
         ${schemaBeispiele(bereich, m).map(z => `
           <div class="schema-bsp"><span class="cjk">${e(z.zh)}</span> ${ton(z.zh)}
-            <div class="zy">${zy(z.py)}</div><div class="leise">${e(z.de)}</div></div>`).join('')}
+            <div class="zy">${zy(z.py)}</div>${deutschHtml(z.de)}</div>`).join('')}
       </div>`).join('')}</div>
     <h2>Wörter</h2>
     <div>${(s.woerter || []).map(w => `
       <div class="schema-wort"><div><span class="cjk">${e(w.zh)}</span> ${ton(w.zh)}<div class="zy">${zy(w.py)}</div></div><div>${e(w.de)}</div></div>`).join('')}</div>
     <h2>Gut zu wissen</h2>
-    <div style="display:grid;gap:10px">${(s.kontext || []).map(k => `<div class="kachel schema-kontext"><b>${e(k.titel)}</b><p>${e(k.text)}</p></div>`).join('')}</div>
+    <div style="display:grid;gap:10px">${(s.kontext || []).map(k => `<div class="kachel schema-kontext"><b>${e(k.titel)}</b><p>${e(k.text)}</p>
+      <p class="leise satz-quelle">Quelle: ${k.quelle ? `<a href="${e(k.quelle.url)}" target="_blank" rel="noopener">${e(k.quelle.name)}</a>` : 'KI'}</p></div>`).join('')}</div>
     ${frei ? '<div class="knoepfe" style="margin-top:16px"><button class="haupt" data-a="chat">▶ Gespräch starten</button></div>' : ''}
     </div>`;
   vorladen([...beispiele.map(z => z.zh), ...(s.woerter || []).map(w => w.zh)], sprache);

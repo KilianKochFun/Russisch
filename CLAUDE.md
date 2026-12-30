@@ -161,7 +161,7 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Herkunft steht auf jeder Karte** (Kilian, 29.12.2026: „markieren, wo du die
   Sachen her hast“), Reiter „Bedeutung“: `data.herkunft` (Wortliste, Stufe, wie oft
   gesprochen; bei Zeichen das Wort, für das es gebraucht wird) und `data.herkunft_de`
-  (HanDeDict, mit Kilian festgelegt oder von Claude geschrieben). Dabei steht immer
+  (HanDeDict, mit Kilian festgelegt oder „KI“). Dabei steht immer
   das **Jahr der Liste** und die heutige Stufe (vor A1 bis C, TOCFL 2024); die Namen
   der Listen sind Links (`js/quellen.js`), alles erklärt in `QUELLEN.md`. Ausgewählt
   und sortiert wurde mit TOCFL 2018; die Reihenfolge deshalb nicht ändern (Kilian,
@@ -170,12 +170,23 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
 - **Bedeutung neuer Karten** wähle ich selbst (`NEU` in `scripts/bedeutungen.mjs`;
   Kilian, 29.12.2026: „alles hinzufügen online, wie du meinst“). Karten, die es
   schon gibt, ändert weiterhin nur `FESTGELEGT`, einzeln und auf sein Wort.
-- **Nur sicher Taiwan:** Beispielsätze ausschließlich aus 教育部《國語辭典簡編本》
-  (content-private/moe/, CC BY-ND 3.0 TW: unverändert, Quellenangabe mit
-  Version, Nutzungsbedingungen liegen in `quellen/`), nur ganze Sätze aus dem
-  Eintrag mit unserer Lesung; dazu die eigenen Gesprächssätze. Keine
-  HanDeDict-/Tatoeba-Sätze (Festland). Übersetzungen fehlen dort — später
-  ggf. von Hand mit Kilian.
+- **Beispielsätze** (Kilian, 30.12.2026: „Quellen ist ein sehr wichtiges Ding“): je Satz
+  eine Zeile `beispielsatz` in `vocab_items`, gepflegt in
+  `content-private/inhalte/saetze.json` (`scripts/inhalte.mjs`), Anzeige und Prüfung
+  `js/saetze.js`. Jede Karte hat mindestens zwei, **jeder Satz hat Deutsch und Quelle**.
+  - Quellen, nur sicher Taiwan: 教育部《國語辭典簡編本》 und 《國語小字典》 (CC BY-ND 3.0
+    TW: Satz unverändert, Version und Nutzungsbedingungen nennen, PDFs in `quellen/`),
+    Grammatikliste der Bildungsakademie (alle Rechte vorbehalten: nur einzelne kurze
+    Sätze, mit Link). Jede Angabe verlinkt den Eintrag. Keine HanDeDict- oder
+    Tatoeba-Sätze (Festland).
+  - Alles, was die KI geschrieben hat (Sätze, Übersetzungen, Bedeutungen, Gespräche),
+    heißt auf der ganzen Seite schlicht **„KI“**, ohne weitere Erklärung.
+  - Deutsch lässt sich je Satz antippen (aus/ein) und mit einem Schalter für alle
+    ausblenden (`satzDeutsch`, wird gemerkt); auch beim Durchlesen und im Hören.
+  - Neue Karten: `scripts/saetze_suchen.mjs --level N` schlägt amtliche Sätze vor. Von
+    Hand prüfen (Bedeutung und Lesung der Karte, Wortgrenze: 有機會 ist nicht 有機),
+    übersetzen, Lücken selbst schreiben (`q: "ki"`), `seed_mandarin.mjs --zhuyin`,
+    `inhalte.mjs --schreiben`, `audio_zh.js`.
 - Ton: alles Google zh-TW (`scripts/audio_zh.js`, Bucket `audio`). Einzelzeichen
   und Ein-Zeichen-Wörter über ihr **Bopomofo** (Google spricht damit genau die
   gelernte Lesung, auch bei Mehrdeutigen — per Tonhöhenmessung
@@ -249,9 +260,10 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   nochmal). Am Ende Quote und ob es fürs Level zählt.
 - **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs): Muster mit
   Beispielen aus den Szenen, die Regel des Levels (z. B. Ja/Nein = Verb
-  wiederholen), Wörter, Kontext (E-Rechnung-Lotterie, 載具, 統編 …).
+  wiederholen), Wörter, Kontext (E-Rechnung-Lotterie, 載具, 統編 …). Fakten bekommen
+  `quelle: { name, url }` (geprüfte amtliche Seite), sonst steht dort „KI“.
 - **Inhalte stehen in der Datenbank, nicht im Repo** (Kilian, 30.12.2026): Zeilen
-  `dialog`, `hoeren`, `eigensatz` in `vocab_items`. Ändern: `scripts/inhalte.mjs`
+  `dialog`, `hoeren`, `beispielsatz` in `vocab_items`. Ändern: `scripts/inhalte.mjs`
   (Kopf der Datei erklärt Aufbau und Aufruf): `holen`, dann
   `content-private/inhalte/*.json` bearbeiten, ohne Schalter vergleichen, mit
   `--schreiben` live. Kein `VERSION`-Sprung in `sw.js` nötig. Die Karten daraus
@@ -289,6 +301,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/dialoge.js` | Gespräch aus Szenen bauen, Lernpfad, Daten prüfen — rein, getestet |
 | `js/hoeren.js` | Hören: Runde und Auflösung |
 | `js/hoerlogik.js` | Hören: Runde bauen, Stand, Daten prüfen — rein, getestet |
+| `js/saetze.js` | Beispielsätze: Auswahl je Karte, Quellenangabe, Deutsch ein/aus, Prüfung |
 | `js/widgets.js` | Widgets des Überblicks |
 | `js/itemseite.js` | Item-Ansicht wie bei WaniKani (Kopf, Reiter je Typ, Notizen, Fortschritt) — in Lektionen und als Vollbild-Fenster beim Antippen |
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |
@@ -308,7 +321,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   und unabhängig von der ID: `character:好`, `word:我們`, `component:亻`.
   `lang` ist immer `chinese-tw`; `kurdish` und `french` sind Reste.
   Dazu, ohne Karte zu sein: `dialog` (eine Zeile je Gesprächs-Level), `hoeren` (eine je
-  Hörübung), `eigensatz` (eigene Beispielsätze je Wort, nur für `seed_mandarin.mjs`).
+  Hörübung), `beispielsatz` (eine je Satz, mit Quelle und Deutsch).
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.
 - `antworten` — eine Zeile je beantworteter Frage einer Wiederholung (id von
