@@ -749,16 +749,18 @@ test('Quellen: Listen werden zu Links mit Sprung zum Wort, der Rest bleibt Text'
   assert.equal(quellenHtml(undefined, d), '');
 });
 
-test('Japanisch: alle Wörter im JMdict, Anzeige mit Lesung und Link zum richtigen Eintrag', async () => {
+test('Japanisch: Wörter stehen im Wiktionary-Eintrag und im JMdict, Anzeige mit Lesung, Links und Quelle', async () => {
   const { ladeJapanisch } = await import('../scripts/japanisch.mjs');
-  const { japanischHtml } = await import('../js/quellen.js');
-  const { karten, fuer } = ladeJapanisch();   // wirft, wenn ein Wort nicht im JMdict steht
+  const { japanischHtml, japanischQuelle } = await import('../js/quellen.js');
+  const { karten, fuer } = ladeJapanisch();   // wirft, wenn ein Wort nicht belegt ist
   assert.ok(karten.size > 800);
   assert.notDeepEqual(fuer('word', '本'), fuer('character', '本'));
-  const html = japanischHtml(fuer('word', '走'));
+  const html = japanischHtml(fuer('word', '走').ja);
   assert.ok(html.includes('歩く（あるく）') && html.includes(encodeURIComponent('歩く あるく')) && html.includes('lang="ja"'));
-  assert.ok(japanischHtml(fuer('word', '旁邊')).includes(encodeURIComponent('側 そば')));
+  assert.ok(japanischHtml(fuer('word', '那').ja).includes(encodeURIComponent('彼の あの')));
   assert.equal(japanischHtml(undefined), '');
+  assert.ok(japanischQuelle(fuer('word', '走')).includes(`ja.wiktionary.org/wiki/${encodeURIComponent('走')}#`));
+  assert.ok(japanischQuelle(fuer('word', '便當')).includes('KI') && !fuer('word', '便當').ja_wikt);
 });
 
 test('Beispielsätze: jeder mit Deutsch, Quelle und Karte; amtliche mit Link zum Eintrag', async () => {

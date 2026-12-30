@@ -548,7 +548,7 @@ const japanisch = ladeJapanisch();
 for (const r of rows) {
   if (r.item_type === 'component') continue;
   const ja = japanisch.fuer(r.item_type, r.data.zeichen);
-  if (ja) r.data.ja = ja;
+  if (ja) Object.assign(r.data, ja);
   else console.log(`Ohne Japanisch: ${name(r)}`);
 }
 

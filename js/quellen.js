@@ -21,10 +21,16 @@ const LISTEN = [
   ['CNS11643 全字庫', () => 'https://www.cns11643.gov.tw/'],
 ];
 
-// Japanische Wörter einer Karte ([{ w, l?, s? }] aus scripts/japanisch.mjs): jedes mit
+// Japanische Wörter einer Karte (d.ja = [{ w, l?, s? }] aus scripts/japanisch.mjs): jedes mit
 // Lesung und Link zu seinem JMdict-Eintrag bei Jisho; s ist der Suchtext dafür.
 export const japanischHtml = ja => (ja || []).map(({ w, l, s }) =>
   `<a class="ja" lang="ja" href="https://jisho.org/search/${encodeURIComponent(s || (l ? `${w} ${l}` : w))}" target="_blank" rel="noopener">${e(l ? `${w}（${l}）` : w)}</a>`).join(' · ');
+
+// Woher die Zuordnung Chinesisch → Japanisch kommt: aus dem japanischen Wiktionary oder,
+// wo es keinen passenden Eintrag hat, von der KI. Die Lesungen stehen im JMdict.
+export const japanischQuelle = d => (d.ja_wikt
+  ? `<span class="leise"><a href="https://ja.wiktionary.org/wiki/${encodeURIComponent(d.ja_wikt)}#${encodeURIComponent('中国語')}" target="_blank" rel="noopener">Japanisches Wiktionary</a></span>`
+  : '<span class="leise">KI</span>');
 
 export function quellenHtml(text, d = {}) {
   if (!text) return '';

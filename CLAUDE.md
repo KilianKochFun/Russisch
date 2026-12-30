@@ -168,9 +168,11 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
   29.12.2026: „erstmal egal“), nur die Angabe stimmt jetzt. Das Skript bricht
   ab, wenn eine Karte keine Herkunft hat. Nie etwas ohne diese Angabe einstellen.
 - **Japanisch** (Kilian, 30.12.2026): jedes Zeichen und Wort zeigt unter Englisch das
-  japanische Wort mit Kana-Lesung und Link (`data.ja`). Gewählt in
-  `scripts/japanisch.txt`, am JMdict geprüft von `scripts/japanisch.mjs`; fehlt eins,
-  meldet es das Seed-Skript. **Keine Hinweise auf falsche Freunde** und nichts bei
+  japanische Wort mit Kana-Lesung und Link (`data.ja`). **Aus einem richtigen
+  Wörterbuch, nicht selbst ausgesucht** (Kilian): das japanische Wiktionary erklärt
+  Chinesisch direkt auf Japanisch (`*` in `scripts/japanisch.txt`, `data.ja_wikt`); nur
+  ohne passenden Eintrag wählt die KI, dann steht „KI“ da. `scripts/japanisch.mjs`
+  prüft, dass jedes Wort im Eintrag und im JMdict steht. **Keine Hinweise auf falsche Freunde** und nichts bei
   Beispielsätzen, Gesprächen und Hören (wollte er nicht).
 - **Bedeutung neuer Karten** wähle ich selbst (`NEU` in `scripts/bedeutungen.mjs`;
   Kilian, 29.12.2026: „alles hinzufügen online, wie du meinst“). Karten, die es
@@ -318,7 +320,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `scripts/inhalte.mjs` | Gespräche, Hörübungen, eigene Beispielsätze: Datenbank ↔ Arbeitskopie |
 | `scripts/fragen.mjs` | Fragen lesen und beantworten |
 | `scripts/bedeutungen.mjs` | Bedeutungen: von Kilian festgelegt (`FESTGELEGT`), von mir für neue Karten gewählt (`NEU`) |
-| `scripts/japanisch.txt`, `scripts/japanisch.mjs` | Japanisch je Karte, Prüfung am JMdict |
+| `scripts/japanisch.txt`, `scripts/japanisch.mjs` | Japanisch je Karte, Prüfung an Wiktionary und JMdict |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
 | `supabase/migrations/` | Schema; neu: `20261210120000_lernstand.sql` |
 | `scripts/seed_mandarin.mjs` | Mandarin-Inhalte neu (siehe oben); ersetzt seed_hanzi/seed_words/seed_zhuyin |
