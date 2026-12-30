@@ -112,12 +112,12 @@ test('Level steigt bei 90 % der Zeichen', () => {
   assert.equal(neuesLevel(items, new Map(), 'character', 2), 2);
 });
 
-test('nachgetragene Zeichen halten den Aufstieg nicht auf', () => {
-  const z = (key, level, d = {}) => ({ key, typ: 'character', level, position: 0, voraus: [], d });
-  const items = [z('a', 1), z('b', 1, { nachtrag: true }), z('c', 2)];
+test('Aufstieg: 90 % aller Zeichen des Levels, auch der später ergänzten', () => {
+  const z = (key, level) => ({ key, typ: 'character', level, position: 0, voraus: [], d: {} });
+  const items = [z('a', 1), z('b', 1), z('c', 2)];
   const stand = new Map([['a', { passed_at: 1 }]]);
-  assert.deepEqual(levelFortschritt(items, stand, 'character', 1), { gesamt: 1, bestanden: 1, noetig: 1 });
-  assert.equal(neuesLevel(items, stand, 'character', 1), 2);
+  assert.deepEqual(levelFortschritt(items, stand, 'character', 1), { gesamt: 2, bestanden: 1, noetig: 2 });
+  assert.equal(neuesLevel(items, stand, 'character', 1), 1);
 });
 
 test('Fällig: nur gelernte, nicht gebrannte, Termin erreicht', () => {

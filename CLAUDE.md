@@ -156,8 +156,8 @@ Quellen, nichts aus dem Gedächtnis** (Kilians ausdrücklicher Wunsch):
      40 je Million nur A1/A2, Gespräche und die Liste `AUCH`; Schriftsprache
      (`PAPIERDEUTSCH`) nie. Lieber weniger Wörter als seltene.
 - **Nachträge:** Level 1 und 2 waren schon begonnen, ihre Zeichen stehen fest
-  (`ANGEFANGEN`). Später ergänzte Zeichen tragen `data.nachtrag` und zählen nicht
-  für den Aufstieg (js/freischalten.js).
+  (`ANGEFANGEN`). Später ergänzte Zeichen zählen für den Aufstieg genauso mit
+  (Kilian, 30.12.2026: 90 % von allen, js/freischalten.js).
 - **Herkunft steht auf jeder Karte** (Kilian, 29.12.2026: „markieren, wo du die
   Sachen her hast“), Reiter „Bedeutung“: `data.herkunft` (Wortliste, Stufe, wie oft
   gesprochen; bei Zeichen das Wort, für das es gebraucht wird) und `data.herkunft_de`

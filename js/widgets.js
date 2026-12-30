@@ -150,7 +150,7 @@ function levelWidget(d) {
   const levelTitel = d.s.typen[d.s.levelTyp].mehrzahl;
   const status = L < d.level ? 'Geschafft.'
     : L > d.level ? `Wird frei, sobald du Level ${L} erreichst.`
-    : f.noetig - f.bestanden > 0 ? `Noch <b>${f.noetig - f.bestanden}</b> ${e(levelTitel)} auf Guru bis Level ${L + 1}.`
+    : f.noetig - f.bestanden > 0 ? `Noch <b>${f.noetig - f.bestanden}</b> ${e(levelTitel)} auf Guru bis Level ${L + 1} (${f.noetig} von ${f.gesamt} sind 90 %).`
     : 'Level-Up steht an.';
   const gruppen = typen.map(typ => {
     const l = d.items.filter(i => i.typ === typ && i.level === L);

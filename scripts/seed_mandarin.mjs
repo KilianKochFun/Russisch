@@ -40,7 +40,7 @@
 //   4. Größe wie WaniKani ohne Kana-Wörter: höchstens 36 Zeichen, 30 Bausteine,
 //      80 Wörter; nie mit seltenen Wörtern auffüllen (SELTEN).
 // - Level 1 und 2 waren schon begonnen: Ihre Zeichen bleiben (ANGEFANGEN). Was in
-//   Level 2 dazukommt, trägt `nachtrag` und zählt nicht für den Aufstieg.
+//   Level 2 dazukommt, zählt für den Aufstieg genauso.
 //
 // Aufruf: node scripts/seed_mandarin.mjs --level N          nur rechnen und ausgeben
 //         … --liste                                           dazu jede Karte mit Bedeutung
@@ -486,7 +486,7 @@ for (let L = 1; L <= MAX_LEVEL; L++) {
     if (!best || !nimm(best.fehlt)) break;
   }
   for (const [k, t] of neueB) bausteinBekannt.set(k, t);
-  zeichen.forEach(x => { if (ANGEFANGEN[L] && !ANGEFANGEN[L].includes(x.c)) x.nachtrag = true; gelernt.add(x.c); });
+  zeichen.forEach(x => gelernt.add(x.c));
   const vorrang = x => x.band && x.band <= 3 ? 2 : imGespraech.has(x.w) || REIHEN.some(([w]) => w === x.w) ? 1 : 0;
   const ws = [...wortliste.values()].filter(x => !benutzteWoerter.has(x.w) && [...x.w].every(c => gelernt.has(c)))
     .sort((a, b) => vorrang(b) - vorrang(a) || gesprochen(b.w) - gesprochen(a.w)).slice(0, MAX_WOERTER);
@@ -522,7 +522,6 @@ for (const lv of level) {
       zeichen: x.c, zhuyin: les.zhuyin, pinyin: les.pinyin, ...bed, ...(les.auch.length ? { auch_lesungen: les.auch } : {}), weitere_lesungen: les.weitere,
       zerlegung: x.teile.map(t => ({ key: `${t.art}:${t.key}`, z: t.zeichen || null, bild: t.zeichen ? null : `bilder/bausteine/${t.bild}.png`, name: t.name || null })),
       quelle_lesung: les.quelle, tocfl: woerter.find(w => w.w.includes(x.c))?.band || null,
-      ...(x.nachtrag ? { nachtrag: true } : {}),
     } });
   });
   lv.woerter.forEach((w, position) => {
