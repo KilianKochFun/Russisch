@@ -168,7 +168,7 @@ const inTocfl = new Set(woerter.flatMap(x => [...x.w]));
 const gaengigeLesungen = z => Object.entries(tocflLesungen.get(z) || {}).sort((a, b) => b[1] - a[1]).map(([zy]) => zy);
 
 // Gespräche: Sätze (für die Ausgabe „lesbar“) und Wörter
-const bereiche = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche;
+const bereiche = JSON.parse(fs.readFileSync(path.join(WURZEL, 'content-private/inhalte/dialoge.json'), 'utf8')).bereiche;
 const saetze = [...new Set(bereiche.flatMap(b => b.szenen.flatMap(s => s.varianten.flatMap(v => v.zeilen))).map(z => z.zh).filter(Boolean))];
 const gespraechswoerter = bereiche.flatMap(b => b.schema.woerter);
 
@@ -264,10 +264,10 @@ function moeBeispiele(wort, zhuyin) {
   }
   return [...new Set(saetze)].sort((a, b) => [...a].length - [...b].length).slice(0, 3);
 }
-// Eigene Beispielsätze (data/mandarin/beispiele.json), wo Wörterbuch und
+// Eigene Beispielsätze (content-private/inhalte/beispiele.json), wo Wörterbuch und
 // Gespräche keinen haben. Zhuyin: längste TOCFL-Wörter zuerst, sonst die
 // Lesung des Zeichens.
-const eigene = JSON.parse(fs.readFileSync(path.join(WURZEL, 'data/mandarin/beispiele.json'), 'utf8')).saetze;
+const eigene = JSON.parse(fs.readFileSync(path.join(WURZEL, 'content-private/inhalte/beispiele.json'), 'utf8')).saetze;
 function satzZhuyin(zh) {
   const z = [...zh], aus = [];
   for (let i = 0; i < z.length;) {

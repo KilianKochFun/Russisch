@@ -1,7 +1,7 @@
 // Gespräche als eigener Bereich (Kilian, 13. und 25.12.2026).
 //
 // Ein Level ist eine Situation (Grundlagen, Convenience Store, Essen bestellen,
-// Sich vorstellen …; Daten: data/mandarin/dialoge.json). Darin:
+// Sich vorstellen …; aus der Datenbank, ladeGespraeche in js/daten.js). Darin:
 //   1. Muster  — typische Sätze mit Lücke, Karten mit SRS (vorn Deutsch)
 //   2. Wörter  — die Wörter der Situation, Karten mit SRS (vorn Deutsch)
 //   3. Dialog  — Gespräche als Chat, ohne SRS
@@ -30,19 +30,6 @@ import { zhuyinAusPinyin } from './zhuyin.js';
 import { fragenBlock, verdrahteFragen, szeneKey } from './fragen.js';
 import { hoerFortschritt } from './hoeren.js';
 import { erzeugeGespraech, szenenUebung, leseSzenen, stufen, schemaBeispiele, lernpfad, gespraechGeschafft, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
-
-// Szenen der Level (nur Mandarin), einmal geladen.
-let szenenDaten = null;
-export async function ladeSzenen(lang) {
-  if (!SPRACHEN[lang].bereiche?.gespraeche) return [];
-  if (szenenDaten) return szenenDaten;
-  try {
-    const r = await fetch('data/mandarin/dialoge.json');
-    if (!r.ok) return [];
-    szenenDaten = (await r.json()).bereiche;
-    return szenenDaten;
-  } catch { return []; }
-}
 
 // Tasten nur, solange der Chat zu sehen ist.
 let chatTasten = null;

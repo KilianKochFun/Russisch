@@ -1,6 +1,6 @@
 // Hörverstehen — die reine Logik (ohne Browser, getestet in
-// tests/logik.test.mjs). Daten: data/mandarin/hoeren.json, die Sätze selbst
-// stehen in data/mandarin/dialoge.json.
+// tests/logik.test.mjs). Die Übungen kommen aus der Datenbank (item_type
+// 'hoeren'), die Sätze selbst stehen in den Gesprächen ('dialog').
 //
 // Stand (in settings.data.app2.hoeren):
 //   { tag: 'JJJJ-MM-TT', heute: Zahl, stuecke: { [id]: { t: Tag, r: zuletzt richtig 0|1, e: je richtig 0|1, n: wie oft } } }
@@ -36,8 +36,8 @@ function saetze(bereich) {
   return m;
 }
 
-// Stücke mit ihren Zeilen. Fehlt ein Satz in dialoge.json, fällt das Stück weg
-// (der Test meldet es vorher).
+// Stücke mit ihren Zeilen. Fehlt ein Satz in den Gesprächen, fällt das Stück weg
+// (scripts/inhalte.mjs und der Test melden es vorher).
 export function baueStuecke(roh, bereiche) {
   const nach = new Map(bereiche.map(b => [b.nr, saetze(b)]));
   return roh.map(s => ({ ...s, zeilen: s.zeilen.map(z => nach.get(s.bereich)?.get(z)) }))
@@ -54,7 +54,7 @@ export function pruefeStuecke(roh, bereiche) {
     if (!nach.has(s.bereich)) { fehler.push(`${s.id}: Bereich ${s.bereich} gibt es nicht`); continue; }
     for (const z of s.zeilen) {
       if (!WER[z[0]] || z[1] !== ' ') fehler.push(`${s.id}: „${z}“ ohne Person`);
-      else if (!nach.get(s.bereich).has(z)) fehler.push(`${s.id}: „${z}“ steht nicht in dialoge.json`);
+      else if (!nach.get(s.bereich).has(z)) fehler.push(`${s.id}: „${z}“ steht nicht in den Gesprächen`);
     }
     if (!s.frage?.trim()) fehler.push(`${s.id}: keine Frage`);
     if (s.antworten?.length !== 3 || new Set(s.antworten).size !== 3) fehler.push(`${s.id}: braucht drei verschiedene Antworten`);

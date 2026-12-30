@@ -13,10 +13,10 @@ import { starteLektionen, starteWiederholung, starteUeben } from './lernen.js';
 import { stopp } from './audio.js';
 import { itemSeite, tipptGerade } from './itemseite.js';
 import { aufraeumen } from './karte.js';
-import { ladeSzenen, pfadVon as pfadAus, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
+import { pfadVon as pfadAus, zeigeLesen, zeigeChat, zeigeSchema } from './gespraeche.js';
 import { offeneLektionen, aktuellesLevel, erreichtesLevel, gespraechSperre, ERFOLGE_NOETIG, QUOTE_NOETIG } from './dialoge.js';
 import { zeigeFragen, fragenKnopf } from './fragen.js';
-import { ladeStuecke, starteHoeren, zeigeStueck, heuteText } from './hoeren.js';
+import { starteHoeren, zeigeStueck, heuteText } from './hoeren.js';
 
 const app = document.getElementById('app');
 const zustand = {};   // lang → { items, stand, level, notizen, fragen, szenen, stuecke }
@@ -120,9 +120,9 @@ function zeigeLogin(fehler = '', mail = '') {
 
 async function lade(lang) {
   if (!zustand[lang]) {
-    const [items, stand, level, notizen, fragen, szenen] = await Promise.all([
-      daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang), daten.ladeFragen(lang), ladeSzenen(lang)]);
-    zustand[lang] = { items, stand, level, notizen, fragen, szenen, stuecke: await ladeStuecke(szenen) };
+    const [items, stand, level, notizen, fragen, gespraeche] = await Promise.all([
+      daten.ladeItems(lang), daten.ladeStand(lang), daten.ladeLevel(lang), daten.ladeNotizen(lang), daten.ladeFragen(lang), daten.ladeGespraeche(lang)]);
+    zustand[lang] = { items, stand, level, notizen, fragen, ...gespraeche };
     pruefeLevel(lang, false);
   }
   return zustand[lang];
@@ -256,8 +256,7 @@ async function zeigeUeberblick(lang, bereich) {
   const z = await ladeOderFehler(lang, nochmal);
   if (!z) return;
   const s = SPRACHEN[lang], gespraeche = bereich === 'gespraeche';
-  if (gespraeche && !z.szenen.length) z.szenen = await ladeSzenen(lang);
-  if (gespraeche && !z.stuecke.length) z.stuecke = await ladeStuecke(z.szenen);
+  if (gespraeche && !z.szenen.length) Object.assign(z, await daten.ladeGespraeche(lang).catch(() => ({})));
   if (gespraeche && !z.szenen.length) {
     app.innerHTML = `<div class="kopf"><button class="klein" data-a="zurueck">← Zurück</button></div>
       ${fehlerHtml(new Error('Die Dialoge ließen sich nicht laden.'), [{ a: 'nochmal', text: 'Nochmal versuchen', haupt: true }])}`;

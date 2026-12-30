@@ -45,6 +45,7 @@ Stand: 29.12.2026, Level 1 bis 10. Auf jeder Karte steht die Quelle im Reiter
 | Englische Bedeutung | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) (Stand 24.07.2026, CC BY-SA 4.0) |
 | Bausteine und Zhuyin der Zeichen | [CNS11643 全字庫](https://data.gov.tw/dataset/5961), Zeichennorm von Taiwan |
 | Beispielsätze | [教育部《國語辭典簡編本》](https://dict.concised.moe.edu.tw/), Version 2014_20260929 (CC BY-ND 3.0 TW), eigene Gespräche oder selbst geschrieben; steht am Satz |
+| Gespräche und Hörübungen | selbst geschrieben (Claude), nicht aus einer Quelle; stehen in der Datenbank, Tabelle `vocab_items` |
 | Ton | Google-Sprachausgabe, Chinesisch (Taiwan) |
 
 Wie Auswahl und Reihenfolge gerechnet werden, steht am Anfang von

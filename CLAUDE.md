@@ -192,7 +192,7 @@ Kilians Plan: bis April/Mai 2027 in Taiwan ganz einfach reden können,
 erst hören, stressarm (≤ 30 min/Tag), Sätze nach Situationen statt Einzelwörter.
 Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 
-- **Level = Bereich** (`nr` in `data/mandarin/dialoge.json`): 1 Grundlagen,
+- **Level = Bereich** (`nr` eines Gesprächs): 1 Grundlagen,
   2 Convenience Store, 3 Essen bestellen, 4 Sich vorstellen. Unabhängig vom
   Zeichen-Level.
 - **Je Level zwei Pakete nacheinander** (Kilian, 29.12.2026; vorher Muster →
@@ -223,8 +223,8 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   - Runde = 10 (`AM_TAG`): früher Falsches zuerst, dann höchstens 6 neue der
     Reihe nach, dann am längsten nicht Gehörtes (`baueRunde`). Der Knopf oben
     nimmt dieses und alle früheren Level, der im Level-Widget nur dieses. Kein Rückstand.
-  - Inhalt: `data/mandarin/hoeren.json`, 98 Stücke. **Nur Sätze, die im selben
-    Bereich in `dialoge.json` stehen** (`npm test` prüft es), also kein
+  - Inhalt: 98 Stücke in der Datenbank (`hoeren`). **Nur Sätze, die im selben
+    Bereich in den Gesprächen stehen** (`scripts/inhalte.mjs` prüft es), also kein
     ungeprüftes Mandarin und keine neuen Aufnahmen. Die erste Antwort ist
     richtig, die App mischt. Falsche Antworten müssen eindeutig falsch sein.
     `id` nie ändern, daran hängt der Stand.
@@ -250,7 +250,13 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs): Muster mit
   Beispielen aus den Szenen, die Regel des Levels (z. B. Ja/Nein = Verb
   wiederholen), Wörter, Kontext (E-Rechnung-Lotterie, 載具, 統編 …).
-- Inhalte: `data/mandarin/dialoge.json`; `npm test` prüft jeden Bereich
+- **Inhalte stehen in der Datenbank, nicht im Repo** (Kilian, 30.12.2026): Zeilen
+  `dialog`, `hoeren`, `eigensatz` in `vocab_items`. Ändern: `scripts/inhalte.mjs`
+  (Kopf der Datei erklärt Aufbau und Aufruf): `holen`, dann
+  `content-private/inhalte/*.json` bearbeiten, ohne Schalter vergleichen, mit
+  `--schreiben` live. Kein `VERSION`-Sprung in `sw.js` nötig. Die Karten daraus
+  danach mit `seed_gespraeche.mjs`, Aufnahmen mit `audio_zh.js`.
+- `npm test` und `scripts/inhalte.mjs` prüfen jeden Bereich
   (Silben = Zeichen, Pinyin, Beispiele kommen in den Szenen vor, kein Muster
   oder Wort doppelt über alle Level). Pinyin mit Tonzahlen, 5 = Neutralton,
   bei 不/一 der gesprochene Ton. Inhalte selbst geschrieben (nicht aus einer
@@ -260,14 +266,10 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
   (`--dry-run` nur prüfen); ersetzt alle Gesprächskarten (`muster`, `gwort`, alte `satz`).
   Schlüssel `muster:<zh>`, `gwort:<zh>` — ein Muster umzuformulieren heißt,
   sein Lernstand beginnt neu.
-- Aufnahmen: `node scripts/audio_zh.js` nimmt alle Sätze und Wörter aus
-  dialoge.json mit. Kilian erlaubt ausdrücklich (10.12.2026), dass die KI es
+- Aufnahmen: `node scripts/audio_zh.js` nimmt alle Sätze und Wörter der
+  Gespräche mit. Kilian erlaubt ausdrücklich (10.12.2026), dass die KI es
   nach neuen Inhalten selbst startet (nur Fehlende, 1 Anfrage/s; inoffizielle
   Google-Schnittstelle mit Browser-Kennung).
-- `data/mandarin/gespraeche.json` (die alten 60 Gesprächssätze) nutzt die App
-  nicht mehr; nur `scripts/seed_mandarin.mjs` liest es noch für die
-  Zeichen-Reihenfolge (Gesprächszeichen zuerst) — nicht löschen, sonst
-  ändert ein neuer Lauf die Level der Zeichen.
 
 ## Dateien
 
@@ -292,6 +294,7 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 | `js/statistik.js` | Vorschau, Verteilung, Quote, Heatmap, Wackelkandidaten — rein, getestet |
 | `js/info.js` | Item-Details |
 | `js/audio.js` | Aufnahmen aus Bucket `audio` (Pfad wie `scripts/audio_zh.js`) |
+| `scripts/inhalte.mjs` | Gespräche, Hörübungen, eigene Beispielsätze: Datenbank ↔ Arbeitskopie |
 | `scripts/fragen.mjs` | Fragen lesen und beantworten |
 | `scripts/bedeutungen.mjs` | Bedeutungen: von Kilian festgelegt (`FESTGELEGT`), von mir für neue Karten gewählt (`NEU`) |
 | `sw.js` | Offline-Shell; jede Datei aus `js/` muss in `SHELL` stehen |
@@ -304,6 +307,8 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - `vocab_items` — Inhalte (nur eingeloggt lesbar). Item-Schlüssel ist stabil
   und unabhängig von der ID: `character:好`, `word:我們`, `component:亻`.
   `lang` ist immer `chinese-tw`; `kurdish` und `french` sind Reste.
+  Dazu, ohne Karte zu sein: `dialog` (eine Zeile je Gesprächs-Level), `hoeren` (eine je
+  Hörübung), `eigensatz` (eigene Beispielsätze je Wort, nur für `seed_mandarin.mjs`).
 - `lernstand` — eine Zeile je Nutzer, Sprache, Item (srs, started_at,
   passed_at, burned_at, available_at). `lernlevel` — Level je Sprache.
 - `antworten` — eine Zeile je beantworteter Frage einer Wiederholung (id von

@@ -12,7 +12,6 @@
 
 import { chromium } from 'playwright-core';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -333,7 +332,7 @@ try {
   await seite.waitForTimeout(2500);                      // Warteschlange abschicken lassen, sonst überschreibt sie gleich das Guru
 
   // Guru simulieren
-  const daten = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/dialoge.json'), 'utf8')).bereiche.find(b => b.nr === 1);
+  const daten = (await (await rest('vocab_items?language=eq.chinese-tw&item_type=eq.dialog&level=eq.1&select=data')).json())[0].data;
   const guru = async keys => {
     const jetzt = new Date().toISOString(), spaeter = new Date(Date.now() + 99 * 3600e3).toISOString();
     await rest('lernstand?on_conflict=user_id,lang,item_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
@@ -430,7 +429,7 @@ try {
   await bild('17-gespraeche');
   await seite.click('[data-a=hoeren]');
   await seite.waitForSelector('.hoer-personen');
-  const hoerStuecke = JSON.parse(readFileSync(path.join(WURZEL, 'data/mandarin/hoeren.json'), 'utf8')).stuecke;
+  const hoerStuecke = (await (await rest('vocab_items?language=eq.chinese-tw&item_type=eq.hoeren&select=data')).json()).map(z => z.data);
   const cjk = /[\u4e00-\u9fff]/;
   let hoerOk = true, hoerLayout = true;
   for (let n = 0; n < 10; n++) {
@@ -510,6 +509,28 @@ try {
   const liste = await seite.textContent('#app');
   pruefe(!liste.includes('test-harness'), 'Testnutzer steht nicht in der Bestenliste');
   await bild('10-bestenliste');
+
+  console.log('Datenbank nicht erreichbar');
+  const nKonsole = konsole.length;                       // die folgenden Netzfehler sind gewollt
+  const zu = r => r.abort();
+  await seite.context().route('**/rest/v1/**', zu);
+  await seite.reload();
+  await zuBereich('gespraeche');
+  pruefe(await seite.isVisible('[data-a=hoeren]') && await seite.isVisible('[data-a=chat]'), 'Gespräche und Hören kommen aus der lokalen Kopie');
+  // Lokale Kopie von vor dem Umzug in die Datenbank (30.12.2026): ohne Gespräche
+  await seite.evaluate(() => {
+    const k = 'items:chinese-tw';
+    localStorage.setItem(k, JSON.stringify(JSON.parse(localStorage.getItem(k)).filter(z => z.item_type !== 'dialog' && z.item_type !== 'hoeren')));
+  });
+  await seite.reload();
+  await seite.waitForSelector('#bereiche', { timeout: 30000 });
+  await seite.click('#bereiche [data-bereich=gespraeche]');
+  await seite.waitForSelector('text=Die Dialoge ließen sich nicht laden');
+  await seite.context().unroute('**/rest/v1/**', zu);
+  await seite.click('[data-a=nochmal]');
+  await seite.waitForSelector('.widgets');
+  pruefe(await seite.isVisible('[data-a=hoeren]'), 'alte lokale Kopie: Hinweis, „Nochmal versuchen“ holt die Gespräche');
+  konsole.length = nKonsole;
 } catch (e) {
   fehler.push('Abbruch: ' + e.message.split('\n')[0]);
   console.log('  ✗ Abbruch:', e.message.split('\n')[0]);

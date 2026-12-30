@@ -13,22 +13,11 @@ import { einstellung, speichereEinstellungen } from './daten.js';
 import { zhuyinAusPinyin } from './zhuyin.js';
 import { fragenBlock, verdrahteFragen } from './fragen.js';
 import { tipptGerade } from './itemseite.js';
-import { AM_TAG, tagVon, baueStuecke, baueRunde, merkeAntwort, mischeAntworten, hoerUebersicht, heuteGehoert } from './hoerlogik.js';
+import { AM_TAG, tagVon, baueRunde, merkeAntwort, mischeAntworten, hoerUebersicht, heuteGehoert } from './hoerlogik.js';
 
 const LANGSAM = 0.7;
 const PAUSE = 350;            // ms zwischen zwei Sätzen
 const PERSON = { 1: 'Besucher', 2: 'Kunde', 3: 'Gast', 4: 'Kilian' };   // die „du“-Rolle, von außen gehört
-
-let stueckeDaten = null;
-export async function ladeStuecke(bereiche) {
-  if (stueckeDaten || !bereiche.length) return stueckeDaten || [];
-  try {
-    const r = await fetch('data/mandarin/hoeren.json');
-    if (!r.ok) return [];
-    stueckeDaten = baueStuecke((await r.json()).stuecke, bereiche);
-    return stueckeDaten;
-  } catch { return []; }
-}
 
 export const hoerFortschritt = stuecke => hoerUebersicht(stuecke, einstellung().hoeren);
 export const heuteText = () => {

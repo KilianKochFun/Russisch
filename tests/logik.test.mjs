@@ -2,6 +2,7 @@
 //   node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { neueStufe, termin, nachLektion, nachWiederholung, wartezeitStunden } from '../js/srs.js';
 import { baueItems } from '../js/sprachen.js';
@@ -13,6 +14,12 @@ import { infoHtml } from '../js/info.js';
 import { quellenHtml } from '../js/quellen.js';
 
 const H = 3600e3;
+
+// Gespräche und Hörübungen stehen in der Datenbank; geprüft wird die Arbeitskopie.
+function inhalt(name) {
+  try { return JSON.parse(readFileSync(new URL(`../content-private/inhalte/${name}.json`, import.meta.url), 'utf8')); }
+  catch { throw new Error('Arbeitskopie fehlt. Erst: node --env-file=.env scripts/inhalte.mjs holen'); }
+}
 
 // ── SRS ──────────────────────────────────────────────────────────────────────
 
@@ -272,7 +279,7 @@ test('Bedeutung: Teile, Klammern, Artikel, Tippfehler', () => {
 // ── Service Worker ───────────────────────────────────────────────────────────
 
 test('sw.js führt jedes Modul aus js/ (sonst fehlt es offline)', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readdirSync } = await import('node:fs');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const fehlt = readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js') && !sw.includes(`'js/${f}'`));
   assert.deepEqual(fehlt, []);
@@ -338,7 +345,7 @@ test('Lernpfad: erst Muster + Wörter, ab 90 % Hören + Sprechen; Level geschaff
 
 test('Neue Gesprächskarten: Wörter kommen vor dem Muster, in dem sie vorkommen, Muster und Wörter gemischt', async () => {
   const { kartenReihe } = await import('../js/dialoge.js');
-  const { bereiche } = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const { bereiche } = inhalt('dialoge');
   for (const b of bereiche) {
     const its = baueItems('chinese-tw', [
       ...b.schema.muster.map((m, k) => ({ item_type: 'muster', level: b.nr, position: k, data: { ...m, bereich: b.nr } })),
@@ -357,7 +364,7 @@ test('Neue Gesprächskarten: Wörter kommen vor dem Muster, in dem sie vorkommen
 });
 
 test('Dialog-Daten: Muster und Wörter kommen über alle Level nur einmal vor', async () => {
-  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const daten = inhalt('dialoge');
   const keys = daten.bereiche.flatMap(b => [...b.schema.muster.map(m => 'muster:' + m.zh), ...b.schema.woerter.map(w => 'gwort:' + w.zh)]);
   assert.deepEqual(keys.filter((k, n) => keys.indexOf(k) !== n), []);
   assert.deepEqual(daten.bereiche.map(b => b.nr), [1, 2, 3, 4]);
@@ -365,7 +372,7 @@ test('Dialog-Daten: Muster und Wörter kommen über alle Level nur einmal vor', 
 
 test('Gespräche: jedes Level ergibt stimmige Gespräche', async () => {
   const { erzeugeGespraech } = await import('../js/dialoge.js');
-  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const daten = inhalt('dialoge');
   const zufallAus = saat => () => ((saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648);
   for (const b of daten.bereiche) {
     const rang = id => b.ablauf.findIndex(s => s.szene === id || s.auswahl?.includes(id));
@@ -544,20 +551,18 @@ test('Fehlermeldungen auf Deutsch', async () => {
   assert.match(fehlerText(new Error('xyz')), /schiefgegangen: xyz/);
 });
 
-// ── Gespräche als Chat (js/dialoge.js, data/mandarin/dialoge.json) ───────────
-
-const { readFileSync: lies } = await import('node:fs');
+// ── Gespräche als Chat (js/dialoge.js) ────────────────────────────────────────
 
 test('Dialog-Daten: jede Szene stimmt (Silben, Pinyin, Verweise)', async () => {
   const { pruefeBereich } = await import('../js/dialoge.js');
-  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const daten = inhalt('dialoge');
   assert.ok(daten.bereiche.length >= 1);
   for (const b of daten.bereiche) assert.deepEqual(pruefeBereich(b), [], b.titel);
 });
 
 test('Gespräch: logische Reihenfolge, zufällige Varianten, Rückfragen passen zum Einkauf', async () => {
   const { erzeugeGespraech, szenenUebung, stufen } = await import('../js/dialoge.js');
-  const daten = JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const daten = inhalt('dialoge');
   const laden = daten.bereiche.find(b => b.titel === 'Convenience Store');
   const zufallAus = saat => () => ((saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648);
   const reihenfolge = laden.ablauf.flatMap(s => s.szene ? [s.szene] : s.auswahl);
@@ -653,8 +658,7 @@ test('Fortschritt von zwei Geräten: je Level die größere Zahl', async () => {
 
 test('Dialoge durchlesen: jede Szene und jede Variante ist da, nichts bleibt offen', async () => {
   const { leseSzenen } = await import('../js/dialoge.js');
-  const { readFileSync } = await import('node:fs');
-  const { bereiche } = JSON.parse(readFileSync(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8'));
+  const { bereiche } = inhalt('dialoge');
   for (const b of bereiche) {
     const szenen = leseSzenen(b);
     assert.deepEqual(szenen.map(s => s.id).sort(), b.szenen.map(s => s.id).sort(), b.titel);
@@ -666,14 +670,14 @@ test('Dialoge durchlesen: jede Szene und jede Variante ist da, nichts bleibt off
   }
 });
 
-// ── Hören (js/hoerlogik.js, data/mandarin/hoeren.json) ───────────────────────
+// ── Hören (js/hoerlogik.js) ──────────────────────────────────────────────────
 
 const hoerDaten = () => ({
-  roh: JSON.parse(lies(new URL('../data/mandarin/hoeren.json', import.meta.url), 'utf8')).stuecke,
-  bereiche: JSON.parse(lies(new URL('../data/mandarin/dialoge.json', import.meta.url), 'utf8')).bereiche,
+  roh: inhalt('hoeren').stuecke,
+  bereiche: inhalt('dialoge').bereiche,
 });
 
-test('Hör-Daten: nur Sätze aus dialoge.json, je drei verschiedene Antworten, jeder Bereich hat genug', async () => {
+test('Hör-Daten: nur Sätze aus den Gesprächen, je drei verschiedene Antworten, jeder Bereich hat genug', async () => {
   const { pruefeStuecke, baueStuecke, AM_TAG } = await import('../js/hoerlogik.js');
   const { roh, bereiche } = hoerDaten();
   assert.deepEqual(pruefeStuecke(roh, bereiche), []);

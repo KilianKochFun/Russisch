@@ -1,6 +1,7 @@
 // Gespräche (eigener Lernpfad) → vocab_items: die Karten der Levels.
 //
-// Quelle: data/mandarin/dialoge.json. Je Bereich (= Gesprächslevel, nr):
+// Quelle: content-private/inhalte/dialoge.json (Arbeitskopie der Datenbank,
+// scripts/inhalte.mjs). Je Bereich (= Gesprächslevel, nr):
 //   - schema.muster  → item_type 'muster' (Satzmuster mit Beispielen aus den Szenen)
 //   - schema.woerter → item_type 'gwort'  (Wörter des Bereichs)
 // Auf der Karte vorn Deutsch, gefragt ist das Mandarin (js/karte.js).
@@ -19,7 +20,7 @@ import { pruefeBereich, schemaBeispiele } from '../js/dialoge.js';
 const SUPA_URL = 'https://qqvmovinqupunbsexiev.supabase.co';
 const WURZEL = new URL('..', import.meta.url);
 
-const daten = JSON.parse(readFileSync(new URL('data/mandarin/dialoge.json', WURZEL), 'utf8'));
+const daten = JSON.parse(readFileSync(new URL('content-private/inhalte/dialoge.json', WURZEL), 'utf8'));
 const zeilen = [];
 const gesehen = new Set();
 for (const b of daten.bereiche) {

@@ -1,5 +1,5 @@
 // Gespräche als Chat — die reine Logik (ohne Browser, getestet in
-// tests/logik.test.mjs). Daten: data/mandarin/dialoge.json.
+// tests/logik.test.mjs). Daten: aus der Datenbank (item_type 'dialog').
 //
 // Ein Bereich (z. B. Convenience Store) besteht aus Szenen (Reinkommen,
 // Bezahlen …), jede mit mehreren Varianten. Ein Gespräch nimmt einen

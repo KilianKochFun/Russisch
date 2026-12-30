@@ -8,7 +8,7 @@
 import { supabase } from './supabase.js';
 import { baueItems } from './sprachen.js';
 import { itemMap } from './statistik.js';
-import { vereineHoerStand } from './hoerlogik.js';
+import { vereineHoerStand, baueStuecke } from './hoerlogik.js';
 import { vereineErfolge } from './dialoge.js';
 
 let nutzer = null;                       // { id, email }
@@ -25,10 +25,14 @@ const iso = t => (t == null ? null : new Date(t).toISOString());
 
 // ── Inhalte ──────────────────────────────────────────────────────────────────
 
-const itemCache = {};
+// Alle Zeilen einer Sprache aus vocab_items: Karten, Gespräche und Hörübungen.
+// Werden nur einmal geholt und für unterwegs lokal behalten.
+const zeilenLauf = {};
+function ladeZeilen(lang) {
+  return (zeilenLauf[lang] ||= holeZeilen(lang).catch(e => { delete zeilenLauf[lang]; throw e; }));
+}
 
-export async function ladeItems(lang) {
-  if (itemCache[lang]) return itemCache[lang];
+async function holeZeilen(lang) {
   let zeilen = [];
   try {
     for (let von = 0; ; von += 1000) {
@@ -46,7 +50,23 @@ export async function ladeItems(lang) {
     zeilen = ls.lies('items:' + lang, null);
     if (!zeilen) throw new Error('Inhalte nicht geladen: ' + (e.message || e));
   }
-  return (itemCache[lang] = baueItems(lang, zeilen));
+  return zeilen;
+}
+
+const itemCache = {};
+export async function ladeItems(lang) {
+  return (itemCache[lang] ||= baueItems(lang, await ladeZeilen(lang)));
+}
+
+// Gespräche (je Level eine Zeile 'dialog') und Hörübungen ('hoeren'). Gepflegt
+// werden sie mit scripts/inhalte.mjs.
+export async function ladeGespraeche(lang) {
+  const zeilen = await ladeZeilen(lang);
+  const nur = typ => zeilen.filter(z => z.item_type === typ).map(z => z.data);
+  const szenen = nur('dialog');
+  // Lokale Kopie von vor dem Umzug, ohne Gespräche: beim nächsten Versuch neu holen.
+  if (!szenen.length) delete zeilenLauf[lang];
+  return { szenen, stuecke: baueStuecke(nur('hoeren'), szenen) };
 }
 
 // ── Lernstand ────────────────────────────────────────────────────────────────
