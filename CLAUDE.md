@@ -221,7 +221,9 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - **Je Level zwei Pakete nacheinander** (Kilian, 29.12.2026; vorher Muster →
   Wörter → Dialog einzeln gesperrt, damit stand das Schwerste vorn):
   - **1. Muster und Wörter**, zusammen offen, sobald das Level frei ist: Muster
-    (`muster`, Sätze mit Lücke) und Wörter (`gwort`) gemischt, SRS, vorn Deutsch, gefragt ist das Mandarin, selbst bewertet.
+    (`muster`, Sätze mit Lücke) und Wörter (`gwort`) gemischt, SRS, **vorn Mandarin mit Ton, gefragt ist das Deutsche**, selbst bewertet
+    (Kilian, 31.12.2026: in der ganzen App nie von Deutsch nach Mandarin abfragen; vorher
+    andersherum). A spielt vorn den Ton nochmal.
     Wörter kommen kurz vor dem Muster, in dessen Sätzen sie vorkommen
     (`kartenReihe`).
   - **2. Hören und Sprechen** (Gespräch mit Frage, Chat), ohne SRS, zusammen offen
@@ -267,9 +269,9 @@ Erst das Gefühl fürs Sprechen, genaue Grammatik ist zweitrangig.
 - **Chat** (`js/gespraeche.js`): Kontext als Info-Zeile → links die andere
   Person: „Ton zuerst“ (erst nur hören, B Mandarin, B Deutsch) oder „Text
   zuerst“, umschaltbar, Zhuyin ein/aus; A zeigt alles, C spielt nochmal ab →
-  rechts du: **oben auf Deutsch, was du sagen willst**, B deckt das Mandarin
-  auf, dann **A gewusst / C nicht gewusst** (geht gleich weiter, B hört
-  nochmal). Am Ende Quote und ob es fürs Level zählt.
+  rechts du: **dein Satz auf Mandarin mit Ton** (nachsprechen, übersetzen), B deckt
+  das Deutsche auf, dann **A gewusst / C nicht gewusst** (geht gleich weiter, B
+  hört nochmal). Am Ende Quote und ob es fürs Level zählt.
 - **Muster & Kontext** (Schema-Blatt, `schema` eines Bereichs): Muster mit
   Beispielen aus den Szenen, die Regel des Levels (z. B. Ja/Nein = Verb
   wiederholen), Wörter, Kontext (E-Rechnung-Lotterie, 載具, 統編 …). Fakten bekommen

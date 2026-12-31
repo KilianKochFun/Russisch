@@ -592,7 +592,7 @@ test('Gespräch: logische Reihenfolge, zufällige Varianten, Rückfragen passen 
   // Aufdecken: andere Ton → Mandarin → Deutsch (oder Text zuerst), du Deutsch → Mandarin
   assert.deepEqual(stufen({ wer: 'andere' }, 'ton'), ['ton', 'zh', 'de']);
   assert.deepEqual(stufen({ wer: 'andere' }, 'text'), ['zh', 'de']);
-  assert.deepEqual(stufen({ wer: 'du' }, 'ton'), ['de', 'zh']);
+  assert.deepEqual(stufen({ wer: 'du' }, 'ton'), ['zh', 'de']);
   assert.deepEqual(stufen({ wer: 'info' }, 'ton'), []);
 });
 

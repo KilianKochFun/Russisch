@@ -31,7 +31,7 @@ export const SPRACHEN = {
       word:      { titel: 'Wort',     mehrzahl: 'Wörter',    nativ: '詞',   fragen: ['bedeutung', 'lesung'] },
       // Gespräche (eigener Lernpfad, Level = Bereich, js/gespraeche.js):
       // Satzmuster und Wörter je Situation, mit eigenen Lektionen und
-      // Wiederholungen. Auf der Karte vorn Deutsch, gefragt ist das Mandarin,
+      // Wiederholungen. Auf der Karte vorn Mandarin, gefragt ist das Deutsche,
       // selbst bewertet.
       muster:    { titel: 'Muster',   mehrzahl: 'Muster',    nativ: '句型', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },
       gwort:     { titel: 'Gesprächswort', mehrzahl: 'Gesprächswörter', nativ: '生詞', fragen: ['bedeutung'], ohneLevel: true, eigeneLektionen: true, selbstBewerten: true },

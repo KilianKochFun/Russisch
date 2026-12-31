@@ -334,12 +334,15 @@ try {
   await bild('14-schema');
   await seite.click('[data-a=zurueck]');
 
-  // Muster lernen: Karten vorn Deutsch, gefragt Mandarin
+  // Muster lernen: Karten vorn Mandarin mit Ton, gefragt Deutsch
   await seite.click('[data-a=lekt]');
   await seite.waitForSelector('[data-a=quiz]');
   await seite.click('[data-a=quiz]');
   await seite.waitForSelector('[data-a=auf]');
-  pruefe((await seite.textContent('.karte .frage')).includes('Auf Mandarin'), 'Gesprächskarte: vorn Deutsch, gefragt ist das Mandarin');
+  pruefe((await seite.textContent('.karte .frage')).includes('Bedeutung') && /\p{Script=Han}/u.test(await seite.textContent('.karte .vorn .zeichen')) && await seite.isVisible('.karte [data-a=hoeren]'), 'Gesprächskarte: vorn Mandarin mit Ton, gefragt ist das Deutsche');
+  await seite.keyboard.press('a'); await seite.waitForTimeout(100);
+  pruefe(await seite.isVisible('[data-a=auf]') && !(await seite.isVisible('.karte .loesung')), 'A spielt vor dem Aufdecken nur den Ton');
+  await bild('15a-muster-vorn');
   pruefe(await seite.isVisible('.modus-label') && !(await seite.isVisible('[data-a=modus]')), 'Gesprächskarten werden immer selbst bewertet');
   await seite.keyboard.press('b'); await seite.waitForTimeout(100);
   await bild('15-muster-karte');
@@ -403,7 +406,8 @@ try {
   await bild('13-chat-0');
   // bis zur ersten eigenen Zeile: B deckt auf, dann A gewusst; bei der anderen Person B weiter
   for (let n = 0; n < 6 && !(await seite.isVisible('.chat .blase.du.offen')); n++) { await seite.keyboard.press('b'); await seite.waitForTimeout(60); }
-  pruefe(await seite.isVisible('.chat .blase.du.offen .de') && !(await seite.isVisible('.chat .blase.du.offen .zh')), 'deine Zeile: erst Deutsch');
+  pruefe(await seite.isVisible('.chat .blase.du.offen .zh') && !(await seite.isVisible('.chat .blase.du.offen .de')), 'deine Zeile: erst Mandarin');
+  await bild('13a-chat-du');
   await seite.keyboard.press('a'); await seite.waitForTimeout(60);
   pruefe(await seite.isVisible('.chat .blase.du.offen'), 'A deckt deine Zeile nicht auf (nur B)');
   await seite.keyboard.press('b'); await seite.waitForTimeout(60);

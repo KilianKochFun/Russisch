@@ -141,11 +141,11 @@ export function pruefeBereich(b) {
 // Wie eine Zeile aufgedeckt wird, Schritt für Schritt (Kilian, 13.12.2026):
 // - andere, „Ton zuerst“: erst nur hören → Mandarin → Deutsch
 // - andere, „Text zuerst“: Mandarin mit Ton → Deutsch
-// - du: erst Deutsch (was du sagen willst) → Mandarin mit Ton
+// - du: Mandarin mit Ton → Deutsch (Kilian, 31.12.2026: nie von Deutsch nach Mandarin)
 // - info: steht einfach da
 export function stufen(zeile, reihenfolge) {
   if (zeile.wer === 'info') return [];
-  if (zeile.wer === 'du') return ['de', 'zh'];
+  if (zeile.wer === 'du') return ['zh', 'de'];
   return reihenfolge === 'ton' ? ['ton', 'zh', 'de'] : ['zh', 'de'];
 }
 

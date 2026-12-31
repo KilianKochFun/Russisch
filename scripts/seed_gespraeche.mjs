@@ -4,7 +4,7 @@
 // scripts/inhalte.mjs). Je Bereich (= Gesprächslevel, nr):
 //   - schema.muster  → item_type 'muster' (Satzmuster mit Beispielen aus den Szenen)
 //   - schema.woerter → item_type 'gwort'  (Wörter des Bereichs)
-// Auf der Karte vorn Deutsch, gefragt ist das Mandarin (js/karte.js).
+// Auf der Karte vorn Mandarin, gefragt ist das Deutsche (js/karte.js).
 // Prüft vorher jeden Bereich (js/dialoge.js: Silben = Zeichen, Pinyin,
 // Beispiele kommen in den Szenen vor) und dass kein Muster/Wort doppelt
 // vorkommt (zh ist der Schlüssel des Lernstands: muster:<zh>, gwort:<zh>).

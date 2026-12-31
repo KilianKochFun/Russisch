@@ -2,8 +2,8 @@
 //
 // Ein Level ist eine Situation (Grundlagen, Convenience Store, Essen bestellen,
 // Sich vorstellen …; aus der Datenbank, ladeGespraeche in js/daten.js). Darin:
-//   1. Muster  — typische Sätze mit Lücke, Karten mit SRS (vorn Deutsch)
-//   2. Wörter  — die Wörter der Situation, Karten mit SRS (vorn Deutsch)
+//   1. Muster  — typische Sätze mit Lücke, Karten mit SRS (vorn Mandarin)
+//   2. Wörter  — die Wörter der Situation, Karten mit SRS (vorn Mandarin)
 //   3. Dialog  — Gespräche als Chat, ohne SRS
 // Jede Stufe wird frei, wenn ⌈90 %⌉ der vorigen einmal Guru waren. Das Level
 // ist geschafft nach 3 ganzen Gesprächen mit mindestens 80 % der eigenen
@@ -17,8 +17,9 @@
 //   zeigeSchema — „Muster & Kontext“, das Schema-Blatt zum Nachlesen
 //
 // Chat: links spricht die andere Person (Ton zuerst oder Text zuerst, dann
-// Deutsch), rechts steht oben auf Deutsch, was du sagen willst — überlegen,
-// B deckt das Mandarin auf, dann selbst bewerten: A gewusst, C nicht gewusst.
+// Deutsch), rechts steht dein Satz auf Mandarin mit Ton — nachsprechen und
+// übersetzen, B deckt das Deutsche auf, dann selbst bewerten: A gewusst,
+// C nicht gewusst.
 // Bei der anderen Person: A alles zeigen, B weiter, C nochmal hören.
 
 import { escapeHtml as e } from './html.js';
@@ -144,8 +145,7 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     const zh = sicht.has('zh') ? `<div class="zh"><span>${e(z.zh)}</span>${ton}</div><div class="zy">${e(zhuyinAusPinyin(z.py))}</div>` : '';
     if (z.wer === 'du') {
       const urteil = z.gewusst == null ? '' : `<span class="urteil ${z.gewusst ? 'ja' : 'nein'}">${z.gewusst ? '✓ gewusst' : '✗ nicht gewusst'}</span>`;
-      // Oben steht auf Deutsch, was du sagen willst; das Mandarin kommt darunter.
-      return `<div class="blase du${sicht.has('zh') ? '' : ' offen'}"><div class="wer">Du willst sagen ${urteil}</div><div class="de">${e(z.de)}</div>${zh}</div>`;
+      return `<div class="blase du${sicht.has('de') ? '' : ' offen'}"><div class="wer">Du sagst ${urteil}</div>${zh}${sicht.has('de') ? `<div class="de">${e(z.de)}</div>` : ''}</div>`;
     }
     const warte = !sicht.has('zh') ? `<div class="warte">${ton}<span>hör zu …</span></div>` : '';
     return `<div class="blase andere"><div class="wer">${e(bereich.andere.zh)} · ${e(bereich.andere.de)}</div>${warte}${zh}${sicht.has('de') ? `<div class="de">${e(z.de)}</div>` : ''}</div>`;
@@ -157,7 +157,7 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     if (rollen) el.scrollIntoView({ block: 'end', behavior: 'smooth' });
   };
 
-  // Zustand der aktuellen Zeile: andere | du-zu (nur Deutsch) | du-bewerten | ende
+  // Zustand der aktuellen Zeile: andere | du-zu (nur Mandarin) | du-bewerten | ende
   const zustand = () => {
     if (i >= zeilen.length) return 'ende';
     if (zeilen[i].wer !== 'du') return 'andere';
@@ -171,7 +171,7 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     schritte = stufen(z, ein().dialogReihenfolge);
     gezeigt = schritte.length ? 1 : 0;
     zeichne();
-    if (z.wer === 'andere') sprich(z);
+    if (z.zh) sprich(z);
     if (!schritte.length) naechsteZeile();             // Info: gleich die nächste Zeile dazu
   };
   // B: nächster Schritt — bei der anderen Person aufdecken bzw. weiter, bei dir aufdecken.
@@ -182,7 +182,6 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     if (gezeigt < schritte.length) {
       gezeigt++;
       zeichne();
-      if (zeilen[i].wer === 'du' && schritte[gezeigt - 1] === 'zh') sprich(zeilen[i]);
     } else naechsteZeile();
     knoepfe();
   };
@@ -203,12 +202,11 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
     naechsteZeile();
     knoepfe();
   };
-  // C: die letzte Zeile nochmal hören (deine eigene erst, wenn ihr Mandarin da ist).
+  // C: die letzte Zeile nochmal hören.
   const hoeren = () => {
     for (let k = Math.min(i, zeilen.length - 1); k >= 0; k--) {
       const z = zeilen[k];
-      if (!z.zh || (z.wer === 'du' && k === i && zustand() === 'du-zu')) continue;
-      return sprich(z);
+      if (z.zh) return sprich(z);
     }
   };
 
@@ -277,7 +275,7 @@ export function zeigeChat(ziel, ctx, bereich, szeneId = null) {
 
 // ── Schema-Blatt: Satzmuster, Wörter, Kontext eines Bereichs ─────────────────
 // Zum Lesen und Anhören vor dem Gespräch (Kilian, 13.12.2026). Die Muster
-// gibt es zusätzlich als Karten (vorn Deutsch).
+// gibt es zusätzlich als Karten (vorn Mandarin).
 
 export function zeigeSchema(ziel, ctx, bereich) {
   aufraeumen();

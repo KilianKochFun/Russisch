@@ -28,21 +28,21 @@ export function tastenAus() { tastenHandler = null; }
 
 const istMandarinLesung = (item, frage) => frage === 'lesung' && (item.typ === 'character' || item.typ === 'word');
 
-// Karten der Gespräche (Muster, Gesprächswörter) gehen andersherum: vorn das
-// Deutsche, gefragt ist das Mandarin (Kilian, 13.12.2026).
+// Karten der Gespräche (Muster, Gesprächswörter): wie bei den Vokabeln vorn das
+// Mandarin, gefragt ist das Deutsche (Kilian, 31.12.2026; vorher andersherum).
+// Dazu gleich der Ton, vor dem Aufdecken nochmal mit A.
 const istMuster = item => item.typ === 'muster' || item.typ === 'gwort';
 
 function vorderseite(item, lang, frage, kopfRechts) {
   const typTitel = typName(lang, item.typ);
   const klasse = zeichenKlasse(item);
-  const frageTitel = istMuster(item) ? 'Auf Mandarin' : FRAGE_TITEL[frage];
   return `
     <div class="vorn">
       <span class="typ">${e(typTitel)}</span>
       <div class="kopf-rechts">${kopfRechts}</div>
-      ${istMuster(item) ? `<div class="zeichen satz muster">${e(item.d.de)}</div>` : `<div class="zeichen ${klasse}">${anzeigeHtml(item)}</div>`}
+      <div class="zeichen ${klasse}">${anzeigeHtml(item)}</div>
     </div>
-    <div class="frage ${frage}">${e(frageTitel)}?</div>`;
+    <div class="frage ${frage}">${e(FRAGE_TITEL[frage])}?</div>`;
 }
 
 // opt: { item, frage, lang, alle, modus, oben (HTML über der Karte),
@@ -67,7 +67,7 @@ export function zeigeKarte(ziel, opt) {
   let beantwortet = false;
 
   const loesungHtml = () => `
-    <div class="loesung">${istMuster(item) ? `<span class="cjk">${e(item.d.zh)}</span>` : e(erwartet(item, frage))}</div>
+    <div class="loesung">${e(erwartet(item, frage))}</div>
     <div class="info">${infoHtml(item, alle)}</div>`;
 
   ziel.innerHTML = `
@@ -162,8 +162,11 @@ export function zeigeKarte(ziel, opt) {
 
   // ── Pedal ─────────────────────────────────────────────────────────────────
   function pedalmodus() {
+    const tonVorn = istMuster(item) && !!ton;
     feld.innerHTML = `
-      <div class="pedal3" id="knoepfe"><button class="haupt ganz" data-a="auf">Aufdecken ${taste('anhoeren')}</button></div>
+      <div class="pedal3" id="knoepfe">${tonVorn
+        ? `<button data-a="hoeren" title="Anhören">🔊 ${taste('richtig')}</button><button class="haupt" data-a="auf">Aufdecken ${taste('anhoeren')}</button><span></span>`
+        : `<button class="haupt ganz" data-a="auf">Aufdecken ${taste('anhoeren')}</button>`}</div>
       <div id="danach"></div>`;
     const knoepfe = feld.querySelector('#knoepfe');
     const danach = feld.querySelector('#danach');
@@ -174,7 +177,7 @@ export function zeigeKarte(ziel, opt) {
     const aufdecken = () => {
       aufgedeckt = true;
       zurueckWeg();
-      if ((frage === 'lesung' || istMuster(item)) && ein.audioAuto && !opt.wiederholt) sprich();
+      if (frage === 'lesung' && ein.audioAuto && !opt.wiederholt) sprich();
       danach.innerHTML = loesungHtml();
       knoepfe.innerHTML = `
         <button class="ok" data-a="ja">Richtig ${taste('richtig')}</button>
@@ -200,6 +203,7 @@ export function zeigeKarte(ziel, opt) {
     verdrahte();
     // Zurückgeholte Karte: Lösung war schon zu sehen, gleich neu bewerten.
     if (opt.wiederholt) aufdecken();
+    else if (tonVorn && ein.audioAuto) sprich();
 
     tastenHandler = ev => {
       const k = tasteVon(ev);
@@ -210,6 +214,7 @@ export function zeigeKarte(ziel, opt) {
       if (!aufgedeckt) {
         if (welche === 'anhoeren' || enter) aufdecken();
         else if (welche === 'falsch') zurueck();
+        else if (tonVorn) sprich();
         return;
       }
       if (welche === 'richtig' || enter) bewerte(true);
