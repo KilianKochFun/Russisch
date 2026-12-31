@@ -187,6 +187,7 @@
   img.bstn.klein { height: 1.3em; filter: none; }
   .detail-zeichen img.bstn { filter: none; }
   .mini.gesperrt img.bstn { filter: none; opacity: .55; }
+  .mini.frei img.bstn { filter: none; }
   @media (prefers-color-scheme: dark) { img.bstn.klein, .detail-zeichen img.bstn, .mini.gesperrt img.bstn { filter: invert(1); } }
 
   /* Item-Ansicht (itemseite.js), wie die Lektionsseite bei WaniKani */
@@ -399,7 +400,7 @@
   .typ-word .vorn, .mini.typ-word { background: var(--wort); }
   .typ-zhuyin .vorn, .mini.typ-zhuyin { background: var(--laut); }
   .mini.gesperrt { background: var(--flaeche2); color: var(--leise); }
-  .mini.frei { opacity: .5; }                       /* freigeschaltet, aber noch nicht gelernt */
+  .mini.frei { background: #c8c8c8; color: #1d1d1d; }   /* freigeschaltet, aber noch nicht gelernt: hellgrau (Kilian, 31.12.2026) */
   .mini.gebrannt { background: var(--burned); }
   .karte .vorn button { background: rgba(255,255,255,.2); border: 0; color: #fff; }
   .karte .vorn button:disabled { opacity: .35; }

@@ -26,6 +26,8 @@ API-Referenz docs.api.wanikani.com.
   (`passed_at`). Fällt eins später zurück, zählt es
   trotzdem; das Level sinkt nie. Die Kachel ist dann fertig: kein
   Fortschrittsbalken mehr (Kilian, 13.12.2026).
+- Kachelfarben: dunkel ausgegraut = gesperrt, **hellgrau = freigeschaltet, Lektion
+  offen** (`.mini.frei`; Kilian, 31.12.2026), Farbe = gelernt.
 - Lektionen in Paketen (Standard 5) mit Quiz; Quiz-Fehler zählen nicht.
 - **Wiederholungen werden pro ITEM gezählt** — Bedeutung und Lesung zusammen
   sind eine (Kilian, 13.12.2026; so zählt auch WaniKani): Startseite,
